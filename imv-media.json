@@ -1,0 +1,156 @@
+{
+ "loops": {
+  "3": {
+   "idle": [
+    "y3-idle-720.mp4",
+    "y3-idle-720.webm"
+   ],
+   "talk": {
+    "0": [
+     "y3-talk0-720.mp4",
+     "y3-talk0-720.webm"
+    ],
+    "1": [
+     "y3-talk1-720.mp4",
+     "y3-talk1-720.webm"
+    ],
+    "2": [
+     "y3-talk2-720.mp4",
+     "y3-talk2-720.webm"
+    ]
+   },
+   "sync": [
+    {
+     "text": "안녕하세요. 오늘 면접을 진행할 면접관입니다. 편안한 마음으로 답변해 주세요. 그럼 시작하겠습니다.",
+     "seat": 0,
+     "voice": "tc_673eca75a1aae856ff42b80e",
+     "video": [
+      "x3-open-720.mp4",
+      "x3-open-720.webm"
+     ],
+     "audio": "v-open-hr.mp3"
+    },
+    {
+     "text": "수고하셨습니다. 면접을 마치겠습니다.",
+     "seat": 0,
+     "voice": "tc_673eca75a1aae856ff42b80e",
+     "video": [
+      "x3-close-720.mp4",
+      "x3-close-720.webm"
+     ],
+     "audio": "v-close-hr.mp3"
+    }
+   ],
+   "cut": [
+    0.3213,
+    0.665
+   ]
+  },
+  "2a": {
+   "idle": [
+    "y2a-idle-720.mp4",
+    "y2a-idle-720.webm"
+   ],
+   "talk": {
+    "0": [
+     "y2a-talk0-720.mp4",
+     "y2a-talk0-720.webm"
+    ],
+    "1": [
+     "y2a-talk1-720.mp4",
+     "y2a-talk1-720.webm"
+    ]
+   },
+   "sync": [
+    {
+     "text": "안녕하세요. 오늘 면접을 진행할 면접관입니다. 편안한 마음으로 답변해 주세요. 그럼 시작하겠습니다.",
+     "seat": 0,
+     "voice": "tc_673eca75a1aae856ff42b80e",
+     "video": [
+      "x2a-open-720.mp4",
+      "x2a-open-720.webm"
+     ],
+     "audio": "v-open-hr.mp3"
+    },
+    {
+     "text": "수고하셨습니다. 면접을 마치겠습니다.",
+     "seat": 0,
+     "voice": "tc_673eca75a1aae856ff42b80e",
+     "video": [
+      "x2a-close-720.mp4",
+      "x2a-close-720.webm"
+     ],
+     "audio": "v-close-hr.mp3"
+    }
+   ],
+   "cut": [
+    0.47
+   ]
+  },
+  "2b": {
+   "idle": [
+    "y2b-idle-720.mp4",
+    "y2b-idle-720.webm"
+   ],
+   "talk": {
+    "1": [
+     "y2b-talk1-720.mp4",
+     "y2b-talk1-720.webm"
+    ],
+    "2": [
+     "y2b-talk2-720.mp4",
+     "y2b-talk2-720.webm"
+    ]
+   },
+   "cut": [
+    0.56
+   ]
+  },
+  "1f": {
+   "idle": [
+    "y1f-idle-720.mp4",
+    "y1f-idle-720.webm"
+   ],
+   "talk": {
+    "0": [
+     "y1f-talk0-720.mp4",
+     "y1f-talk0-720.webm"
+    ]
+   },
+   "sync": [
+    {
+     "text": "안녕하세요. 오늘 면접을 진행할 면접관입니다. 편안한 마음으로 답변해 주세요. 그럼 시작하겠습니다.",
+     "seat": 0,
+     "voice": "tc_673eca75a1aae856ff42b80e",
+     "video": [
+      "x1f-open-720.mp4",
+      "x1f-open-720.webm"
+     ],
+     "audio": "v-open-hr.mp3"
+    },
+    {
+     "text": "수고하셨습니다. 면접을 마치겠습니다.",
+     "seat": 0,
+     "voice": "tc_673eca75a1aae856ff42b80e",
+     "video": [
+      "x1f-close-720.mp4",
+      "x1f-close-720.webm"
+     ],
+     "audio": "v-close-hr.mp3"
+    }
+   ]
+  },
+  "1m": {
+   "idle": [
+    "y1m-idle-720.mp4",
+    "y1m-idle-720.webm"
+   ],
+   "talk": {
+    "1": [
+     "y1m-talk1-720.mp4",
+     "y1m-talk1-720.webm"
+    ]
+   }
+  }
+ }
+}
