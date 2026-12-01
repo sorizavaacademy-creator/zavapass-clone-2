@@ -10,9 +10,12 @@
 
 ## 반드시 지킬 것
 
-1. 원본 레포 `sorizavaacademy-creator/stenotalk`과 예전 클론 레포 `sorizavaacademy-creator/zavapass_clone`에는 이 레포 작업으로 커밋·푸시하지 않습니다.
-2. 운영 Supabase 프로젝트 **ZAVAPASS (`aqkukxcjcbfxqfesmuva`)** 에는 쓰기를 하지 않습니다. SQL 실행, 마이그레이션, Edge Function 배포, 시크릿 변경, 데이터 수정 모두 금지입니다.
-3. 강제 푸시는 하지 않고, PR은 만들지 않습니다.
+1. 이 레포의 작업은 이 레포(`sorizavaacademy-creator/zavapass-clone-2`)의 `main`에만 커밋·푸시합니다. 원본 레포 `sorizavaacademy-creator/stenotalk`과 예전 클론 레포 `sorizavaacademy-creator/zavapass_clone`에는 커밋·푸시하지 않습니다.
+2. 이 레포가 쓰는 Supabase는 **ZAVAPASS-clone-2 (`dofmvcvulvxzeclvvfoi`)** 하나뿐입니다. DB 작업·테스트·함수 배포는 여기에서만 합니다.
+3. 예전 클론 Supabase **ZAVAPASS-clone (`yiuraowvnadqdrnysdce`)** 은 예전 클론 레포·사이트용으로 그대로 둡니다. 이 레포 작업으로 그 DB에 쓰지 않고, 두 DB의 데이터를 섞지 않습니다.
+4. 운영 Supabase 프로젝트 **ZAVAPASS (`aqkukxcjcbfxqfesmuva`)** 에는 쓰기를 하지 않습니다. SQL 실행, 마이그레이션, Edge Function 배포, 시크릿 변경, 데이터 수정 모두 금지입니다.
+5. 데이터를 지우기 전에는 지울 데이터를 백업 파일로 먼저 저장하고, 지울 목록과 건수를 보여 준 뒤 사용자가 확인하면 지웁니다.
+6. 강제 푸시는 하지 않고, PR은 만들지 않습니다.
 
 ## 연결 정보
 
