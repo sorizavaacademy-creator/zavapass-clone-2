@@ -1444,6 +1444,9 @@ const StartFlow = {
     <p class="fl-hint" id="fl-enter-note">${s.pip || s.cap ? `면접장에서 ${[s.pip ? '내 얼굴' : '', s.cap ? '자막' : ''].filter(Boolean).join('·')}이 켜진 채로 시작해요.` : '면접이 시작되면 본인 화면과 자막을 숨겨요. 면접 중 \'화면 옵션\'에서 켤 수 있어요.'}</p>`; },
   /** 3단계를 열 때: 기존 준비 창을 보이지 않게 열어 마이크·카메라 점검을 시작 (이미 열려 있으면 칸만 다시 붙임) */
   devOpen(){ const s = this.s;
+    // 2026-12-02 표정·시선 분석 엔진(약 10MB)을 장치 점검 화면에서 미리 준비 — 처음 쓰는 기기에서 면접 첫 질문 때 화면이 2~5초 멈추던 것(받기·준비가 면접관 영상·목소리와 겹침)
+    //   받은 뒤 한 번 미리 돌려(warm) 첫 분석 때 그래픽 준비로 1~2초 멈추는 것도 이 화면에서 끝냄
+    try{ if(state.camPref !== false && typeof FaceCoach !== 'undefined' && !FaceCoach._warmed && !FaceCoach.failed) setTimeout(()=>{ try{ if(this.s && this.s.step === 3) FaceCoach.warm(); }catch(_){} }, 1500); }catch(_){}
     if(!state.flEmbed){ const { fid } = this.prepare(); state.flEmbed = true; this._mic = ''; this._devKey = ''; this._camN = undefined;
       if(s.review){ state.reviewOverride = s.review.list.map(x=>Object.assign({}, x)); state.reviewLabel = s.review.label; }   // openSetup('review')가 이 목록을 씀 (이전·다음으로 오가도 같은 질문)
       try{ openSetup(fid); }catch(e){ console.warn('[장치 점검 열기]', e); }

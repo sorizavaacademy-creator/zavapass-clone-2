@@ -505,6 +505,18 @@ const FaceCoach = {
       finally{ this.handLoading = null; }
     })();
   },
+  /** 2026-12-02 첫 분석 한 번에 그래픽 준비(useProgram·readPixels)로 화면이 1~2초 멈춤 — 크롬 시험에서 면접 첫 '답변 시작하기' 때 1.86초.
+   *  장치 점검 화면에서 카메라 미리보기(없으면 빈 그림)로 얼굴·손 분석을 한 번씩 미리 돌려 면접 중에는 멈추지 않게. 실패해도 면접에는 영향 없음 */
+  async warm(src){
+    if(this._warmed || this.failed) return false;
+    const lm = await this.load(); if(!lm || this._warmed) return false;
+    this._warmed = true;
+    const pick = ()=>{ const v = src || document.getElementById('setup-cam-video'); if(v && v.readyState >= 2 && v.videoWidth) return v; const c = document.createElement('canvas'); c.width = 256; c.height = 256; return c; };
+    const ts = ()=>{ const t = Math.max(this.lastTs + 1, Math.round(performance.now())); this.lastTs = t; return t; };
+    try{ lm.detectForVideo(pick(), ts()); }catch(e){ console.warn('[표정·시선 분석 미리 돌리기]', e && e.message); }
+    try{ if(this.handLoading) await this.handLoading; if(this.hm && !this.handOff){ await new Promise(r=>setTimeout(r, 400)); this.hm.detectForVideo(pick(), ts()); } }catch(e){ console.warn('[손 분석 미리 돌리기]', e && e.message); }
+    return true;
+  },
   newAcc(){ return { n:0, face:0, front:0, down:0, away:0, smile:0, centered:0, far:0, near:0, multi:0, move:0, low:0, hand:0, handN:0, py:null, pp:null, box:null }; },
   startSeg(acc){ this.acc = acc; if(!this.timer) this.timer = setInterval(()=>this.tick(), this.interval); },
   endSeg(acc){
