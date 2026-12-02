@@ -557,7 +557,7 @@ const StenoListener = {
     if(this.active) this.stop('restart');
     this.cb = cb || {}; this.opt = Object.assign({}, this.defaults, opt || {});
     this.transcript=''; this.interim=''; this.spokeAt=0; this.firstSpeechAt=0; this.level=0; this.lastVoiceAt=0; this.silenceSince=0;
-    this._pauseHint = false; this._waitHint = false; this._voiceAt = 0; this._srRestarted = false; this._nosrFired = false; this.failKind = ''; this._peak = 0; this._spk = 0; this._quietHint = false; this._loudMs = 0;
+    this._pauseHint = false; this._waitHint = false; this._voiceAt = 0; this._srRestarted = false; this._nosrFired = false; this.failKind = ''; this._peak = 0; this._spk = 0; this._quietHint = false; this._loudMs = 0; this._finishing = '';
     this.startedAt = Date.now(); this.active = true; this._vs = null;   // 2026-11-12 음량: 말하는 동안 0.25초마다 평균 소리 크기
     if(!this.supported()){ this._fail('이 브라우저는 음성 인식을 지원하지 않아요. 크롬 또는 엣지를 사용해 주세요.'); return false; }
     this._srv = !this.native(); this._srvBusy = false; this._srvN = 0; this._srvAt = 0; this._srvHeard = false; this._recChunks = null;   // 서버 음성 인식으로 듣는 중인지
@@ -620,6 +620,7 @@ const StenoListener = {
     rec.onerror = (e)=>{
       if(this.rec !== rec) return;
       if(e.error==='no-speech' || e.error==='aborted') return;
+      if(this._finishing) return;   // 2026-12-02 '답변 완료' 뒤 마지막 결과를 기다리는 중 → 곧 끝(onend)에서 마무리
       if(e.error==='phrases-not-supported'){ try{ rec.phrases = []; }catch(_){} return; }   // 용어 힌트를 못 쓰는 브라우저 → 힌트 없이 다시 시작
       if(this._srTrack && e.error !== 'network'){ console.warn('[StenoListener] 트랙으로 음성 인식 실패 → 기본 마이크로 다시 시도', e.error); this._srTrack = null; return; }   // onend가 기본 마이크로 다시 시작
       if(e.error==='network'){ const t = Date.now(); if(t - (this.timers.netAt||0) > 120000) this.timers.netErr = 0; this.timers.netAt = t; this.timers.netErr = (this.timers.netErr||0)+1; if(this.timers.netErr<5) return; }   // 2026-10-22b 2분 안에 5번일 때만 멈춤
@@ -627,6 +628,7 @@ const StenoListener = {
       this._fail(micErrorMessage(e).text);
     };
     rec.onend = ()=>{ if(this.active && this.rec === rec){
+      if(this._finishing) return this.stop(this._finishing);   // 2026-12-02 '답변 완료' 뒤 마지막 결과까지 받았음 → 다시 시작하지 않고 끝냄
       // 2026-12-02 브라우저가 시작하자마자 계속 끝내면(앱 안 브라우저 등) 0.3초마다 끝없이 다시 시작했음 → 1초 안에 끝나는 일이 8번 잇따르면 직접 입력으로
       { const quick = Date.now() - (this._recAt || 0) < 1000 && !this.spokeAt; this._quickEnds = quick ? (this._quickEnds || 0) + 1 : 0;
         if(this._quickEnds >= 8){ this._quickEnds = 0; this.failKind = 'restart'; this._fail('음성 인식이 자꾸 끊겨요. 이번 답변은 직접 입력해 주세요.'); return; } }
@@ -661,6 +663,7 @@ const StenoListener = {
   },
   _checkEnd(now){
     const o = this.opt;
+    if(this._finishing) return;   // '답변 완료' 뒤 마지막 결과를 기다리는 중
     // 목소리(음량)는 들리는데 8초 넘게 글자가 안 오면: 음성 인식을 한 번 다시 시작, 그래도 없으면 직접 입력으로 (2026-10-14)
     if(!this._srv && this._voiceAt && !this.spokeAt && (this._loudMs||0) > 5000 && now - this._voiceAt > 8000 && now - this.lastVoiceAt < 2500){
       if(!this._srRestarted){ this._srRestarted = true; this._voiceAt = now; this._loudMs = 0; console.warn('[StenoListener] 목소리는 들리는데 결과 없음 → 다시 시작'); try{ if(this.rec) this.rec.stop(); }catch(_){} }
@@ -692,6 +695,19 @@ const StenoListener = {
       return this.stop(haveText ? 'silence' : 'no-speech');
     }
   },
+  /** 2026-12-02 '답변 완료'로 끝낼 때: 방금 한 말이 아직 글자로 오지 않았으면 인식기를 멈춰(stop) 마지막 결과를 받은 뒤 끝냄 (최대 2.5초)
+   *  예전: 바로 끊으면서 늦게 오는 결과를 버림 → 말했는데 글자가 뜨기 전에 누르면 '답변 없이 다음 질문'으로 넘어갔음 (클론2 크롬 면접에서 실제로 끊김) */
+  finish(reason){
+    if(!this.active) return; reason = reason || 'manual';
+    if(this._finishing) return;
+    const rec = this.rec, now = Date.now(), last = Math.max(this.lastVoiceAt || 0, this.spokeAt || 0);
+    const noText = !joinSpeech(this.transcript, this.interim).trim();
+    const pending = !!(this.interim && this.interim.trim()) || now - last < 1200 || (noText && !!this.firstSpeechAt && now - (this.lastVoiceAt || 0) < 6000);
+    if(this._srv || !rec || !pending) return this.stop(reason);
+    this._finishing = reason; this._state('finishing');
+    try{ rec.stop(); }catch(_){ return this.stop(reason); }
+    this.timers.finish = setTimeout(()=>{ if(this.active && this._finishing) this.stop(reason); }, this.opt.finishWaitMs || 2500);
+  },
   _state(name, extra){ if(this.cb.onState) this.cb.onState(name, extra); },
   /* 내 답변 다시 듣기 (2026-10-07): 같은 마이크 스트림을 브라우저 메모리에만 녹음. 서버로 보내거나 저장하지 않음 */
   _startRecording(stream){
@@ -718,7 +734,7 @@ const StenoListener = {
     this.active = false;
     if(this.rec){ try{ this.rec.onend=null; this.rec.stop(); }catch(_){} this.rec=null; }
     if(this.raf) cancelAnimationFrame(this.raf); this.raf=null;
-    if(this.timers.poll) clearInterval(this.timers.poll); if(this.timers.srv) clearInterval(this.timers.srv); this.timers={};
+    if(this.timers.poll) clearInterval(this.timers.poll); if(this.timers.srv) clearInterval(this.timers.srv); if(this.timers.finish) clearTimeout(this.timers.finish); this.timers={}; this._finishing = '';
     const srv = !!this._srv; this._srv = false;
     let audio = null;
     if(this._mr){ try{ if(this._mr.state !== 'inactive') this._mr.stop(); audio = this._recPromise; }catch(_){ audio = null; } this._mr = null; this._recPromise = null; }
@@ -748,7 +764,7 @@ const StenoListener = {
       return;
     }
     if(this.cb.onFinal) this.cb.onFinal(text);
-    if(this.cb.onEnd) this.cb.onEnd({ reason: reason||'manual', text, durMs, timing, audioParts: parts });
+    if(this.cb.onEnd) this.cb.onEnd({ reason: reason||'manual', text, durMs, timing, audioParts: parts, heardMs: this._loudMs || 0 });   // heardMs: 글자 없이 또렷한 소리만 들린 시간
   },
 };
 
@@ -815,6 +831,8 @@ const VoiceCache = {
     try{ if('caches' in window){ const c = await caches.open(this.NAME); await c.put(k, new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/mpeg' } })); } }catch(_){}
   },
 };
+/** 2026-12-02 서버에서 아무 답도 못 받은 실패(목소리 함수가 없음·CORS 막힘·인터넷 끊김) — HTTP 상태가 없음 */
+function ttsNoReply(e){ return !!e && !e.status && /Failed to fetch|NetworkError|Load failed|network/i.test(String(e.message || '')); }
 async function fetchSpeechBlob(text, voice, speed, model, instructions, engine, meta){
   if(!VoiceCache.ok(text) || (instructions && !(engine && engine.provider === 'typecast')) || (meta && meta.retry)) return fetchSpeechBlobNet(text, voice, speed, model, instructions, engine, meta);
   const k = VoiceCache.key(text, voice, speed, model, engine);
@@ -1118,7 +1136,9 @@ const StenoVoice = {
     }
     speakQuestion(text, onDone);
   },
-  /** speak-text 호출을 최대 4번(바로·1.5초·3.5초·7초 뒤) 시도. 권한·요청 형식 오류(400·401·403)는 바로 포기 */
+  /** speak-text 호출을 최대 4번(바로·1.5초·3.5초·7초 뒤) 시도. 권한·요청 형식 오류(400·401·403)는 바로 포기
+   *  2026-12-02 서버에 아예 닿지 못하면(ttsNoReply) 1.5초 뒤 한 번만 더 — 1분 안에 미리 만들기도 같은 이유로 실패했으면 바로 포기
+   *  (클론2에 목소리 함수가 없어 첫 질문 전에 12초 동안 아무 소리 없이 기다렸음) */
   /** 2026-10-21f 타입캐스트로 즉석에서 만든 소리(꼬리질문 등)는 끝음을 바로 검사해, 끝이 갈라지거나 이상하게 올라가면 한 번 더 만들어 더 나은 쪽을 씀
       (최대 2번 더 — 70자 이상 긴 문장은 1번 더(2026-10-22p), 합쳐 6초 안에서. 그 사이 다른 말이 시작되면 그만둠) */
   async fetchWithRetry(text, my){
@@ -1145,7 +1165,8 @@ const StenoVoice = {
     for(let i=0;i<waits.length;i++){
       if(waits[i]){ await new Promise(r=>setTimeout(r, waits[i])); if(my !== this._seq) throw new Error('취소됨'); }
       try{ return await fetchSpeechBlob(text, this.openaiVoice, this.speed, this.ttsModel, this.instructions, this.engine); }
-      catch(e){ last = e; const m = String(e && e.message || ''); if(IvVoice.fatal(e) || /HTTP 40[0134]\b|not found|invalid|unauthorized|권한|한도|안전장치/i.test(m)) break; console.warn('[면접관 목소리 '+(i+1)+'회 실패]', m); }
+      catch(e){ last = e; const m = String(e && e.message || ''); if(IvVoice.fatal(e) || /HTTP 40[0134]\b|not found|invalid|unauthorized|권한|한도|안전장치/i.test(m)) break; console.warn('[면접관 목소리 '+(i+1)+'회 실패]', m);
+        if(ttsNoReply(e)){ const recent = Date.now() - (this._netFailAt || 0) < 60000; this._netFailAt = Date.now(); if(recent || i >= 1) break; } }
     }
     throw last || new Error('음성 생성 실패');
   },
@@ -1166,7 +1187,7 @@ const StenoVoice = {
       } else if(this.provider === 'openai') eng = this.engine; else return;
       const k = this._pk(t, eng); if(this._pre.has(k)) return;
       if(this._pre.size >= 6) this._pre.delete(this._pre.keys().next().value);
-      const pr = quick ? fetchSpeechBlob(t, this.openaiVoice, this.speed, this.ttsModel, this.instructions, eng) : this._preMake(t, eng); pr.catch(e=>{ if(IvVoice.fatal(e)) IvVoice.serverOff = true; }); this._pre.set(k, pr); PreVoice.made++;
+      const pr = quick ? fetchSpeechBlob(t, this.openaiVoice, this.speed, this.ttsModel, this.instructions, eng) : this._preMake(t, eng); pr.catch(e=>{ if(IvVoice.fatal(e)) IvVoice.serverOff = true; else if(ttsNoReply(e)) this._netFailAt = Date.now(); });   // 2026-12-02 서버에 닿지 못함 → 실제로 말할 때 오래 다시 시도하지 않게 this._pre.set(k, pr); PreVoice.made++;
     }catch(e){ console.warn('[목소리 미리 만들기 건너뜀]', e && e.message); }
   },
   /** 2026-11-12z8 받는 말("네, 잘 들었습니다.")처럼 짧은 말을 면접관별 목소리로 이 기기에 미리 저장 (이미 있으면 다시 만들지 않음) */
@@ -1987,6 +2008,12 @@ const StenoLoop = {
               r.text = r2.text; r.reason = r2.reason; r.durMs = r2.durMs; r.timing = r2.timing; r.audioParts = r2.audioParts || [];
             }
             else if(r.reason==='typed'){ this._log('candidate','(답변 없음)'); emit('skipped'); break; }   // 직접 입력에서 빈 채로 제출 = 건너뛰기
+            else if(r.reason==='manual' && (r.heardMs||0) >= 400){
+              // 2026-12-02 목소리가 0.4초 넘게 또렷이 들렸는데 글자가 하나도 안 왔으면(인식 실패) 건너뛰지 않고 이번 답변만 직접 입력 (비워 두고 제출하면 건너뜀)
+              const r2 = await typedOnce('heard'); if(this.aborted) break;
+              if(!(r2.text||'').trim()){ this._log('candidate','(답변 없음)'); emit('skipped'); break; }
+              r.text = r2.text; r.reason = r2.reason; r.durMs = r2.durMs; r.timing = r2.timing || r.timing;
+            }
             else if(r.reason==='manual'){ this._log('candidate','(답변 없음)'); emit('skipped'); break; }  // 말하지 않고 "답변 완료" = 건너뛰기
             else break;
           }

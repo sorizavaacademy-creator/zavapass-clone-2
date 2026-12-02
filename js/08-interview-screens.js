@@ -908,7 +908,7 @@ function startDialogInterview(){
 }
 function dialogStopListening(){
   if(StenoLoop.running && StenoLoop.typedWait){ StenoLoop.submitAnswer(document.getElementById('steno-input').value); return; }   // 직접 입력 제출
-  if(StenoListener.active){ if(AnsConfirm.need()) return; StenoListener.stop('manual'); }
+  if(StenoListener.active){ if(AnsConfirm.need()) return; StenoListener.finish('manual'); }   // 2026-12-02 바로 끊지 않고 방금 한 말의 결과까지 받은 뒤 끝냄
 }
 /** 2026-10-26c 답변 끊김 막기: 말이 덜 끝났는데(문장 끝맺음 없음·지금 말하는 중) 또는 답이 아주 짧은데 '답변 완료'를 누르면 한 번만 물어봄 */
 const AnsConfirm = {
@@ -916,7 +916,9 @@ const AnsConfirm = {
   text(){ return joinSpeech(StenoListener.transcript || '', StenoListener.interim || '').trim(); },
   why(t, now){
     now = now || Date.now();
-    if(!t) return '';
+    // 2026-12-02 글자가 하나도 없을 때: 방금 목소리가 들렸으면 finish()가 결과를 기다리므로 묻지 않음 / 아무 소리도 없었으면 건너뛸지 한 번 물음 (예전: 확인 없이 '답변 없이 다음 질문')
+    //   목소리 = 또렷한 소리가 0.4초 넘게(_loudMs) — 버튼 누르는 소리·잡음 한 번으로는 '들렸다'고 보지 않음 (2026-12-02 두 번째 시험: 잡음 때문에 묻지 않고 넘어갔음)
+    if(!t) return ((StenoListener._loudMs || 0) >= 400 && now - (StenoListener.lastVoiceAt || 0) < 6000) ? '' : 'empty';
     const talking = !!(StenoListener.interim && StenoListener.interim.trim()) || (now - Math.max(StenoListener.lastVoiceAt || 0, StenoListener.spokeAt || 0) < 900);
     const ended = /(다|요|죠|까|니다|습니다|입니다|겠습니다|했습니다|감사합니다|이상입니다)[.!?…]*$/.test(t);
     if(talking && !ended) return 'talking';
@@ -926,11 +928,13 @@ const AnsConfirm = {
   },
   need(){
     const key = String(StenoListener.startedAt || '');
+    // 2026-12-02 '답변 시작하기'와 같은 자리 버튼이라 듣기 시작 1.2초 안에 글자 없이 또 눌린 것은 두 번 누름으로 보고 무시
+    if(!this.text() && Date.now() - (StenoListener.startedAt || 0) < 1200) return true;
     if(this._key === key) return false;   // 한 답변에 한 번만
     const w = this.why(this.text());
     if(!w) return false;
     this._key = key;
-    const msg = w === 'short' ? '답이 아주 짧아요. 경험이나 이유를 한 가지 더 덧붙여 볼까요?' : '아직 말이 이어지는 것 같아요. 이어서 말할까요?';
+    const msg = w === 'empty' ? '아직 들린 답변이 없어요. 이 질문을 답변 없이 넘길까요?' : w === 'short' ? '답이 아주 짧아요. 경험이나 이유를 한 가지 더 덧붙여 볼까요?' : '아직 말이 이어지는 것 같아요. 이어서 말할까요?';
     const box = document.getElementById('ans-confirm'), tx = document.getElementById('ac-text');
     if(!box) return false;
     tx.textContent = msg; box.hidden = false; box.dataset.why = w;
@@ -938,7 +942,7 @@ const AnsConfirm = {
     return true;
   },
   keep(){ this.hide(); try{ Activity.log('answer_confirm_keep'); }catch(_){} },
-  done(){ this.hide(); if(StenoListener.active) StenoListener.stop('manual'); },
+  done(){ this.hide(); if(StenoListener.active) StenoListener.finish('manual'); },
   hide(){ const b = document.getElementById('ans-confirm'); if(b) b.hidden = true; },
   reset(){ this.hide(); },
 };
@@ -1012,6 +1016,7 @@ function setDialogTypedUI(on, why, partial){
     const msg = why==='mic-off' ? '마이크가 꺼져 있어요. 답변을 직접 입력하고 "답변 제출"을 누르거나, 마이크를 다시 켜면 이어서 들어요.'
       : why==='no-speech' ? '말이 두 번 인식되지 않았어요. 마이크를 확인하거나 답변을 직접 입력해 주세요. (비워 두고 제출하면 이 질문은 건너뜁니다)'
       : why==='unsupported' ? '이 브라우저는 음성 인식을 지원하지 않아 답변을 직접 입력해 주세요.'
+      : why==='heard' ? '말씀하신 소리는 들렸는데 글자로 바뀌지 않았어요. 이번 답변만 직접 입력하고 "답변 제출"을 눌러 주세요. (비워 두고 제출하면 이 질문은 건너뜁니다 · 다음 질문부터는 다시 말로 답해요)'
       : why==='nosr' ? '마이크 소리는 들어오는데 글자로 바뀌지 않아요. 이번 답변은 직접 입력하고 "답변 제출"을 눌러 주세요. (크롬을 최신 버전으로 업데이트하거나 엣지 브라우저를 써 보세요)'
       : why==='srv' ? (StenoListener.supported() ? '답변을 글자로 바꾸지 못했어요. 받아 적힌 내용을 확인해 이번 답변만 직접 입력하고 "답변 제출"을 눌러 주세요. 다음 질문부터는 다시 말로 답할 수 있어요.' : '이 브라우저에서는 지금 말을 글자로 바꿀 수 없어요. 이번 면접은 답변을 직접 입력해 주세요. (크롬이나 엣지에서는 말로 답할 수 있어요)')
       : '마이크나 음성 인식을 사용할 수 없어 이번 면접은 답변을 직접 입력해 주세요.';
@@ -1179,6 +1184,7 @@ async function runDialogInterview(){
       if(d.name==='pause'){ dialogPhase('listening', '잠시 멈췄어요 · 이어서 말하거나 "답변 완료"'); stopBtn.classList.add('nudge'); }
       else if(d.name==='resume'){ dialogPhase('listening', '답변 인식 중…'); stopBtn.classList.remove('nudge'); }
       else if(d.name==='waiting'){ dialogPhase('listening', '생각을 정리한 뒤 말씀하세요 · 넘어가려면 "답변 완료"'); }
+      else if(d.name==='finishing'){ dialogPhase('thinking', '마지막 말을 글자로 받아 적는 중…'); }   // 2026-12-02 '답변 완료' 뒤 늦게 오는 인식 결과를 기다림 (최대 2.5초)
       else if(d.name==='transcribing'){ dialogPhase('thinking', '답변을 글자로 바꾸는 중…'); }   // 2026-11-17 서버 음성 인식
       else if(d.name==='server'){ if(!state.srvSttHintShown){ state.srvSttHintShown = true; showToast('이 브라우저에서는 말하는 도중 몇 초 간격으로 글자가 나오고, 답변이 끝나면 한 번 더 정확히 받아 적어요.', 'info'); } }
       else if(d.name==='quiet'){ if(!state.quietHintShown){ state.quietHintShown = true; showToast('목소리가 작게 들려요. 마이크에 20~30cm 정도로 가까이 말하면 더 정확하게 알아들어요.', 'info'); } }

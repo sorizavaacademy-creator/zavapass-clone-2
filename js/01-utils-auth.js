@@ -314,7 +314,7 @@ function authErrorMessage(err, ctx){
   const t = m.toLowerCase();
   if(/already (been )?registered|already exists|user_already_exists|email_exists/.test(t)) return '이미 가입된 이메일이에요. 로그인해 주세요.';
   if(/invalid login credentials|invalid_credentials|invalid grant/.test(t)) return '이메일 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요.';
-  if(/email not confirmed|email_not_confirmed/.test(t)) return '아직 사용할 수 없는 계정이에요. 관리자에게 문의해 주세요.';
+  if(/email not confirmed|email_not_confirmed/.test(t)) return '이메일 확인이 아직 안 됐어요. 가입할 때 받은 메일의 확인 링크를 누른 뒤 다시 로그인해 주세요. (메일이 없으면 스팸함도 봐 주세요)';   // 2026-12-02 '관리자에게 문의'로만 나와 원인을 알 수 없었음
   if(/known to be weak|easy to guess|pwned|leaked/.test(t)) return '흔히 쓰이거나 유출된 적이 있는 비밀번호라 쓸 수 없어요. 다른 비밀번호로 정해 주세요.';   // 2026-10-22v 유출 비밀번호 차단
   if(/password should|weak_password|password is too/.test(t)) return '비밀번호는 영문과 숫자를 모두 넣어 8자 이상으로 만들어 주세요.';
   if(/unable to validate email|invalid email|email address .*invalid|validation_failed/.test(t)) return '이메일 형식이 올바르지 않아요. 예: name@example.com';
