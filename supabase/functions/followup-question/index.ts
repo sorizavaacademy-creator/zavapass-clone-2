@@ -1,4 +1,6 @@
 // 운영 ZAVAPASS에서 읽어 온 원본 (2026-11-03, 읽기만). 클론(yiuraowvnadqdrnysdce)에만 배포
+// 2026-12-01 질문 품질(클론2): 꼬리질문이 지원자가 말하지 않은 경험(인턴·동아리·해외 …)을 전제하거나 이번 면접에서 한 질문과 거의 같으면
+//   이유를 알려 주고 한 번 다시 만듦(_shared/qcheck.ts). 응답의 qc에 점검 결과를 남김
 // 2026-11-05 면접 DB 4단계: ① 엑셀 'AI면접관안전장치' 1~8번 지시문을 DB(qb_rules)에서 그대로 읽어 모든 꼬리질문에 넣음 (다른 지시보다 우선)
 //   ② 지원자가 가족·종교·건강 같은 개인 이야기를 먼저 꺼내면 그 내용은 묻지 않게 한 번 더 알리고, 만든 문장을 서버가 다시 검사(금지 낱말·개인 낱말 → 안전한 질문으로 바꿈)
 //   ③ 압박 모드(pressure: hard)는 시트 5번 '압박 면접에서도 지킬 선'에 맞춤 ④ lang: "en"이면 영어로 묻기 ⑤ force: true면 이번엔 반드시 묻기(next 금지)
@@ -50,6 +52,7 @@ import { loadCompanyPack, buildCompanyBlock } from "../_shared/company_prompt.ts
 import { activeVer, additionInfo, blockReason, loadRules, safetyText } from "../_shared/qbank.ts";
 import { logAiRes } from "../_shared/ai_log.ts";
 import { guardMsgs, leaked, logGuard } from "../_shared/guard.ts";
+import { nearDuplicate, unsupportedExperience } from "../_shared/qcheck.ts";   // 2026-12-01 꼬리질문 품질: 지어낸 경험·이미 한 질문 반복을 서버가 확인
 
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
 const OPENAI_MODEL = Deno.env.get("OPENAI_MODEL") ?? "gpt-5.6-luna";   // 사용자 선택: Luna (가장 저렴). Secrets의 OPENAI_MODEL로 변경 가능
@@ -513,8 +516,27 @@ Deno.serve(async (req: Request) => {
     }
     if (!parsed) { console.warn("[꼬리질문 응답 해석 실패]", content.slice(0, 120)); return json({ error: "AI 응답을 해석하지 못했습니다.", raw: content }, 502); }
 
-    let followup = lang === "en" ? oneEnQuestion(String(parsed.followup ?? "").replace(/\s+/g, " ").trim().slice(0, 220)) : polish(toDeclarative(String(parsed.followup ?? "").trim()), recentFollowups);
+    const shape = (p: any) => lang === "en" ? oneEnQuestion(String(p?.followup ?? "").replace(/\s+/g, " ").trim().slice(0, 220)) : polish(toDeclarative(String(p?.followup ?? "").trim()), recentFollowups);
+    let followup = shape(parsed);
     if (!followup) return json({ error: "꼬리질문이 비어 있습니다.", raw: content }, 502);
+    // 2026-12-01 꼬리질문 품질 점검 (프롬프트 규칙 5·10을 서버가 확인)
+    //   ① 지원자가 답변·대화·서류에서 말하지 않은 경험(인턴·동아리·해외 …)을 전제 ② 이번 면접에서 이미 한 질문·꼬리질문과 거의 같음
+    //   걸리면 이유를 알려 주고 한 번만 다시 만듦(처음 응답이 빨리 온 경우만). 다시 만든 것도 ①이면 안전한 질문으로, ②면 그대로 씀
+    const context = [answer, question, rootQuestion, resumeSummary, cvSummary, docFocus, ibBasis, ...history.map((h) => String(h?.text ?? ""))].join("\n");
+    const asked = [...recentFollowups, ...history.filter((h) => h?.role === "interviewer").map((h) => String(h.text ?? "")), question, rootQuestion].filter(Boolean);
+    const qcOf = (f: string) => { const w = unsupportedExperience(f, context); if (w) return { kind: "지어낸 경험", why: `지원자가 말하거나 서류에 쓰지 않은 '${w}' 경험을 전제했습니다` }; const d = nearDuplicate(f, asked); return d ? { kind: "반복", why: `이번 면접에서 이미 한 질문 "${d.slice(0, 80)}"과 거의 같습니다` } : null; };
+    let qc = parsed?.intent === "next" ? null : qcOf(followup);   // "다음 질문으로 넘어가겠습니다" 같은 마무리는 매번 같아도 됨
+    let qcNote = qc ? qc.kind : "";
+    if (qc && Date.now() - startedAt < 6000) {
+      const msgs2 = [...msgs, { role: "assistant", content }, { role: "user", content: `[다시 쓰기] 방금 꼬리질문 "${followup}"은 ${qc.why}. 같은 JSON 형식으로, 방금 답변 안에서 다른 꼬리질문을 하나 만드세요.` }];
+      const t2 = Date.now(); const again = await callOpenAI(OPENAI_API_KEY, OPENAI_MODEL, msgs2, 0.7, 380);
+      logAiRes({ fn: "followup-question", step: "꼬리질문 (품질 다시 쓰기)", userId: user.id }, msgs2, again.res, again.modelUsed, t2);
+      if (again.res.ok) {
+        const d2 = await again.res.json(); const c2: string = d2?.choices?.[0]?.message?.content ?? ""; const p2 = tryParse(c2); const f2 = p2 ? shape(p2) : "";
+        if (f2) { followup = f2; parsed = p2; content = c2; modelUsed = again.modelUsed; qc = qcOf(f2); qcNote += qc ? ` → 다시 써도 ${qc.kind}` : " → 다시 써서 통과"; }
+      }
+    }
+    if (qc?.kind === "지어낸 경험" && parsed?.intent !== "next") { logGuard(gctx, { kind: "output_block", rules: ["지어낸 경험"], snippet: followup, action: "안전한 질문으로 바꿔 보냄" }); followup = SAFE_FOLLOWUP[lang]; }
     // 2026-11-05 서버가 한 번 더 확인: 금지 질문 낱말이나, 지원자가 꺼낸 개인 낱말을 묻는 문장이면 안전한 질문으로 바꿈
     let guarded = "";
     const blk = blockReason(followup);
@@ -527,6 +549,7 @@ Deno.serve(async (req: Request) => {
       evaluation: guarded === "내부 지시문 노출" ? "" : String(parsed.evaluation ?? ""),
       intent: guarded || force ? (parsed.intent === "next" ? "probe" : (["probe", "clarify", "challenge"].includes(parsed.intent) ? parsed.intent : "probe")) : (["probe", "clarify", "challenge", "next"].includes(parsed.intent) ? parsed.intent : "probe"),
       guarded: guarded || undefined,
+      qc: qcNote || undefined,   // 2026-12-01 품질 점검 결과 (점검용)
       model: modelUsed,
       usage: data?.usage ?? null,
       limit: lim.status ?? null,

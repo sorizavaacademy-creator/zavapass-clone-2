@@ -19284,6 +19284,11 @@ const DocQ = {
   _skip(s){
     return /(시연용|가상 샘플|실존 인물|성명|연락처|이메일|e-?mail|생년|주소|휴대폰|전화|010-|@|주민등록|\d{6}-\d)/i.test(s);
   },
+  /** 2026-12-02 인용하면 안 되는 개인 신상 (AI 면접관 안전장치 4번: 학생이 먼저 써도 그 내용은 묻지 않음) — 인용할 절에 있으면 그 문장으로 질문을 만들지 않음 */
+  //   '환자 가족'·'입원 환자'·'장애학생지원센터 봉사'처럼 학생 본인 이야기가 아닌 말은 걸리지 않게 본인 쪽 표현만 봄
+  _sensitive(s){
+    return /(아버지|아버님|어머니|어머님|부모님|엄마|아빠|할머니|할아버지|(우리|저희|제|저의|나의)\s?(가족|형|동생|언니|오빠|누나|집안)|가정\s?형편|종교|교회|성당|절에\s?다니|신앙|투병|지병|장애(가|를)\s?(있|가지|앓)|우울증|공황|군\s?(생활|복무|대)|입대|전역|결혼|연애|임신|출산|이혼)/.test(String(s || ''));
+  },
   _j(word, pair){
     const w = String(word||'').replace(/['"’”)\]]+$/, '');
     const ch = w.charCodeAt(w.length - 1);
@@ -19305,7 +19310,8 @@ const DocQ = {
     return null;
   },
   _trimLead(s){
-    return s.replace(/^(특히|또한|그리고|그래서|그 결과|결과적으로|이후|이후에는|당시|당시에|이를 통해|이 경험을 통해|그 과정에서|저는|제가|저도|먼저|무엇보다|이처럼|그러나|하지만|다만)\s*,?\s*/g, '').replace(/^(특히|또한|저는|제가|먼저)\s+/, '').trim();
+    // 2026-12-02 '그때·이때·그 후'처럼 앞 문장을 가리키는 말로 시작하면 인용만 들어서는 뜻이 안 통해 뗌 ("'그때 작은 관찰이 …'고 쓰셨는데요")
+    return s.replace(/^(특히|또한|그리고|그래서|그 결과|결과적으로|이후|이후에는|당시|당시에|그때|이때|그 후|그 뒤|이를 통해|이 경험을 통해|그 과정에서|저는|제가|저도|먼저|무엇보다|이처럼|그러나|하지만|다만)\s*,?\s*/g, '').replace(/^(특히|또한|저는|제가|먼저|그때|이때)\s+/, '').trim();
   },
   _sections(text){
     // "1. 지원 동기" 같은 항목 머리말로 나눔. 줄바꿈이 없던 옛 저장본도 처리
@@ -19423,6 +19429,10 @@ const DocQ = {
     conflictAct: ['상대방이 그 방법을 받아들이도록 어떻게 설명하셨는지 말씀해 주세요.', '그 방법을 제안할 때 상대방을 어떻게 설득하셨는지 말씀해 주세요.'],
     skill: ['그 실력을 갖추기까지 어떻게 연습하셨는지 말씀해 주세요.', '그 수준에 이르기까지 어떤 방법으로 준비하셨는지 말씀해 주세요.', '그 과정에서 가장 효과가 있었던 연습 방법을 말씀해 주세요.', '그 실력을 유지하려고 지금은 어떻게 연습하고 계신지 말씀해 주세요.'],
     motive: ['그렇게 마음먹게 된 구체적인 경험을 하나 말씀해 주세요.', '그 마음이 생긴 장면을 하나 골라 말씀해 주세요.'],
+    // 2026-12-02 지원 동기 항목에 '경험'을 적은 문장 — 마음이 아니라 경험을 인용했으므로 그 경험과 지원 결심을 잇는 질문으로 (예전: '…보고한 경험이 있다' → "그 마음이 생긴 장면을")
+    motiveExp: ['그 경험에서 무엇을 보고 이 일을 하고 싶어지셨는지 말씀해 주세요.', '그 경험이 지원을 결심하는 데 어떻게 이어졌는지 말씀해 주세요.'],
+    // 2026-12-02 '흥미·재미·보람을 느꼈다' — 깨달음이 아니라 관심이므로 (예전: '흥미를 느꼈다' → "그 깨달음을 얻은 순간을")
+    interest: ['그 일에 흥미를 느끼게 된 구체적인 장면을 하나 말씀해 주세요.', '그 관심을 키우기 위해 직접 해 본 일을 말씀해 주세요.'],
     plan: ['그 다짐을 위해 입사 후 첫 1년 동안 무엇을 하실 계획인지 말씀해 주세요.', '그 목표를 위해 지금 준비하고 있는 것을 말씀해 주세요.'],
     belief: ['그렇게 생각하게 된 계기를 말씀해 주세요.', '그 생각을 갖게 된 경험을 하나 말씀해 주세요.'],
     learn: ['그렇게 느끼게 된 장면을 하나 말씀해 주세요.', '그 깨달음을 얻은 순간을 구체적으로 말씀해 주세요.'],
@@ -19448,6 +19458,8 @@ const DocQ = {
       case 'conflict': case 'conflictAct': return '지금 다시 그 상황이 온다면, 처음부터 다르게 하실 부분을 말씀해 주세요.';
       case 'skill': return '그 실력이 지원한 일에서 어떤 장면에 가장 잘 쓰일지 말씀해 주세요.';
       case 'motive': return '그 경험이 지금 지원한 일을 고르는 데 어떤 영향을 주었는지 말씀해 주세요.';
+      case 'motiveExp': return '그 경험에서 본인이 직접 한 일을 하나 골라 말씀해 주세요.';
+      case 'interest': return '그 관심이 지원한 일에서 어떻게 쓰일지 말씀해 주세요.';
       case 'plan': return '그 계획을 이루는 데 지금 가장 부족한 점이 무엇인지 말씀해 주세요.';
       case 'belief': return '그 생각이 실제로 일하는 태도에서 어떻게 드러나는지 말씀해 주세요.';
       case 'learn': return '그 깨달음이 지금 공부하거나 일하는 방식에 어떻게 이어지고 있는지 말씀해 주세요.';
@@ -19470,9 +19482,10 @@ const DocQ = {
         else if(f.result && f.action){ kind = 'result'; score = f.num ? 9 : 6; }
         else if((sec.kind === 'conflict' || f.conflict) && /(제안|설득|듣고|조율|대화|양보|맞춰|절충)/.test(s)){ kind = 'conflictAct'; score = 8; }
         else if(f.conflict || (sec.kind === 'conflict' && f.action)){ kind = 'conflict'; score = 5; }
-        else if(sec.kind === 'motive' && /경험/.test(s)){ kind = 'motive'; score = 7; }
+        else if(sec.kind === 'motive' && /경험/.test(s)){ kind = f.motive ? 'motive' : 'motiveExp'; score = 7; }   // 2026-12-02 동기를 밝힌 문장이 아니라 경험만 적은 문장은 motiveExp
         else if(f.motive){ kind = 'motive'; score = 6; }   // 2026-11-03b '…해서 지원했습니다'는 지원 동기로 (예전엔 '그 일을 하면서 신경 쓴 부분'처럼 어긋나게 물었음)
         else if(skill){ kind = 'skill'; score = 5; }
+        else if(/(흥미|재미|보람|관심)(을|를)?\s?(느꼈|느끼게|갖게|가지게)/.test(s)){ kind = 'interest'; score = sec.kind === 'motive' ? 6 : 4; }   // 2026-12-02
         else if(/(알게 되었|알게 됐|깨달|배웠|느꼈|결심|다짐|마음먹)/.test(s)){ kind = /(결심|다짐|마음먹)/.test(s) ? 'decide' : 'learn'; score = sec.kind === 'motive' ? 6 : 5; }
         else if(/(좋아했|즐겼|관심이 많|관심을 가|흥미를)/.test(s)){ kind = 'trait'; score = 3; }
         else if(f.action && !f.plan){ kind = 'action'; score = 5 + (f.num ? 1 : 0) + (sec.kind === 'competency' ? 1 : 0); }
@@ -19482,6 +19495,10 @@ const DocQ = {
         const quote = this._quote(s);
         if(!quote) return;
         if(!this._quoteOk(typeof quote === 'object' ? quote.np : quote)) return;
+        // 2026-12-02 \uac00\uc871\u00b7\uac74\uac15\u00b7\uc885\uad50\u00b7\ubcd1\uc5ed \ub4f1 \uc2e0\uc0c1\uc774 \ub4e0 \ubb38\uc7a5\uc740 \uc778\uc6a9 \ubd80\ubd84\uc774 \uc544\ub2c8\uc5b4\ub3c4 \uc4f0\uc9c0 \uc54a\uc74c (\uc608: '\uc544\ubc84\uc9c0\uaed8\uc11c \uc740\ud589\uc5d0 \ub2e4\ub2c8\uc154\uc11c \u2026, \uacbd\uc81c \ub3d9\uc544\ub9ac\uc5d0\uc11c \u2026' \u2014 \ub4b7\ubd80\ubd84\ub9cc \uc778\uc6a9\ud574\ub3c4 \uc9c8\ubb38\uc774 \uac00\uc871 \uc774\uc57c\uae30\ub85c \uc774\uc5b4\uc9d0)
+        if(this._sensitive(s)) return;
+        // 2026-12-02 '\uad00\uc2ec\uc744 \uac16\uac8c \ub418\uc5c8\uace0, \u2026\ub300\ud68c\uc5d0 \ucc38\uac00\ud588\ub2e4'\ucc98\ub7fc \uad00\uc2ec\uc740 \uc55e \uc808\uc5d0\ub9cc \uc788\uace0 \uc778\uc6a9\uc740 \ub4a4 \uc808\uc774\uba74 \uad00\uc2ec \uc9c8\ubb38\uc774 \uc5b4\uae0b\ub098\ubbc0\ub85c \uc77c\ubc18 \uc9c8\ubb38\uc73c\ub85c
+        if(kind === 'interest' && !/(\ud765\ubbf8|\uc7ac\ubbf8|\ubcf4\ub78c|\uad00\uc2ec)/.test(typeof quote === 'object' ? quote.np : quote)) kind = 'action';
         { const qs = typeof quote === 'object' ? quote.np : quote; if(/\u2063/.test(qs)) score -= 8; }   // 줄바꿈에서 낱말이 끊겼을 수 있는 인용은 뒤로 (2026-10-26a 3 → 8)
         const q = this._q(sec, kind, quote).replace(/\u2063/g, ' ');
         if(q.length > 190) return;
@@ -19518,7 +19535,7 @@ const DocQ = {
       { const ol = body.search(/\s(개인\s?능력|외국어\s?능력|어학\s?능력|컴퓨터\s?능력|보유\s?역량|특기\s?사항|병역\s?사항)/); if(ol > 0) body = body.slice(0, ol).trim(); }   // 표 밖의 다른 칸 이름 앞에서 자름   // 2026-10-22a 다음 항목 머리표(￭ 자격 및 면허 등) 앞에서 자름
       // 2026-10-21h: '○○대학교 장애학생지원센터 문자통역 봉사'처럼 학교에서 한 일은 학력으로 보지 않음
       const eduWord = /(졸업|입학|재학|학점|휴학|편입|전공)/.test(body) || (/(대학교|대학원|고등학교|중학교)/.test(body) && !/(봉사|근무|보조|센터|인턴|아르바이트|조교|통역|속기|기록|담당)/.test(body));
-      if(eduWord || this._skip(body)) return;
+      if(eduWord || this._skip(body) || this._sensitive(body)) return;   // 2026-12-02 병역(군 복무·전역) 같은 신상 줄은 질문으로 만들지 않음
       body = body.replace(/[○◯●]+\s*/g, '').replace(/\((주|유|사|재|株)\)\s*/g, '').replace(/\s{2,}/g, ' ').trim();
       if(body.length < 4) return;
       let kind = 'career';
@@ -21119,6 +21136,43 @@ const FOLLOWUP_TEMPLATES = [
   '그렇게 판단하신 구체적인 이유를 조금 더 설명해 주세요.',
   '비슷한 상황이 다시 생긴다면 다르게 대응하실 부분을 말씀해 주세요.',
 ];
+/* 2026-12-02 규칙 꼬리질문의 기본 문장 (태그 = LF_DEMAND id)
+ *   규칙 꼬리질문은 녹음 문장(voice_lines)에서만 골랐는데, 클론2는 그 표가 비어 있어 답변 분석(본인 역할·결과·배운 점 중 빠진 것)을 하고도
+ *   일반 문장 3개(FOLLOWUP_TEMPLATES)만 돌려 썼음 → 녹음 문장이 없는 태그는 아래 문장으로 물음 (목소리는 실시간 음성)
+ *   · 모두 평서문 · 지원자가 말하지 않은 경험(인턴·동아리 등)을 전제하지 않음 · 가정 질문용 태그(first·report·after …)에는 과거형을 쓰지 않음 */
+const RULE_LINES = {
+  example:  ['말씀하신 내용을 실제로 어떻게 해 보셨는지 장면 하나로 말씀해 주세요.','말씀하신 방법을 실제 업무에서는 어떤 순서로 하실지 자세히 말씀해 주세요.'],
+  role:     ['그 일에서 본인이 맡았던 역할만 따로 말씀해 주세요.', '함께 한 일 가운데 본인이 기여한 부분을 말씀해 주세요.'],
+  result:   ['그렇게 해서 결과는 무엇이 달라졌는지 말씀해 주세요.', '그 결과를 보여 줄 수 있는 수치나 사실이 있다면 말씀해 주세요.'],
+  learning: ['그 경험에서 배운 점을 한 가지만 말씀해 주세요.', '그 일을 겪은 뒤 달라진 점을 말씀해 주세요.'],
+  hardship: ['그 과정에서 가장 힘들었던 점과 그것을 넘긴 방법을 말씀해 주세요.'],
+  other:    ['비슷한 다른 경험도 있다면 하나 더 말씀해 주세요.'],
+  regret:   ['지금 돌아보면 아쉬웠던 점은 무엇인지 말씀해 주세요.'],
+  apply:    ['그 경험을 지원하신 업무에 어떻게 적용하실지 말씀해 주세요.'],
+  coop:     ['그때 주변 사람과 어떻게 협력하셨는지 말씀해 주세요.'],
+  error:    ['그 과정에서 실수나 오류가 있었다면 어떻게 바로잡으셨는지 말씀해 주세요.'],
+  joy:      ['그 일에서 가장 보람을 느낀 순간을 말씀해 주세요.'],
+  unique:   ['다른 지원자와 다른 본인만의 차별점을 한 가지 말씀해 주세요.'],
+  retro:    ['다시 그 상황이 온다면 다르게 하실 점을 말씀해 주세요.'],
+  motive:   ['그렇게 생각하게 된 계기를 말씀해 주세요.'],
+  motive2:  ['여러 곳 가운데 꼭 이곳이어야 하는 이유를 말씀해 주세요.'],
+  reason:   ['그렇게 판단하신 근거를 한 가지만 말씀해 주세요.'],
+  first:    ['그 상황이라면 가장 먼저 무엇을 하실지 말씀해 주세요.'],
+  principle:['판단할 때 기준으로 삼으실 규정이나 원칙을 말씀해 주세요.'],
+  report:   ['그 내용을 언제, 누구에게 알리실지 말씀해 주세요.'],
+  pressure: ['상급자가 다른 방법을 지시한다면 어떻게 하실지 말씀해 주세요.'],
+  after:    ['일이 끝난 뒤 같은 문제가 다시 생기지 않게 어떻게 확인하실지 말씀해 주세요.'],
+  persist:  ['상대가 계속 반대한다면 그래도 어떻게 하실지 말씀해 주세요.'],
+  risk:     ['그 방법의 약점이 무엇이고 어떻게 보완하실지 말씀해 주세요.'],
+  counter:  ['반대 입장에서는 어떤 의견이 나올 수 있는지 말씀해 주세요.'],
+  jobwhy:   ['지원하신 업무에서는 그 점이 왜 중요한지 말씀해 주세요.'],
+  summary:  ['말씀하신 내용을 한 문장으로 정리해 주세요.'],
+  time:     ['그 일에 걸린 기간과 시간을 관리한 방법을 말씀해 주세요.'],
+  known:    ['아시는 범위에서 한 가지만 말씀해 주세요.'],
+  cert:     ['자격증 말고 실제로 해 본 일을 하나 말씀해 주세요.'],
+  own:      ['담당자로서 직접 하실 일부터 말씀해 주세요.'],
+  concrete: ['실제 업무 장면 하나로 바꿔 말씀해 주세요.'],
+};
 
 function buildQuestionSet(count){
   if(state.selectedField && state.selectedField.id === 'review' && state.reviewQuestions){
@@ -25870,7 +25924,12 @@ const StenoDialog = {
       if(this._usedTags.has(tag)) continue;
       { const kl = kwLine(tag); if(kl && !this._used.has(kl)){ this._used.add(kl); this._usedTags.add(tag); return { followup: kl, evaluation: MEMO[tag] || '', intent:'probe', model:'', rule: tag }; } }
       const pool = lines.filter(l=>tagOf(l.text) === tag && !this._used.has(l.text) && (pastOK || !isPast(l.text)) && toneRank(l) < 9).sort((a,b)=>toneRank(a)-toneRank(b));
-      if(!pool.length) continue;
+      if(!pool.length){
+        // 2026-12-02 녹음 문장이 없는 태그는 기본 문장(RULE_LINES)으로 — 빠진 요소에 맞춰 묻기 (가정 질문에는 과거형 제외)
+        const fb = (RULE_LINES[tag] || []).filter(t=>!this._used.has(t) && (pastOK || !isPast(t)));
+        if(fb.length){ const pick = fb[Math.floor(Math.random()*fb.length)]; this._used.add(pick); this._usedTags.add(tag); return { followup: pick, evaluation: MEMO[tag] || '', intent:'probe', model:'', rule: tag }; }
+        continue;
+      }
       const best = pool.filter(l=>toneRank(l) === toneRank(pool[0]));
       const pick = best[Math.floor(Math.random()*best.length)];
       this._used.add(pick.text); this._usedTags.add(tag);

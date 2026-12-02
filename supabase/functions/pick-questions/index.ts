@@ -8,8 +8,12 @@
 // 2026-11-05 6단계 후속: 다듬을 때 칸 유형에 맞는지, 학생 사정을 단정한 질문인지도 점검 (맞지 않으면 바꾸거나 다른 질문으로)
 // 다듬기: 질문은행 문장은 학생에게 그대로 보내지 않고 AI가 자연스러운 면접 질문으로 다듬은 문장만 보냄 (보관함에 있으면 다시 씀)
 //         다듬을 때 안전장치(엑셀 AI면접관안전장치 1·2·7·8번) 자체 점검 → 걸리면 다른 질문으로 바꿈. 서버도 금지 낱말로 한 번 더 확인
+// 2026-12-01 질문 품질(클론2 데이터 점검 결과): ① 직무·전공지식은 '같은 회사의 다른 직무'보다 '다른 회사의 같은 직무'를 먼저(040 SQL)
+//         ② 서버 점검(_shared/qcheck.ts): 유형 불일치·단정·맥락 없음·다른 회사 이름·다른 세부 직무 ③ 한 면접 안 주제 중복(갈등·실패·지원 이유 …)도 다른 질문으로
 import { adminClient, askJson, cleanText, json, corsHeaders, requireUser, requireApproved, NOT_APPROVED_MSG, OPENAI_MODEL } from "../_shared/ai_common.ts";
 import { activeVer, blockReason, loadRules, safetyText } from "../_shared/qbank.ts";
+// 2026-12-01 질문 품질: 유형 불일치·단정·맥락 없음·다른 회사 이름·다른 세부 직무를 서버가 한 번 더 거르고, 한 면접 안의 주제 중복(갈등 경험 두 번 등)을 막음
+import { questionIssue, topicClash, type CheckCtx } from "../_shared/qcheck.ts";
 
 const EXEMPT = new Set(["자기소개", "지원동기", "마무리"]);   // 종류가 적어서 최근에 냈어도 다시 낼 수 있음
 const DAILY_LIMIT = 30;                                        // 한 사람이 하루에 뽑을 수 있는 면접 수 (남용 방지)
@@ -109,12 +113,42 @@ Deno.serve(async (req) => {
   const keyOf = (c: Cand) => `${c.rep_key}|${targetKey}`;
   const allKeys = Object.values(pool).flat().concat(slots.map((s) => s.cand).filter(Boolean) as Cand[]).map(keyOf);
   const cache = new Map<string, { text: string; lang: string }>();
-  if (allKeys.length) {
-    const { data } = await sb.from("qb_polished").select("key,text,lang").in("key", allKeys);
-    (data ?? []).forEach((r: { key: string; text: string; lang: string }) => { if (!blockReason(r.text) && !FORM_RE.test(r.text)) cache.set(r.key, { text: r.text, lang: r.lang }); });   // 2026-11-10 채용 형태(인턴 등)가 남은 예전 문장은 다시 다듬음
-  }
-  const fromCache = (s: Slot) => { const c = s.cand && cache.get(keyOf(s.cand)); if (c && (c.lang === "en") !== (s.qtype === "영어")) return false; if (c) { s.text = c.text; s.lang = c.lang; s.how = "보관함"; } return !!c; };
-  slots.forEach(fromCache);
+  const [cacheRes, coRes] = await Promise.all([
+    allKeys.length ? sb.from("qb_polished").select("key,text,lang").in("key", allKeys) : Promise.resolve({ data: [] }),
+    sb.from("qb_companies").select("key,name").eq("ver", ver),   // 2026-12-01 다른 회사 이름 찾기용
+  ]);
+  (cacheRes.data ?? []).forEach((r: { key: string; text: string; lang: string }) => { if (!blockReason(r.text) && !FORM_RE.test(r.text)) cache.set(r.key, { text: r.text, lang: r.lang }); });   // 2026-11-10 채용 형태(인턴 등)가 남은 예전 문장은 다시 다듬음
+  const companies = (coRes.data ?? []) as { key: string; name: string }[];
+
+  // 2026-12-01 품질 점검: 칸마다 문장 점검 기준, 앞 칸들과 같은 문장·같은 주제인지
+  const rejected: Record<string, number> = {};   // 걸러 낸 이유별 건수 (점검용으로 응답에 같이 보냄)
+  const reject = (why: string) => { rejected[why] = (rejected[why] ?? 0) + 1; };
+  const ctxFor = (s: Slot): CheckCtx => ({ qtype: s.qtype, targetName, companies, targetKey: company?.key ?? null, role });
+  const norm = (t: string) => t.replace(/[^가-힣A-Za-z0-9]/g, "");
+  const clashOf = (s: Slot): string | null => {
+    if (!s.text) return null;
+    const prev = slots.filter((x) => x.seq < s.seq && x.text);
+    if (prev.some((x) => norm(x.text!) === norm(s.text!))) return "중복";
+    const hit = topicClash(s.text, s.qtype, prev.map((x) => ({ qtype: x.qtype, text: x.text! })));
+    return hit ? "주제중복:" + hit : null;
+  };
+  // 보관함에서 채우기: true 채움 · false 보관함에 없거나 쓸 수 없음(AI로 다시 다듬음) · "clash" 앞 칸과 겹침(다음 후보로)
+  const fromCache = (s: Slot): boolean | "clash" => {
+    const c = s.cand && cache.get(keyOf(s.cand));
+    if (!c) return false;
+    if ((c.lang === "en") !== (s.qtype === "영어")) return false;
+    const issue = questionIssue(c.text, ctxFor(s));
+    if (issue) { reject("보관함:" + issue); return false; }
+    s.text = c.text; s.lang = c.lang; s.how = "보관함";
+    const clash = clashOf(s);
+    if (clash) { reject("보관함:" + clash); s.text = undefined; s.lang = undefined; s.how = undefined; return "clash"; }
+    return true;
+  };
+  const fillFromCache = (s: Slot): boolean => {
+    while (s.cand) { const r = fromCache(s); if (r !== "clash") return r; s.cand = take(s.qtype); }
+    return false;
+  };
+  slots.forEach(fillFromCache);
 
   // AI 다듬기 (최대 3번: 걸린 질문은 예비 후보로 바꿔 다시)
   let safety = "";
@@ -137,25 +171,38 @@ Deno.serve(async (req) => {
       const text = cleanText(it?.text, 200);
       const enText = /영어로|in english|[A-Za-z]{4,}\s+[A-Za-z]{3,}\s+[A-Za-z]{3,}/i.test(text);
       const bad = !it || it.ok === false || !text || !!blockReason(text) || FORM_RE.test(text) || (s.qtype !== "영어" && (it.lang === "en" || enText)) || (s.qtype === "영어" && it.lang !== "en" && !enText);   // 영어 칸만 영어, 나머지는 한국어
-      if (bad) { const next = take(s.qtype); s.cand = next; if (next) fromCache(s); continue; }
+      // 2026-12-01 AI가 통과시킨 문장도 서버가 한 번 더 점검 (유형·단정·맥락 없음·다른 회사·다른 세부 직무)
+      const issue = bad ? null : questionIssue(text, ctxFor(s));
+      if (bad || issue) {
+        reject(issue ? "AI:" + issue : "AI거절:" + (cleanText(it?.reason, 12) || "기타"));
+        s.cand = take(s.qtype); if (s.cand) fillFromCache(s); continue;
+      }
       s.text = text; s.lang = it!.lang === "en" || s.qtype === "영어" ? "en" : "ko"; s.how = "AI";
       // 세부 직무 이름(간호사 등)을 AI가 문장에 넣었으면 이번에만 쓰고 보관함에 남기지 않음 (같은 문장이 다른 직무 학생에게 나가지 않게)
       const src = `${c.question ?? ""} ${c.rep ?? ""}`;
       if (roleWordOk && text.includes(roleWordOk) && !src.includes(roleWordOk)) return;
+      // 2026-12-01 회사를 목록에서 고르지 않고 이름만 입력한 면접(보관함 대상이 '대기업' 같은 묶음)에서 그 회사 이름이 들어간 문장은 보관하지 않음
+      //   (예전: 'KT그룹에 지원하신 동기'가 grp:대기업 보관함에 남아 다른 대기업 지원자에게도 나갈 수 있었음)
+      if (!company && targetName && text.includes(targetName)) return;
       saves.push({ key: keyOf(c), rep_key: c.rep_key, target: targetKey, qtype: s.qtype, text, lang: s.lang, model: OPENAI_MODEL });
     }
   };
   await Promise.all(slots.filter((s) => s.cand && !s.text).map(polishOne));
-  // 같은 뜻 질문이 두 칸에 들어갔으면(동시에 다듬어 서로 못 봄) 뒤 칸은 보관함 예비 질문으로
-  const norm = (t: string) => t.replace(/[^가-힣A-Za-z0-9]/g, "");
-  const seen = new Set<string>();
-  slots.forEach((s) => { if (!s.text) return; const k = norm(s.text); if (seen.has(k)) { s.text = undefined; } else seen.add(k); });
+  // 같은 질문·같은 주제가 두 칸에 들어갔으면(동시에 다듬어 서로 못 봄) 뒤 칸을 예비 후보로 바꿈 (최대 2번)
+  //   2026-12-01 예전에는 글자가 똑같을 때만 걸렀음 → '갈등 해결 경험'과 '팀원과 의견 충돌 경험', 지원동기 칸과 '삼성전자에 지원한 이유'(기업·산업 칸)가 함께 나갔음
+  for (let round = 0; round < 2; round++) {
+    const redo = slots.filter((s) => clashOf(s));
+    if (!redo.length) break;
+    redo.forEach((s) => { reject(clashOf(s)!); s.text = undefined; s.lang = undefined; s.how = undefined; s.cand = take(s.qtype); if (s.cand) fillFromCache(s); });
+    if (!aiError) await Promise.all(redo.filter((s) => s.cand && !s.text).map(polishOne));
+  }
+  slots.forEach((s) => { if (clashOf(s)) { reject(clashOf(s)!); s.text = undefined; } });
   if (saves.length) await sb.from("qb_polished").upsert(saves, { onConflict: "key", ignoreDuplicates: true });
   // AI가 안 되면: 남은 예비 후보 중 보관함에 있는 것으로 (원문은 절대 보내지 않음)
   slots.forEach((s) => {
     if (s.text) return;
     let c: Cand | undefined;
-    while ((c = take(s.qtype))) { s.cand = c; if (fromCache(s)) return; }
+    while ((c = take(s.qtype))) { s.cand = c; if (fromCache(s) === true) return; }
     s.cand = undefined;   // 이 칸은 화면이 대학 기본 질문으로 채움
   });
 
@@ -168,5 +215,6 @@ Deno.serve(async (req) => {
     pick_id: pickId, ver, company, grp, job,
     items: slots.map((s) => s.text && s.cand ? { seq: s.seq, qtype: s.qtype, text: s.text, lang: s.lang ?? "ko", qid: s.cand.id, tier: s.cand.tier, how: s.how } : { seq: s.seq, qtype: s.qtype, text: null }),
     filled: final.length, ai_error: aiError || undefined,
+    qc: Object.keys(rejected).length ? rejected : undefined,   // 2026-12-01 품질 점검에서 걸러 낸 이유별 건수 (점검용)
   });
 });
