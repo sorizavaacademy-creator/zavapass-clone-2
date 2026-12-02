@@ -2,6 +2,7 @@
 
 직무·전공·자소서 기반 질문, 꼬리질문, 부적절한 질문, 중복 질문을 **클론2 Supabase(ZAVAPASS-clone-2 `dofmvcvulvxzeclvvfoi`)의 실제 데이터**로 점검하고 고친 기록입니다.
 운영 DB와 예전 클론 DB에는 아무것도 쓰지 않았습니다.
+한 장짜리 결과 요약: [ai-question-quality-summary.md](ai-question-quality-summary.md)
 
 ## 1. 점검한 데이터
 
