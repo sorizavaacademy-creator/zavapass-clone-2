@@ -44,6 +44,7 @@
 | `index.html` (`UNIV_EX`, 2026-12-02) | 예시 답변 168개: 새 질문 152개 + 예시가 없던 기존 질문 16개 (6-9) · 점검 `scripts/tests/check_examples.js` |
 | `index.html` (`PersonaTalk.tune`·`Rubric.gate`·`mockFollowup`, 2026-12-02) | 면접관 말투가 가정 질문에 겪은 일을 묻고 같은 꼬리질문을 반복하던 것, 맞는 답을 '관계없는 이야기'로 보던 것 (6-10) · 점검 `scripts/tests/test_followup_e2e.js` |
 | `index.html` (`QBank.fallback`·`withMajor`, 2026-12-02) | 기업 맞춤 면접 빈 칸을 칸 종류에 맞게 채우기, 영어 칸, 전공 반영 (6-11) · 점검 `scripts/tests/test_qbank_fallback.js` |
+| `supabase/functions/_shared/qcheck.ts` (2026-12-02, `pick-questions` v2 배포) | 내용 없는 영어 질문, 특정 전공·포트폴리오·대학원·서포터즈 전제 거르기 (6-12) · 점검 `scripts/tests/check_qcheck.mjs` |
 
 `qb_polished`(보관함)의 문제 문장은 **지우지 않았습니다.** 서버가 꺼낼 때마다 점검해서 쓰지 않습니다.
 
@@ -329,10 +330,36 @@ AI 꼬리질문을 꺼 둔 지금 학생이 받는 꼬리질문은 모두 규칙
 | 직전 면접과 겹친 질문 (면접당) | 0.58~0.67개 | **0~0.01개** |
 | 전공 질문이 든 면접 (회사 없음) | 18~24% (칸 종류와 상관없이 우연히) | 39~40% (직무·전공지식 칸에, 연속 면접에서는 대략 세 번에 한 번) |
 
+### 6-12. 보관함 345문장 다시 읽기 — 서버 점검이 놓치던 9문장 (2026-12-02)
+
+키가 없는 동안 기업 맞춤 면접에 실제로 나가는 문장은 보관함(`qb_polished`) 345개뿐이라, 대상별·칸별로 모두 읽었습니다. 4-2의 서버 점검은 14문장을 거르고 있었고, 그 밖에 아래 9문장이 학생에게 맞지 않는데도 나갈 수 있었습니다.
+
+| 이유 | 문장 (대상) |
+|---|---|
+| 내용 없음 — 묻는 것이 없음 | "Could you answer the interview questions in English?" (LH) · "Could you respond to the interview questions in English?" (삼성전자) · "Could you explain a specific situation in English?" (크래프톤) |
+| 내용 없음 — 앞 문제를 전제 | "Could you explain your algorithm and adapt it as new conditions are added?" (크래프톤, 코딩 시험 맥락) |
+| 단정 — 특정 전공 | "Could you explain an economics concept related to your major?" (크래프톤) |
+| 단정 — 특정 활동 | "KB국민은행 디지털 서포터즈에 지원하신 동기를 말씀해 주세요." (KB국민은행) |
+| 단정 — 포트폴리오 | "이력서와 포트폴리오에 기재한 경험 중 하나를…", "포트폴리오에 담긴 프로젝트 중 하나를…" (크래프톤) |
+| 단정 — 대학원 | "대학원 대신 삼성전자에 지원한 이유를 말씀해 주세요." (삼성전자) |
+
+**수정** (`supabase/functions/_shared/qcheck.ts`, SQL 점검 `040_question_quality_check.sql`도 같게)
+- 단정(늘): 특정 학문(economics·accounting·…) + "your major"
+- 단정(조건 없을 때): "포트폴리오에 기재/담긴…", "대학원 대신", "서포터즈·기자단·홍보대사에 지원/활동" — "포트폴리오가 있다면…"처럼 열어 두고 묻는 문장은 통과
+- 내용 없음(새 이유): "answer/respond to the interview questions", "explain a specific situation", "your algorithm/code/solution"
+
+**점검**
+- 보관함 345문장: 걸리는 문장 14 → **23** (늘어난 9개가 위 표의 문장 그대로, 다른 문장은 새로 걸리지 않음)
+- 질문은행 원문 136,641개(금지 제외, 중복 제외)에 새 규칙만 돌림: 7개가 걸리고 7개 모두 실제로 학생 사정을 전제한 문장("포트폴리오에 기재한 프로젝트 설명", "신한홍보대사 활동 중 가장 어려운 점" 등) — 키를 넣은 뒤 AI가 다듬은 문장에도 같은 규칙이 적용됨
+- `scripts/tests/check_qcheck.mjs`: 실제 `qcheck.ts`를 그대로 불러와 걸러야 할 8문장·통과해야 할 6문장을 시험 → 모두 맞음
+- 클론2 배포: `pick-questions` 버전 2 (ACTIVE). 로그인 없이 부르면 "로그인이 필요해요"(401)로 정상 기동 확인. `followup-question`은 이 파일에서 꼬리질문용 함수만 써서 동작이 같아 다시 배포하지 않음
+
+걸린 문장은 보관함에서 지우지 않았습니다(4-2와 같음). 서버가 꺼낼 때마다 점검해서 쓰지 않고, 그 칸은 6-11의 방식으로 대학 기본 질문이 채웁니다.
+
 ## 7. 아직 확인하지 못한 것 · 남은 한계
 
 - **AI까지 거친 실제 출제·꼬리질문은 아직 돌려 보지 못했습니다.** 두 함수는 로그인한 학생 토큰이 있어야 AI 단계까지 가는데, 클론2 테스트 계정의 비밀번호를 모르고, 테스트 계정을 DB에 직접 만드는 작업은 권한 확인에서 막혔습니다. 클론2에 OpenAI 키(`OPENAI_API_KEY`)가 등록돼 있는지도 로그인 전 단계에서 멈춰 확인하지 못했습니다.
-- 규칙으로 못 잡는 문제가 남아 있습니다 (예: "Could you explain an economics concept related to your major?"처럼 특정 전공을 전제, 경험·역량 칸의 "학업 성적을 스스로 어떻게 평가하는지"처럼 유형이 애매한 문장). AI 다듬기 단계의 프롬프트 규칙이 일부를 거릅니다.
+- 규칙으로 못 잡는 문제가 남아 있습니다 (예: 경험·역량 칸의 "학업 성적을 스스로 어떻게 평가하는지"처럼 유형이 애매한 문장, "In English, please describe the process from parking a visiting client's car to entering the office."처럼 특정 직무 상황에만 맞는 영어 질문). AI 다듬기 단계의 프롬프트 규칙이 일부를 거릅니다. 보관함을 다시 읽고 찾은 9문장은 6-12에서 거르게 했습니다.
 - 자소서 질문은 인용을 66자까지로 잘라 대부분 100자 안쪽이지만, 인용이 긴 경우 110자 안팎이 될 수 있습니다. 견본 서류 질문 19개 중 100자를 넘는 것은 없었습니다.
 - 직무·전공지식에서 '같은 회사 질문'보다 '같은 직무 질문'을 먼저 내므로, 회사 특화 지식 질문은 그 회사에 그 직무 질문이 있을 때만 나옵니다.
 

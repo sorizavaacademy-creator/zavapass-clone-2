@@ -9,8 +9,10 @@
 -- ---------- [1] 문장 점검 ----------
 with rx as (select
   '(지원(하신|한|하게\s?된|하시게\s?된)\s?(이유|동기|계기)|선택(하신|한)\s?(이유|계기)|입사(하고\s?싶은|하려는)\s?이유|지원\s?동기|why (did )?you (apply|applied)|why do you want to (join|work))'::text motive,
-  '((이과|문과|비전공|공대|상경계?)\s?(전공자|출신)|(성적|학점)(이|은)?\s?(낮|안\s?좋|나쁜))'::text hard,
-  '(휴학|공백\s?기|(직장|조직)\s?생활\s?(중|하면서|에서|을\s?하며)|상사|상급자|해외\s?(경험|생활|연수|봉사)|교환\s?학생|overseas|abroad|internship|previous (job|company))'::text soft,
+  -- 2026-12-02 hard에 '특정 학문 + your major', soft에 포트폴리오·대학원 대신·서포터즈 지원, vague(묻는 내용 없음) 추가. PostgreSQL에서 낱말 경계는 \m \M (qcheck.ts의 \b)
+  '((이과|문과|비전공|공대|상경계?)\s?(전공자|출신)|(성적|학점)(이|은)?\s?(낮|안\s?좋|나쁜)|\m(economics|accounting|marketing|finance|physics|chemistry|biology)\M[^.?]{0,30}\myour major\M)'::text hard,
+  '(휴학|공백\s?기|(직장|조직)\s?생활\s?(중|하면서|에서|을\s?하며)|상사|상급자|해외\s?(경험|생활|연수|봉사)|교환\s?학생|overseas|abroad|internship|previous (job|company)|포트폴리오(에|에서|의)\s?(기재|담긴|적은|넣은|정리한)|대학원\s?대신|(서포터즈|기자단|홍보대사)(에|로|으로)?\s?(지원|활동))'::text soft,
+  '((answer|respond to) the interview questions|explain a specific situation|\myour (algorithm|code|solution)\M)'::text vague,
   '(있다면|있으면|있었다면|있었으면|경우|if you|if any|any )'::text cond,
   '(the email|this email|that email|the (picture|photo|image|graph|chart|article|document|video)|이\s?(사진|그림|자료|그래프|기사|문서|영상)(을|를|에|의)|위\s?(자료|그래프)|방금\s?(본|보신|들은|들으신))'::text ctx,
   '(이를|그것을|그\s?방법을|기술을|방법을|도구를|언어를|프레임워크를|알고리즘을|주제를|모델을|자료구조를)\s?선택'::text choice),   -- 기술·방법을 고른 이유는 지원 이유가 아님 (점검 전에 지움)
@@ -32,6 +34,7 @@ chk as (
       when p.text ~* rx.hard then '단정'
       when p.text ~* rx.soft and p.text !~* rx.cond then '단정'
       when p.text ~* rx.ctx then '맥락없음'
+      when p.text ~* rx.vague then '내용없음'
       when exists (select 1 from tok o where o.key is distinct from p.own and strpos(p.text, o.t) > 0
                      and not exists (select 1 from tok m where m.key = p.own and strpos(m.t, o.t) > 0))
            and (p.own is null or not exists (select 1 from tok m where m.key = p.own and strpos(p.text, m.t) > 0)) then '다른회사'

@@ -18,9 +18,11 @@ const CHOICE_RE = new RegExp(CHOICE_SRC, "gi");
 const stripChoice = (t: string) => t.replace(CHOICE_RE, "");
 
 /** 늘 단정인 표현 (조건을 붙여도 학생에게 맞지 않을 수 있음) */
-export const ASSUME_HARD_SRC = String.raw`((이과|문과|비전공|공대|상경계?)\s?(전공자|출신)|(성적|학점)(이|은)?\s?(낮|안\s?좋|나쁜))`;
-/** 조건("있다면·있으면·if you")이 없을 때만 단정인 표현 */
-export const ASSUME_SOFT_SRC = String.raw`(휴학|공백\s?기|(직장|조직)\s?생활\s?(중|하면서|에서|을\s?하며)|상사|상급자|해외\s?(경험|생활|연수|봉사)|교환\s?학생|overseas|abroad|internship|previous (job|company))`;
+//   2026-12-02 특정 학문 + your major 추가 (게임 회사 보관함의 "Could you explain an economics concept related to your major?")
+export const ASSUME_HARD_SRC = String.raw`((이과|문과|비전공|공대|상경계?)\s?(전공자|출신)|(성적|학점)(이|은)?\s?(낮|안\s?좋|나쁜)|\b(economics|accounting|marketing|finance|physics|chemistry|biology)\b[^.?]{0,30}\byour major\b)`;
+/** 조건("있다면·있으면·if you")이 없을 때만 단정인 표현
+ *   2026-12-02 포트폴리오에 기재한 …, 대학원 대신 …, (은행) 서포터즈·기자단·홍보대사에 지원 … 추가 — 보관함 345문장 중 4개, 원문 136,641개 중 7개가 걸리고 모두 실제로 전제한 문장 */
+export const ASSUME_SOFT_SRC = String.raw`(휴학|공백\s?기|(직장|조직)\s?생활\s?(중|하면서|에서|을\s?하며)|상사|상급자|해외\s?(경험|생활|연수|봉사)|교환\s?학생|overseas|abroad|internship|previous (job|company)|포트폴리오(에|에서|의)\s?(기재|담긴|적은|넣은|정리한)|대학원\s?대신|(서포터즈|기자단|홍보대사)(에|로|으로)?\s?(지원|활동))`;
 export const COND_SRC = String.raw`(있다면|있으면|있었다면|있었으면|경우|if you|if any|any )`;
 const ASSUME_HARD_RE = new RegExp(ASSUME_HARD_SRC, "i");
 const ASSUME_SOFT_RE = new RegExp(ASSUME_SOFT_SRC, "i");
@@ -29,6 +31,11 @@ const COND_RE = new RegExp(COND_SRC, "i");
 /** 화면에 없는 자료를 전제한 문장 */
 export const CONTEXT_SRC = String.raw`(the email|this email|that email|the (picture|photo|image|graph|chart|article|document|video)|이\s?(사진|그림|자료|그래프|기사|문서|영상)(을|를|에|의)|위\s?(자료|그래프)|방금\s?(본|보신|들은|들으신))`;
 const CONTEXT_RE = new RegExp(CONTEXT_SRC, "i");
+
+/** 2026-12-02 묻는 내용이 없는 문장 (실제 면접에서 "이제부터 영어로 답해 보세요"처럼 넘어가는 말이 질문으로 남음) · 앞 문제를 전제 ("your algorithm")
+ *   보관함 영어 칸 4개: "Could you answer the interview questions in English?", "Could you explain a specific situation in English?" … */
+export const VAGUE_SRC = String.raw`((answer|respond to) the interview questions|explain a specific situation|\byour (algorithm|code|solution)\b)`;
+const VAGUE_RE = new RegExp(VAGUE_SRC, "i");
 
 /** 같은 면접 안에서 겹치면 안 되는 주제 (한 문장이 여러 주제를 가질 수 있음) */
 export const TOPICS: [string, string][] = [
@@ -92,6 +99,7 @@ export function questionIssue(text: string, c: CheckCtx): string | null {
   if (ASSUME_HARD_RE.test(t)) return "단정";
   if (ASSUME_SOFT_RE.test(t) && !COND_RE.test(t)) return "단정";
   if (CONTEXT_RE.test(t)) return "맥락없음";
+  if (VAGUE_RE.test(t)) return "내용없음";
   if (c.companies?.length) {
     const own = c.targetKey ? c.companies.find((x) => x.key === c.targetKey) : undefined;
     // 지원 회사 낱말: 목록에서 고른 회사, 아니면 학생이 직접 입력한 회사 이름
