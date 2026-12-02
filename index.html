@@ -11180,7 +11180,7 @@ function showScreen(id){
 }
 /** 2026-10-20d: 관리자 화면 — 면접자 아이디(로그인 이메일)를 붙여 둠 (DB admin_user_emails, 관리자만 결과 받음) */
 async function attachAdminEmails(list){
-  try{ const { data, error } = await sb.rpc('admin_user_emails'); if(error) throw error; const m = {}; (data||[]).forEach(r=>{ m[r.id] = r.email; }); (list||[]).forEach(u=>{ if(m[u.id]) u.email = m[u.id]; }); }
+  try{ const { data, error } = await sbAll(()=>sb.rpc('admin_user_emails').order('id'));   /* 2026-12-02 1,000명 넘어도 끝까지 */ if(error) throw error; const m = {}; (data||[]).forEach(r=>{ m[r.id] = r.email; }); (list||[]).forEach(u=>{ if(m[u.id]) u.email = m[u.id]; }); }
   catch(e){ console.warn('[면접자 아이디 불러오기 실패]', e.message||e); }
 }
 /** 2026-10-20c: 관리자 계정이면 모든 머리줄의 이름 아래에 아이디(로그인 이메일)를 표시 */
@@ -11201,7 +11201,7 @@ const AdminHomeLive = {
     if(!el || !sc || sc.id !== 'screen-dashboard' || !(state.currentUser && state.currentUser.isAdmin)){ this.stop(); return; }
     if(document.visibilityState !== 'visible') return;
     try{
-      const r = await sb.from('user_presence').select('user_id,screen,updated_at'); if(r.error || !r.data) return;
+      const r = await sbAll(()=>sb.from('user_presence').select('user_id,screen,updated_at').order('user_id')); if(r.error || !r.data) return;
       const now = Date.now(); const on = x=>x.screen!=='offline' && now - new Date(x.updated_at).getTime() < 90000;
       const n = r.data.filter(x=>this.sIds.has(x.user_id) && on(x)).length, sn = r.data.filter(x=>this.staffIds.has(x.user_id) && on(x)).length;
       el.className = n ? 'live' : ''; el.innerHTML = this.cell(n, '면접자 접속');
@@ -13316,6 +13316,8 @@ async function renderDashboard(){
       .in('field_id', scope)   // 2026-10-23i 지금 열린 분야의 기록만
       .order('created_at', {ascending:false})
       .limit(50);
+    state.historyError = !!error;   // 2026-12-02 불러오기 실패를 '기록 없음'과 나눠 보여 줌 (예전: 인터넷이 잠깐 끊기면 '아직 연습 기록이 없어요'가 떴음)
+    if(error) console.warn('[나의 면접 기록 불러오기 실패]', error.message || error);
     if(!error && data){
       history = data.map(r=>({
         id: r.id, fieldId: r.field_id, fieldName: recKindName(Object.assign({}, r, { company_name: null })), mode: r.mode || null, nonverbal: r.nonverbal || null, setKind: r.set_kind || null, setOvertime: r.set_overtime == null ? null : !!r.set_overtime,
@@ -13380,7 +13382,7 @@ async function renderDashboard(){
   const statsEl = document.getElementById('d3-stats');
   if(statsEl){
     if(isAdmin){
-      const { data: allProfiles, error: profErr } = await sb.from('profiles').select('*');
+      const { data: allProfiles, error: profErr } = await sbAll(()=>sb.from('profiles').select('*').order('id'));   // 2026-12-02 1,000명에서 잘리던 것
       const list = (!profErr && allProfiles) ? allProfiles : [];
       await attachAdminEmails(list);
       state.adminUsers = list;
@@ -13388,7 +13390,7 @@ async function renderDashboard(){
       const opened = students.filter(u=>(u.allowed_fields||[]).length>0).length, waiting = students.length - opened;
       const now = Date.now(), weekAgoIso = new Date(now - 7*86400000).toISOString();
       const [pr, rr] = await Promise.all([
-        sb.from('user_presence').select('user_id,screen,updated_at').then(r=>r, ()=>({error:true})),
+        sbAll(()=>sb.from('user_presence').select('user_id,screen,updated_at').order('user_id')).then(r=>r, ()=>({error:true})),
         sbAll(()=>sb.from('interview_records').select('user_id,created_at').gte('created_at', weekAgoIso)).then(r=>r, ()=>({error:true}))
       ]);
       const sIds = new Set(students.map(u=>u.id));
@@ -13498,6 +13500,8 @@ async function renderDashboard(){
           <span><p class="d3-rfield">${escapeHtml(hh.fieldName)}</p><p class="d3-rmeta"><span>${hh.dateLabel.replace(' · ',' · ')}</span>${hh.durationLabel?`<span class="dot">${escapeHtml(durText(hh.durationLabel))}</span>`:''}${hh.mode==='dialog'?'<span class="dot">AI 대화</span>':''}</p></span>
           <span class="d3-rscore${i===0?' latest':''}">${hh.score}<span class="unit">점</span></span>
           <svg class="d3-rchev" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l5 5-5 5"/></svg></a></li>`).join('') + `</ul>`;
+    }else if(state.historyError){
+      hist.innerHTML = `<div class="d3-empty"><p class="d3-empty-title">면접 기록을 불러오지 못했어요</p><p class="d3-empty-desc">인터넷 연결을 확인한 뒤 다시 불러와 주세요. 기록은 지워지지 않았어요.</p><button type="button" class="d3-btn d3-btn-ghost zs-btn" onclick="renderDashboard()">다시 불러오기</button></div>`;
     }else{
       hist.innerHTML = `<div class="d3-empty"><p class="d3-empty-title">아직 연습 기록이 없어요</p><p class="d3-empty-desc">첫 면접을 마치면 결과를 확인할 수 있어요.</p><button type="button" class="d3-btn d3-btn-ghost zs-btn" onclick="StartFlow.open('practice')">첫 면접 시작</button></div>`;
     }
@@ -14754,12 +14758,12 @@ const School = {
     const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
     const [pf, em, rc, ib, rs, ps, al, db] = await Promise.all([
       q(sbAll(()=>sb.from('profiles').select('id,name,note,role,college,dept,scope_depts,status,created_at,phone,is_test').order('created_at', { ascending:false }))),
-      q(sb.rpc('school_user_emails')),
+      q(sbAll(()=>sb.rpc('school_user_emails').order('id'))),   // 2026-12-02 아래 넷도 1,000줄에서 잘리던 것 → 끝까지 나눠 받음
       q(sbAll(()=>sb.from('interview_records').select('id,user_id,field_id,field_name,company_id,company_name,score,question_count,duration_label,created_at,mode,set_kind').order('created_at', { ascending:false }))),
-      q(sb.from('career_inbody').select('*')),
-      q(sb.from('user_resumes').select('user_id,file_name,cv_file_name,updated_at,cv_updated_at,share_staff,share_staff_at')),
-      q(sb.from('prep_state').select('user_id,experiences,prep,updated_at')),
-      q(sb.from('activity_log').select('user_id,created_at').eq('event', 'login').gte('created_at', since30).order('created_at', { ascending:false }).limit(5000)),
+      q(sbAll(()=>sb.from('career_inbody').select('*').order('user_id'))),
+      q(sbAll(()=>sb.from('user_resumes').select('user_id,file_name,cv_file_name,updated_at,cv_updated_at,share_staff,share_staff_at').order('user_id'))),
+      q(sbAll(()=>sb.from('prep_state').select('user_id,experiences,prep,updated_at').order('user_id'))),
+      q(sbAll(()=>sb.from('activity_log').select('user_id,created_at').eq('event', 'login').gte('created_at', since30).order('created_at', { ascending:false }), 20000)),
       q(sbAll(()=>sb.from('debate_practice').select('id,user_id,kind,org,score,feedback,created_at').order('created_at', { ascending:false }))),   // 2026-11-10 토론·토의·발표 연습 (보고서)
     ]);
     const errs = [[pf, '학생'], [rc, '연습 기록'], [ib, '인바디'], [rs, '서류'], [ps, '준비 현황']].filter(([r])=>r && r.error).map(([r, n])=>`${n}: ${r.error.message || r.error}`);
@@ -15867,7 +15871,10 @@ const StartFlow = {
       b.textContent = '듣는 중… (누르면 멈춤)'; out.textContent = '말해 보세요… 말을 마치면 글자로 보여 드려요.';
       const fin = t=>{ if(this._vt && this._vt.srv) this._vt = null; const bb = document.getElementById('fl-vt-b'); if(bb) bb.textContent = '목소리 테스트'; const o = document.getElementById('fl-vt-out'); if(o) o.textContent = t ? `들린 말: "${t}" · 목소리 점검을 마쳤어요. 이 브라우저는 말을 마친 뒤 글자로 바꿔요.` : '소리가 들리지 않았어요. 조금 더 크게 다시 해 보세요.'; };
       this._vt = { srv:true, abort(){ try{ StenoListener.stop('manual'); }catch(_){} } };
-      StenoListener.start({ onState: n=>{ if(n === 'transcribing'){ const o = document.getElementById('fl-vt-out'); if(o) o.textContent = '글자로 바꾸는 중…'; } }, onError: ()=>{}, onEnd: r=>fin((r && r.text) || '') }, { silenceMs: 1600, maxMs: 9000, noSpeechMs: 7000 }).then(ok=>{ if(!ok) fin(''); });
+      StenoListener.start({ onState: n=>{ if(n === 'transcribing'){ const o = document.getElementById('fl-vt-out'); if(o) o.textContent = '글자로 바꾸는 중…'; } }, onError: ()=>{}, onEnd: r=>{
+        // 2026-12-02 서버 변환 실패는 '소리가 안 들림'(마이크 탓)이 아니라 서버 탓이라고 알림 — ServerStt가 꺼져 면접은 브라우저 인식이나 직접 입력으로 진행
+        if(r && r.reason === 'error' && StenoListener.failKind === 'srv'){ fin(''); const o = document.getElementById('fl-vt-out'); if(o) o.textContent = StenoListener.supported() ? '목소리는 들렸지만 서버에서 글자로 바꾸지 못했어요. 면접에서는 이 브라우저의 기본 음성 인식으로 들어요. 다시 테스트해 보세요.' : '목소리는 들렸지만 이 브라우저에서는 지금 말을 글자로 바꿀 수 없어요. 면접은 글로 답하며 진행할 수 있어요. (크롬이나 엣지에서는 말로 답할 수 있어요)'; return; }
+        fin((r && r.text) || ''); } }, { silenceMs: 1600, maxMs: 9000, noSpeechMs: 7000 }).then(ok=>{ if(!ok) fin(''); });
       return; }
     if(!SR){ out.textContent = '이 브라우저는 말을 글자로 바꾸지 못해요. 크롬이나 엣지에서 해 보세요. 면접은 글로 답하며 진행할 수 있어요.'; return; }
     let txt = ''; const r = new SR(); r.lang = 'ko-KR'; r.interimResults = true; r.continuous = false; this._vt = r;
@@ -16975,7 +16982,8 @@ const HistoryPage = {
     b.innerHTML = `<div class="hp-filters"><label class="fl-f"><span>면접 목적</span><select id="hp-f"><option value="">전체</option>${kinds.map(k=>`<option${k === this.f ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label></div>
       ${draftRow || L.length ? `<div class="hp-list">${draftRow}${L.map(h=>`<div class="hp-row"><div><b>${esc(h.fieldName)}</b><span>${esc(h.dateLabel)}${h.durationLabel ? ' · ' + esc(durText(h.durationLabel)) : ''}</span></div><em class="hp-st">완료 · ${h.score}점</em><div class="hp-acts"><button type="button" class="btn btn-outline" onclick="PracticeKit.close(); openRecordDetail('${h.id}', true)">결과 보기</button><button type="button" class="hp-del" onclick="HistoryPage.del('${h.id}')">기록 삭제</button></div></div>`).join('')}</div>
         ${L.length ? `<div class="hp-wipe"><p><b>면접 기록 지우기</b> 지운 기록은 답변·점수·피드백까지 함께 없어지고 되돌릴 수 없어요. 학교 담당자 화면의 내 기록에서도 사라져요.</p><button type="button" class="btn btn-outline" onclick="HistoryPage.delAll()">모든 면접 기록 삭제</button></div>` : ''}`
-        : '<div class="qa-empty"><b class="zs-t">아직 연습 기록이 없어요</b><span>첫 면접을 마치면 결과를 확인할 수 있어요.</span><button type="button" class="d3-btn d3-btn-ghost" onclick="PracticeKit.close(); StartFlow.open()">첫 면접 시작</button></div>'}`;
+        : state.historyError ? '<div class="qa-empty"><b class="zs-t">면접 기록을 불러오지 못했어요</b><span>인터넷 연결을 확인한 뒤 홈에서 다시 불러와 주세요. 기록은 지워지지 않았어요.</span></div>'
+        : '<div class="qa-empty"><b class="zs-t">아직 연습 기록이 없어요</b><span>첫 면접을 마치면 결과를 확인할 수 있어요.</span><button type="button" class="d3-btn d3-btn-ghost" onclick="PracticeKit.close(); StartFlow.open()">첫 면접 시작</button></div>'}${all.length >= 50 ? '<p class="hx-fine">최근 면접 50개까지 보여요.</p>' : ''}`;
     const sel = document.getElementById('hp-f'); if(sel) sel.onchange = ()=>{ this.f = sel.value; this.render(); }; },
   /* 2026-11-17 세션 삭제: 학생이 자기 면접 기록을 직접 지움 (답변은 기록과 함께 지워지고, 그 면접의 '다시 답하기' 기록도 지움) */
   async _wipe(ids){ const uid = state.currentUser && state.currentUser.id; if(!uid || !ids.length) return 0;
@@ -16997,11 +17005,11 @@ const HistoryPage = {
   async delAll(){ const uid = state.currentUser && state.currentUser.id; if(!uid) return;
     if(!confirm('모든 면접 기록을 지울까요?\n지금까지의 답변·점수·피드백이 모두 지워지고 되돌릴 수 없어요.')) return;
     if(!confirm('정말 모두 지울까요? 이 작업은 취소할 수 없어요.')) return;
-    try{ const { data, error } = await sb.from('interview_records').select('id').eq('user_id', uid).limit(1000); if(error) throw error;
+    try{ const { data, error, partial } = await sbAll(()=>sb.from('interview_records').select('id').eq('user_id', uid).order('id'), 20000); if(error) throw error;   // 2026-12-02 1,000건이 넘어도 끝까지
       const ids = (data || []).map(x=>x.id); let n = 0; for(let i = 0; i < ids.length; i += 100) n += await this._wipe(ids.slice(i, i + 100));
       try{ await sb.from('answer_retries').delete().eq('user_id', uid); }catch(_){}
       state.historyRecords = [];
-      showToast(n ? `면접 기록 ${n}건을 모두 지웠어요.` : '지울 기록이 없어요.', 'ok'); this.f = ''; this.render(); try{ renderDashboard(); }catch(_){}
+      showToast(partial || n < ids.length ? `면접 기록 ${n}건을 지웠어요. 남은 기록이 있으니 잠시 뒤 다시 지워 주세요.` : n ? `면접 기록 ${n}건을 모두 지웠어요.` : '지울 기록이 없어요.', partial || n < ids.length ? 'warn' : 'ok'); this.f = ''; this.render(); try{ renderDashboard(); }catch(_){}
     }catch(e){ showToast('지우지 못했어요. ' + friendlyErr(e), 'warn'); } }
 };
 function openAllHistory(){
@@ -18391,7 +18399,7 @@ const Notice = {
   live(n){ const now = Date.now(); return n && n.active !== false && (!n.starts_at || new Date(n.starts_at).getTime() <= now) && (!n.ends_at || new Date(n.ends_at).getTime() > now); },
   async fetch(){
     const uid = (state.currentUser||{}).id; const out = { notices:[], read:new Set(), replies:[] };
-    try{ const r = await sb.from('notices').select('id,title,body,starts_at,ends_at,active,created_at').order('starts_at', {ascending:false}).limit(20); if(!r.error) out.notices = (r.data||[]).filter(n=>this.live(n)); }catch(_){}
+    try{ const r = await sb.from('notices').select('id,title,body,starts_at,ends_at,active,created_at').not('active', 'is', false).or('ends_at.is.null,ends_at.gt.' + new Date().toISOString()).order('starts_at', {ascending:false}).limit(20);   /* 2026-12-02 내려간 공지는 서버에서 빼고 받음 (예전: 지난 공지 20개가 쌓이면 아직 게시 중인 공지가 안 보였음) */ if(!r.error) out.notices = (r.data||[]).filter(n=>this.live(n)); }catch(_){}
     try{ const r = await sb.from('notice_reads').select('notice_id').eq('user_id', uid); if(!r.error) (r.data||[]).forEach(x=>out.read.add(x.notice_id)); }catch(_){}
     try{ const r = await sb.from('feedback').select('id,kind,message,auto,status,created_at,reply,replied_at,reply_seen_at').eq('user_id', uid).not('replied_at', 'is', null).order('replied_at', {ascending:false}).limit(20); if(!r.error) out.replies = r.data||[]; }catch(_){}
     out.replies = out.replies.filter(x=>x.replied_at && (!x.status || x.status === '처리 완료')).sort((a,b)=>new Date(b.replied_at||0) - new Date(a.replied_at||0));
@@ -18950,7 +18958,7 @@ async function refreshLiveView(){
   // 1) 현재 접속 (90초 안에 신호가 온 사람)
   let presence = [], logs = [], tableMissing = false;
   try{
-    const r1 = await sb.from('user_presence').select('*').order('updated_at', {ascending:false});
+    const r1 = await sbAll(()=>sb.from('user_presence').select('*').order('updated_at', {ascending:false}).order('user_id'));
     if(r1.error) throw r1.error; presence = r1.data || [];
     const since = new Date(Date.now() - 30*86400000).toISOString();
     const r2 = await sbAll(()=>sb.from('activity_log').select('*').gte('created_at', since).order('created_at', {ascending:false}), 20000);
@@ -20211,6 +20219,8 @@ async function startMicLevelAnim(){
             : r.error==='language-not-supported' ? '이 브라우저가 한국어 음성 인식을 지원하지 않아요'
             : '음성 인식을 시작하지 못했어요';
           const iosHow = (r.error==='not-allowed'||r.error==='service-not-allowed') && IosSpeech.is() ? ' ' + IosSpeech.text() : '';
+          // 2026-12-02 인터넷이 잠깐 끊긴 것(network)은 면접에서 다시 연결해 보므로 '직접 입력하게 돼요'라고 하지 않음
+          if(r.error === 'network'){ setMicCheck('warn', '마이크는 정상이지만 음성 인식 서버에 잠깐 연결하지 못했어요. 면접에서 다시 연결해 보고, 계속 안 되면 답변을 직접 입력하도록 바꿔 드려요.'); micCheck.srBlocked = true; return; }
           setMicCheck('err', iosHow ? `마이크는 정상이지만 음성 인식이 막혀 있어요.${iosHow} 이대로 시작하면 답변을 직접 입력하게 돼요.` : `마이크는 정상이지만 ${why}. 이대로 시작하면 답변을 직접 입력하게 돼요.`);
           micCheck.srBlocked = true;
         }
@@ -20464,8 +20474,11 @@ function computeAnswerScore(userText, refText){
  * 실패 원인은 콘솔(console.warn)에 그대로 남기고, 첫 실패 때 한 번만 토스트로 알려줍니다.
  */
 let aiGradingWarned = false;
+/** 2026-12-02 다시 해도 안 되는 채점 실패(서버에 키 없음·승인 전)를 기억 (횟수 한도는 AiQuota가 면접마다 따로 기억): 답변마다 서버를 다시 부르지 않고, 결과 화면에서 '분석 다시 시도'를 띄우지 않음 */
+let aiGradingDown = '';
 async function gradeAnswerWithAI(question, refText, answerText, fieldName, extra){
   if(!AI_GRADING_ENABLED || !AiSwitch.on('ai_grading')) return null;
+  if(aiGradingDown) return null;
   if(!AiQuota.canUse()) return null;
   try{
     extra = extra || {};
@@ -20493,6 +20506,7 @@ async function gradeAnswerWithAI(question, refText, answerText, fieldName, extra
         }
       }catch(_){}
       if(limitBody){ AiQuota.hit(limitBody); return null; }
+      if(/API_KEY|Secret이 설정|not_approved/i.test(detail)) aiGradingDown = detail.slice(0, 120);
       throw new Error(detail);
     }
     if(data && data.limit && typeof data.limit.daily_left === 'number') AiQuota.status = Object.assign({}, AiQuota.status||{}, data.limit);
@@ -22064,7 +22078,7 @@ function sanitizeForSpeech(text){
 }
 function speakQuestion(text, onDone, opt){
   state.ttsSupported = 'speechSynthesis' in window;
-  if(!state.ttsSupported || !text){ if(onDone) onDone(); return; }
+  if(!state.ttsSupported || !text){ if(text && !state.ttsSupported && typeof Imv !== 'undefined' && Imv.active){ try{ Imv.voiceFail(); }catch(_){} } if(onDone) onDone(); return; }   // 2026-12-02 음성합성이 없는 브라우저(앱 안 브라우저 등): 영상 면접장은 자막으로
   window.speechSynthesis.cancel();
   MobileAudio.beforeSpeak();
   const utter = new SpeechSynthesisUtterance(sanitizeForSpeech(text));
@@ -22686,6 +22700,7 @@ function setDialogTypedUI(on, why, partial){
       : why==='no-speech' ? '말이 두 번 인식되지 않았어요. 마이크를 확인하거나 답변을 직접 입력해 주세요. (비워 두고 제출하면 이 질문은 건너뜁니다)'
       : why==='unsupported' ? '이 브라우저는 음성 인식을 지원하지 않아 답변을 직접 입력해 주세요.'
       : why==='nosr' ? '마이크 소리는 들어오는데 글자로 바뀌지 않아요. 이번 답변은 직접 입력하고 "답변 제출"을 눌러 주세요. (크롬을 최신 버전으로 업데이트하거나 엣지 브라우저를 써 보세요)'
+      : why==='srv' ? (StenoListener.supported() ? '답변을 글자로 바꾸지 못했어요. 받아 적힌 내용을 확인해 이번 답변만 직접 입력하고 "답변 제출"을 눌러 주세요. 다음 질문부터는 다시 말로 답할 수 있어요.' : '이 브라우저에서는 지금 말을 글자로 바꿀 수 없어요. 이번 면접은 답변을 직접 입력해 주세요. (크롬이나 엣지에서는 말로 답할 수 있어요)')
       : '마이크나 음성 인식을 사용할 수 없어 이번 면접은 답변을 직접 입력해 주세요.';
     showSttAlert(msg);
     ta.placeholder = '여기에 답변을 입력하고 "답변 제출"을 누르세요.'; if(partial) ta.value = partial; updateCharCount();
@@ -24862,7 +24877,7 @@ const ResultView = {
   scr(){ return document.getElementById('screen-result'); },
   aiOn(){ return !!(typeof AI_GRADING_ENABLED !== 'undefined' && AI_GRADING_ENABLED && typeof AiSwitch !== 'undefined' && AiSwitch.on('ai_grading')); },
   /** AI 분석을 마치지 못한 답변 (답이 있는데 AI 채점 결과가 없는 문항) */
-  failed(){ if(!this.aiOn() || state.histView) return []; const n = state.currentQ || 0, out = [];
+  failed(){ if(!this.aiOn() || state.histView || aiGradingDown || !AiQuota.canUse()) return [];   /* 2026-12-02 키 없음·승인 전·이번 면접 횟수 한도는 다시 해도 안 되므로 '다시 시도' 없이 기본 채점 결과로 */ const n = state.currentQ || 0, out = [];
     for(let i = 0; i < n; i++){ const t = String((state.answerTexts || [])[i] || '').trim(); const a = (state.answerFeedback || [])[i]; if(t && !(a && a.ai)) out.push(i); }
     return out; },
   show(mode, qi){ const pm = this.mode, pq = this.qi; if(mode === 'sum') this.hist = []; else if(!this._back && pm && pm !== mode && pm !== 'proc' && pm !== 'fail'){ this.hist = this.hist || []; this.hist.push({ m: pm, q: pq }); if(this.hist.length > 12) this.hist.shift(); } this._back = false;   // 2026-11-13e 지나온 결과 화면 기억
@@ -25340,7 +25355,7 @@ function statusChipClass(s){
 }
 
 async function renderAdmin(){
-  const { data: profiles, error } = await sb.from('profiles').select('*').order('created_at', {ascending:false});
+  const { data: profiles, error } = await sbAll(()=>sb.from('profiles').select('*').order('created_at', {ascending:false}).order('id'));   // 2026-12-02 1,000명에서 잘리던 것
   if(error){
     showToast('면접자 목록을 불러오지 못했습니다: '+error.message);
     return;
@@ -25391,7 +25406,7 @@ async function renderAdmin(){
   try{ const since = new Date(Date.now()-7*86400000).toISOString(); const { data: rr } = await sb.from('interview_reports').select('id,created_at').gte('created_at', since).limit(500); state.raRecent = (rr||[]).length; const bd = document.getElementById('ra-nav-badge'); if(bd){ bd.textContent = state.raRecent; bd.style.display = state.raRecent ? '' : 'none'; } }catch(_){}
   // 2026-10-12: 한 계정 한 기기 — 지금 쓰는 기기와 최근 기기 전환 (active_sessions + activity_log)
   state.adminSessions = {}; state.adminDevices = {};
-  try{ const { data: ss, error: sErr } = await sb.from('active_sessions').select('*'); if(sErr) throw sErr; (ss||[]).forEach(r=>{ state.adminSessions[r.user_id] = r; }); }catch(e){ console.warn('[기기 정보 읽기 실패]', e.message||e); }
+  try{ const { data: ss, error: sErr } = await sbAll(()=>sb.from('active_sessions').select('*').order('user_id')); if(sErr) throw sErr; (ss||[]).forEach(r=>{ state.adminSessions[r.user_id] = r; }); }catch(e){ console.warn('[기기 정보 읽기 실패]', e.message||e); }
   try{
     const since = new Date(Date.now() - 14*86400000).toISOString();
     const { data: ev, error: eErr } = await sbAll(()=>sb.from('activity_log').select('user_id,event,detail,created_at').in('event', ['session_claim','session_kicked']).gte('created_at', since).order('created_at', {ascending:false}));
@@ -26154,11 +26169,19 @@ const StenoDialog = {
 
   /* ② 답변 → ③ 꼬리질문 */
   /** 2026-11-12z8 AI 꼬리질문을 쓸 수 있는지 (꺼져 있으면 규칙 꼬리질문이라 미리 만들 필요가 없음) */
-  aiOn(){ try{ return !!(STEP1.useLlmFollowup && AiSwitch.on('ai_followup') && AiQuota.canUse()); }catch(_){ return false; } },
+  aiOn(){ try{ return !!(STEP1.useLlmFollowup && AiSwitch.on('ai_followup') && AiQuota.canUse()) && !this.aiDown(); }catch(_){ return false; } },
+  /** 2026-12-02 AI 꼬리질문 차단 장치 (이번 면접 동안만): 다시 해도 안 되는 실패(서버에 키 없음·함수 없음)는 바로, 그 밖의 실패(시간 초과 등)는 2번 연속이면 규칙 꼬리질문으로만 진행
+      (예전: 실패해도 꼬리질문마다 다시 불러 매번 최대 20초를 기다리고 시간 메우기 말이 나갔음) */
+  _aiFail: null,
+  _aiState(){ const k = String(state.startTime || ''); if(!this._aiFail || this._aiFail.k !== k) this._aiFail = { k, n: 0, down: '' }; return this._aiFail; },
+  aiDown(){ return !!this._aiState().down; },
+  _aiFailed(msg){ const st = this._aiState(), m = String(msg || '');
+    if(/AI 횟수 한도|서류 확인에서 걸러짐|응답 형식 오류/.test(m)) return;   // 한도는 AiQuota가, 걸러진 답은 다음 질문에서 다시 해 볼 만함
+    st.n++; if(/API_KEY|Secret이 설정|not found|Failed to send|HTTP 404|not_approved/i.test(m) || st.n >= 2){ st.down = m.slice(0, 120); console.warn('[꼬리질문: 이번 면접은 규칙 꼬리질문으로만]', st.down); } },
   async followup({ fieldId, question, answer, reference, history, pressure, rootQuestion, followupsDone, qid, lang, force, qbType, qbQid, ib, noRemember }){
     history = history || [];
     const tpl = m=>this.safeTemplate(m, answer, lang, force, followupsDone, rootQuestion || question);   // 2026-11-05 템플릿 꼬리질문도 안전장치·영어 지킴 (2026-12-02 영어는 본 질문 종류에 맞춰)
-    if(STEP1.useLlmFollowup && AiSwitch.on('ai_followup') && AiQuota.canUse()){
+    if(STEP1.useLlmFollowup && AiSwitch.on('ai_followup') && AiQuota.canUse() && !this.aiDown()){
       try{
         const root = rootQuestion || question;
         let qtype = null; try{ qtype = (typeof Rubric !== 'undefined' && Rubric.detectType) ? Rubric.edgeType(Rubric.detectType(root)) : null; }catch(e){}
@@ -26186,10 +26209,11 @@ const StenoDialog = {
           if(!chk.ok){ DocGuard.log('doc_guard', { reason: chk.reason, detail: String(chk.detail || '').slice(0, 60), text: String(data.followup).slice(0, 140) }); throw new Error('서류 확인에서 걸러짐: ' + chk.reason); } }
         if(data.limit && typeof data.limit.daily_left === 'number') AiQuota.status = Object.assign({}, AiQuota.status||{}, data.limit);
         try{ SpeechTag.set(data.followup, 'ai_followup'); }catch(_){}
+        this._aiState().n = 0;
         if(!noRemember) this.rememberFollowup(data.followup);   // 미리 만들 때는 실제로 물을 때 기억함 (2026-11-12z8)
         return { followup: data.followup, evaluation: data.evaluation || '', intent: data.intent || 'probe', model: data.model || '', source:'llm' };
       }catch(e){
-        console.warn('[꼬리질문: LLM 실패 → 템플릿으로 대체]', e.message);
+        console.warn('[꼬리질문: LLM 실패 → 템플릿으로 대체]', e.message); this._aiFailed(e && e.message);
         const m = tpl(PersonaTalk.tune(this.mockFollowup(answer, pressure, { question, rootQuestion, reference, followupsDone, fieldId, qid }), answer, { root: rootQuestion || question, used: this._used }));
         try{ if(m) SpeechTag.set(m.followup, 'rule_followup'); }catch(_){}
         return m ? Object.assign(m, { source:'mock', error: e.message }) : null;
@@ -26348,13 +26372,26 @@ const StenoDialog = {
 const ServerStt = {
   off:false, last:null, log:[],
   ok(){ return !this.off && !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia); },
+  /** 2026-12-02 서버 음성 인식이 안 되면 이 면접 동안 끔 (한도·승인 같은 사용자 사정은 제외)
+   *  예전: '엔진 없음'(engine_not_configured)일 때만 꺼서, 키가 없거나(502 stt_failed) 함수가 없을 때(404·네트워크 오류)는
+   *  삼성 인터넷·웨일·오페라·파이어폭스에서 질문마다 서버를 다시 불렀다가 실패 → 말한 답이 '답변 없음'으로 건너뛰어졌음.
+   *  끄면 삼성 인터넷·웨일·오페라는 브라우저 기본 음성 인식으로, 파이어폭스는 직접 입력으로 넘어감 */
+  _down(e, final){
+    if(['limit','not_approved','too_large','no_file','bad_form'].includes(e && e.code)) return;
+    if(!final && e && e.code === 'timeout') return;   // 말하는 도중 한 번 늦은 것은 끄지 않음 (답변 끝 변환이 늦으면 끔)
+    this.off = true; this.offWhy = (e && (e.code || e.message)) || 'stt';
+  },
   async transcribe(blob, o){ o = o || {};
+    if(this.off){ const e = new Error('서버 음성 인식을 쓸 수 없어요'); e.code = 'off'; throw e; }
     const fd = new FormData(); fd.append('file', blob, 'answer'); fd.append('lang', /^en/i.test(o.lang || '') ? 'en' : 'ko'); fd.append('final', o.final === false ? '0' : '1');
     try{ if(state.startTime) fd.append('interview_id', String(state.startTime)); }catch(_){}
     const t0 = Date.now();
-    const { data, error } = await Promise.race([sb.functions.invoke('stt', { body: fd }), new Promise((_, rej)=>setTimeout(()=>rej(new Error('서버 음성 인식이 늦어요')), o.timeoutMs || 30000))]);
-    if(error){ let j = null; try{ j = await error.context.json(); }catch(_){} const e = new Error((j && (j.message || j.error)) || error.message || 'stt'); e.code = j && j.error; if(e.code === 'engine_not_configured') this.off = true; throw e; }
-    if(!data || data.error) throw new Error((data && (data.message || data.error)) || 'stt');
+    let res;
+    try{ res = await Promise.race([sb.functions.invoke('stt', { body: fd }), new Promise((_, rej)=>setTimeout(()=>{ const e = new Error('서버 음성 인식이 늦어요'); e.code = 'timeout'; rej(e); }, o.timeoutMs || 30000))]); }
+    catch(e){ this._down(e, o.final !== false); throw e; }
+    const { data, error } = res || {};
+    if(error){ let j = null; try{ j = await error.context.json(); }catch(_){} const e = new Error((j && (j.message || j.error)) || error.message || 'stt'); e.code = j && j.error; this._down(e, o.final !== false); throw e; }
+    if(!data || data.error){ const e = new Error((data && (data.message || data.error)) || 'stt'); e.code = data && data.error; this._down(e, o.final !== false); throw e; }
     this.last = { ms: Date.now() - t0, engineMs: data.ms, bytes: blob.size, final: o.final !== false, at: Date.now() }; this.log.push(this.last); if(this.log.length > 40) this.log.shift();
     return String(data.text || '').trim();
   }
@@ -26424,6 +26461,7 @@ const StenoListener = {
     const ko = /^ko/i.test(this.opt.lang || 'ko'), fx = t=>ko ? fixSpeech(t) : t;   // 2026-11-05 영어 답변에는 한국어 바로잡기·용어 힌트를 쓰지 않음
     if(ko) applySttPhrases(rec);
     rec.onresult = (e)=>{
+      if(this.rec !== rec) return;   // 2026-12-02 멈춘 인식기의 늦은 결과가 다음 답변에 섞이지 않게
       let interim='';
       for(let i=e.resultIndex;i<e.results.length;i++){
         const t = fx((e.results[i].isFinal && ko ? sttBestAlt(e.results[i]) : (e.results[i][0].transcript||'')).trim()); if(!t) continue;
@@ -26435,6 +26473,7 @@ const StenoListener = {
       if(this.cb.onInterim) this.cb.onInterim(joinSpeech(this.transcript, this.interim));
     };
     rec.onerror = (e)=>{
+      if(this.rec !== rec) return;
       if(e.error==='no-speech' || e.error==='aborted') return;
       if(e.error==='phrases-not-supported'){ try{ rec.phrases = []; }catch(_){} return; }   // 용어 힌트를 못 쓰는 브라우저 → 힌트 없이 다시 시작
       if(this._srTrack && e.error !== 'network'){ console.warn('[StenoListener] 트랙으로 음성 인식 실패 → 기본 마이크로 다시 시도', e.error); this._srTrack = null; return; }   // onend가 기본 마이크로 다시 시작
@@ -26442,10 +26481,10 @@ const StenoListener = {
       this.failKind = e.error || 'error';
       this._fail(micErrorMessage(e).text);
     };
-    rec.onend = ()=>{ if(this.active){
+    rec.onend = ()=>{ if(this.active && this.rec === rec){
       // 2026-11-17 인식이 끊겨 다시 시작할 때(인터넷이 잠깐 끊김 등) 아직 확정되지 않은 글자가 사라지던 것 고침: 끊기기 전까지 받아 적은 글자를 답변에 남김
       if(this.interim){ this.transcript = fx(joinSpeech(this.transcript, this.interim)); this.interim = ''; try{ if(this.cb.onInterim) this.cb.onInterim(this.transcript); }catch(_){} }
-      const d = this.timers.netErr ? Math.min(6000, 800 * this.timers.netErr) : 300; setTimeout(()=>{ if(!this.active) return;
+      const d = this.timers.netErr ? Math.min(6000, 800 * this.timers.netErr) : 300; setTimeout(()=>{ if(!this.active || this.rec !== rec) return;   // 2026-12-02 그사이 새로 듣기 시작했으면 예전 인식기를 다시 켜지 않음 (마이크가 남아 열려 있던 것)
       if(this._srTrack && this._srTrack.readyState !== 'live') this._srTrack = null;   // 트랙이 끝났으면(권한 만료·장치 분리) 기본 마이크로
       try{ this._srTrack ? rec.start(this._srTrack) : rec.start(); }
       catch(e){ if(this._srTrack){ this._srTrack = null; try{ rec.start(); return; }catch(_){} } this.timers.restartFail = (this.timers.restartFail||0) + 1; if(this.timers.restartFail >= 2){ this.failKind = 'restart'; this._fail('음성 인식을 다시 시작하지 못했어요. 답변을 직접 입력해 주세요.'); } } }, d); } };
@@ -26550,7 +26589,11 @@ const StenoListener = {
       try{ if(cb.onState) cb.onState('transcribing'); }catch(_){}
       Promise.resolve(audio).then(a=>(a && a.blob && a.blob.size > 800) ? ServerStt.transcribe(a.blob, { final:true, lang }) : null)
         .then(t=>done(t != null ? (ko ? fixSpeech(t) : t) : null), e=>{ console.warn('[서버 음성 인식 · 답변 끝]', e && e.message);
-          try{ if(cb.onError) cb.onError(e && e.code === 'limit' ? '오늘 쓸 수 있는 음성 인식 횟수를 다 썼어요. 답변을 직접 입력해 주세요.' : '답변을 글자로 바꾸지 못했어요. 받아 적힌 내용을 확인하고 필요하면 직접 고쳐 주세요.'); }catch(_){} done(null); });
+          // 2026-12-02 변환에 실패하면 '답변 없이 답변 완료'(건너뛰기)로 끝내지 않고 직접 입력으로: 지금까지 받아 적은 글자를 입력창에 채움
+          //   (예전: done(null) → 이유 'manual' + 빈 글자 → 이 질문을 건너뜀)
+          StenoListener.failKind = 'srv';
+          try{ if(cb.onError) cb.onError(e && e.code === 'limit' ? '오늘 쓸 수 있는 음성 인식 횟수를 다 썼어요. 답변을 직접 입력해 주세요.' : '답변을 글자로 바꾸지 못했어요. 받아 적힌 내용을 확인하고 직접 입력해 주세요.'); }catch(_){}
+          try{ if(cb.onFinal) cb.onFinal(text); }catch(_){} if(cb.onEnd) cb.onEnd({ reason: 'error', text, durMs, timing, audioParts: parts }); });
       return;
     }
     if(this.cb.onFinal) this.cb.onFinal(text);
@@ -26645,9 +26688,9 @@ async function fetchSpeechBlobNet(text, voice, speed, model, instructions, engin
   try{ const pv = res.headers.get('X-Voice-Provider'); fetchSpeechBlob.last = pv || 'openai';
     if(pv === 'openai-fallback'){ const note = decodeURIComponent(res.headers.get('X-Voice-Note') || ''); fetchSpeechBlob.lastNote = note; console.warn('[타입캐스트 실패 → OpenAI로 대신 읽음]', note); } else fetchSpeechBlob.lastNote = ''; }catch(_){}
   if(!res.ok){
-    let msg = 'HTTP ' + res.status;
-    try{ const b = await res.json(); if(b && b.error) msg = b.error; }catch(_){ try{ msg = (await res.text()).slice(0,200) || msg; }catch(__){} }
-    throw new Error(msg);
+    let msg = 'HTTP ' + res.status, code = '';
+    try{ const b = await res.json(); if(b && b.error) msg = b.error; if(b && b.code) code = String(b.code); }catch(_){ try{ msg = (await res.text()).slice(0,200) || msg; }catch(__){} }
+    const err = new Error(msg); err.status = res.status; err.code = code; throw err;   // 2026-12-02 서버가 알려 준 이유(no_key 등)를 남겨 다시 시도·서버 끄기를 정함
   }
   const blob = await res.blob();
   if(!blob || blob.size < 100) throw new Error('음성 데이터가 비어 있어요');
@@ -26764,7 +26807,9 @@ const Persona = {
 /* 자동재생이 막혔을 때: 화면 아래에 "면접관 목소리 듣기" 버튼을 띄우고, 누르면 이어서 재생 */
 const SoundGate = {
   _wait: null,
-  ask(){
+  _after: [],
+  ask(after){
+    if(after) this._after.push(after);
     if(this._wait) return this._wait;
     let el = document.getElementById('sound-gate');
     if(!el){
@@ -26773,13 +26818,18 @@ const SoundGate = {
       document.body.appendChild(el);
     }
     el.hidden = false;
-    this._wait = new Promise(res=>{ el.onclick = ()=>{ MobileAudio.unlock(); el.hidden = true; this._wait = null; res(); }; });
+    this._wait = new Promise(res=>{ el.onclick = ()=>{ MobileAudio.unlock(); const fs = this._after.splice(0); fs.forEach(f=>{ try{ f(); }catch(_){} }); el.hidden = true; this._wait = null; res(); }; });
     return this._wait;
   },
 };
 async function playWithGate(a){
   try{ await a.play(); }
-  catch(e){ if(e && e.name === 'NotAllowedError'){ await SoundGate.ask(); await a.play(); } else throw e; }
+  catch(e){ if(e && e.name === 'NotAllowedError'){
+    // 2026-12-02 휴대폰은 면접관 소리와 깨우기용 무음이 같은 재생기(MobileAudio.el)라, 버튼이 unlock()으로 무음을 틀면 질문 대신 무음이 재생되고 넘어갔음
+    //   → 버튼을 누른 그 순간에 원래 소리를 되돌려 바로 재생 (누른 동작 안에서 재생해야 휴대폰이 막지 않음)
+    const src = a.src, t = a.currentTime || 0; let replay = null;
+    await SoundGate.ask(()=>{ if(a.src !== src){ try{ a.src = src; if(t) a.currentTime = t; }catch(_){} } replay = a.play(); });
+    await (replay || a.play()); } else throw e; }
 }
 /* ---------------- 2026-10-21f 끝음 점검 (EndCheck) ----------------
    타입캐스트가 가끔 문장 끝을 사람처럼 안 읽음: ① 끝에서 목소리가 확 가라앉으며 갈라짐 ② '무엇·어떻게' 질문인데 끝을 크게 올림.
@@ -26887,7 +26937,7 @@ const StenoVoice = {
       }catch(e){
         if(my !== this._seq) return;
         if(ivPid !== null){   // 2026-11-03c 면접관에게 정한 예비 목소리 (글자만이 아니면 브라우저로)
-          if(/HTTP 404|not found|Failed to fetch/i.test(String(e && e.message || ''))) IvVoice.serverOff = true;
+          if(IvVoice.fatal(e) || /HTTP 404|not found|Failed to fetch/i.test(String(e && e.message || ''))) IvVoice.serverOff = true;
           const m = (IvVoice.map || {})[ivPid]; if(!m || m.fallback !== 'text'){ IvVoice.speakBrowser(sanitizeForSpeech(text), onDone, ivPid, ivKind); return; }
         }
         this.silentDone(text, onDone, e.message); return;
@@ -26924,7 +26974,7 @@ const StenoVoice = {
     for(let i=0;i<waits.length;i++){
       if(waits[i]){ await new Promise(r=>setTimeout(r, waits[i])); if(my !== this._seq) throw new Error('취소됨'); }
       try{ return await fetchSpeechBlob(text, this.openaiVoice, this.speed, this.ttsModel, this.instructions, this.engine); }
-      catch(e){ last = e; const m = String(e && e.message || ''); if(/HTTP 40[0134]\b|not found|invalid|unauthorized|권한|한도|안전장치/i.test(m)) break; console.warn('[면접관 목소리 '+(i+1)+'회 실패]', m); }
+      catch(e){ last = e; const m = String(e && e.message || ''); if(IvVoice.fatal(e) || /HTTP 40[0134]\b|not found|invalid|unauthorized|권한|한도|안전장치/i.test(m)) break; console.warn('[면접관 목소리 '+(i+1)+'회 실패]', m); }
     }
     throw last || new Error('음성 생성 실패');
   },
@@ -26945,7 +26995,7 @@ const StenoVoice = {
       } else if(this.provider === 'openai') eng = this.engine; else return;
       const k = this._pk(t, eng); if(this._pre.has(k)) return;
       if(this._pre.size >= 6) this._pre.delete(this._pre.keys().next().value);
-      const pr = quick ? fetchSpeechBlob(t, this.openaiVoice, this.speed, this.ttsModel, this.instructions, eng) : this._preMake(t, eng); pr.catch(()=>{}); this._pre.set(k, pr); PreVoice.made++;
+      const pr = quick ? fetchSpeechBlob(t, this.openaiVoice, this.speed, this.ttsModel, this.instructions, eng) : this._preMake(t, eng); pr.catch(e=>{ if(IvVoice.fatal(e)) IvVoice.serverOff = true; }); this._pre.set(k, pr); PreVoice.made++;
     }catch(e){ console.warn('[목소리 미리 만들기 건너뜀]', e && e.message); }
   },
   /** 2026-11-12z8 받는 말("네, 잘 들었습니다.")처럼 짧은 말을 면접관별 목소리로 이 기기에 미리 저장 (이미 있으면 다시 만들지 않음) */
@@ -26973,7 +27023,9 @@ const StenoVoice = {
   /** 라이브 면접에서 목소리를 끝내 못 받았을 때: 브라우저 음성 대신, 화면의 질문을 읽을 시간을 준 뒤 다음 단계로 (면접 흐름은 그대로) */
   silentDone(text, onDone, why){
     console.warn('[면접관 목소리 없이 진행]', why);
-    showToast('면접관 목소리를 잠깐 불러오지 못했어요. 화면의 질문을 읽고 답해 주세요.');
+    // 2026-12-02 영상 면접장에서는 자막을 바로 켬 (예전: 700ms 안에 끝날 때만 켜져서, 서버를 기다리다 실패하면 소리도 자막도 없었음)
+    if(typeof Imv !== 'undefined' && Imv.active){ try{ Imv.voiceFail(); }catch(_){} }
+    else showToast('면접관 목소리를 잠깐 불러오지 못했어요. 화면의 질문을 읽고 답해 주세요.');
     try{ Feedback.auto('면접관 목소리', (state.interviewMode||'') + ' 모드에서 목소리 생성 실패 → 글로만 진행: ' + String(why||'').slice(0,120)); }catch(_){}
     try{ if(typeof Persona.setState==='function') Persona.setState('idle'); }catch(_){}
     const ms = Math.min(9000, Math.max(2500, String(text||'').length * 90));
@@ -27549,7 +27601,7 @@ const StenoLoop = {
     // 2026-10-16l: 시작 전 점검에서 음성 인식이 막힌 걸 이미 확인했으면("직접 입력하게 돼요" 안내) 처음부터 직접 입력으로 — 오류를 기다리는 몇 초 사이에 '답변 완료'를 눌러 답변이 사라지는 일 방지
     try{
       const r = (typeof micCheck !== 'undefined' && micCheck) ? micCheck.srResult : null;
-      const soft = ['timeout','ended','no-speech','aborted'];
+      const soft = ['timeout','ended','no-speech','aborted','network'];   // 2026-12-02 network: 점검 때 한 번 끊긴 것으로 면접 내내 직접 입력이 되던 것 고침 (면접 중 듣기는 2분에 5번 끊겨야 멈춤)
       const mobileCapture = r && r.error === 'audio-capture' && typeof MobileAudio !== 'undefined' && MobileAudio.isMobile && typeof SR_TRACK_OK !== 'undefined' && !SR_TRACK_OK;
       if(r && !r.ok && r.error && !soft.includes(r.error) && !mobileCapture) this.typedMode = true;
     }catch(_){}
@@ -27593,7 +27645,8 @@ const StenoLoop = {
           // 면접자가 마이크를 끔 → 이 답변은 직접 입력으로 (다시 켜면 setMic(true)가 이어서 듣기 시작)
           if(r.reason==='mic-off' && !this.aborted){ this._lastPartial = null; waitTyped('mic-off', r.text||''); return; }
           // 마이크 권한 거부·장치 없음·네트워크 오류 등 → 이번 면접은 직접 입력으로 계속 (인식된 부분은 입력창에 미리 채움)
-          if(r.reason==='error' && !this.aborted){ const nosr = StenoListener.failKind === 'nosr'; this._nosrCount = (this._nosrCount||0) + (nosr ? 1 : 0); if(!nosr || this._nosrCount >= 2) this.typedMode = true; this._lastPartial = null; waitTyped(nosr ? 'nosr' : 'error', r.text||''); return; }
+          //   2026-12-02 서버 음성 인식 실패('srv')는 이번 답변만 직접 입력 — 다음 질문부터는 브라우저 기본 음성 인식으로 들을 수 있으면 다시 들음 (ServerStt가 꺼짐)
+          if(r.reason==='error' && !this.aborted){ const nosr = StenoListener.failKind === 'nosr', srv = StenoListener.failKind === 'srv'; this._nosrCount = (this._nosrCount||0) + (nosr ? 1 : 0); if(srv ? !StenoListener.supported() : (!nosr || this._nosrCount >= 2)) this.typedMode = true; this._lastPartial = null; waitTyped(nosr ? 'nosr' : srv ? 'srv' : 'error', r.text||''); return; }
           // 확인창 전에 인식됐던 부분 답변이 있으면 앞에 이어 붙임 (취소 후 다시 들은 내용과 합쳐 하나의 답변으로)
           const p = this._lastPartial; this._lastPartial = null;
           if(p && p.text){ r.text = (p.text + ' ' + (r.text||'')).trim(); if(p.timing && p.timing.firstSpeech && r.timing) r.timing.firstSpeech = p.timing.firstSpeech; }
@@ -28557,6 +28610,8 @@ const IvVoice = {
   rows:{}, draft:{}, catalog:null, api:null, apiWhy:'', sel:null, log:[], lex:[], budget:{ monthly:0, warn:80 }, map:null, lexMap:null,
   f:{ g:'', age:'', q:'' }, _seq:0, _cache:new Map(), _audio:null, _pk:null, serverOff: !DEMO_TTS_SERVER,
   find:false, drawer:false, shown:30,
+  /** 2026-12-02 다시 해도 안 되는 실패 (서버에 목소리 키 없음 등): 4번 다시 시도하며 문장마다 12초씩 조용히 기다리던 것을 바로 멈추고 이 면접은 브라우저 음성으로 */
+  fatal(e){ return !!e && (e.code === 'no_key' || /API_KEY|Secret이 설정되어 있지 않/i.test(String(e.message || ''))); },
   people(){ return StartFlow.PEOPLE; },
   /* 2026-11-17 면접장 사진 속 얼굴 3명: 목소리와 높낮이는 얼굴에 고정 (자리 0 왼쪽 여성 · 1 가운데 남성 · 2 오른쪽 남성) */
   FACE_IDS: ['faceleft', 'facemid', 'faceright'],
@@ -29874,17 +29929,19 @@ const Study = {
     const esc = escapeHtml, R = Array.isArray(f.ratings) ? f.ratings : [], Q = s.questions || [];
     PracticeKit.setHead('친구가 관찰한 점을 확인해요', '친구 점수와 한 줄 의견을 문항별로 보여 줘요.');
     this.body(`<p class="st-who"><b>${esc(f.rater || '친구')}</b> · ${new Date(s.created_at).toLocaleDateString('ko-KR')} 초대</p>
-      <div class="st-tblw"><table class="st-tbl"><thead><tr><th>질문</th><th>내용 / 전달 / 태도</th><th>의견</th></tr></thead><tbody>${Q.map((q, i)=>{ const r = R[i] || {}; return `<tr><td>${esc(q)}</td><td>${r.content || '–'} / ${r.delivery || '–'} / ${r.attitude || '–'}</td><td>${r.note ? esc(r.note) : '의견 없음'}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="st-tblw"><table class="st-tbl"><thead><tr><th>질문</th><th>내용 / 전달 / 태도</th><th>의견</th></tr></thead><tbody>${Q.map((q, i)=>{ const r = R[i] || {}; return `<tr><td>${esc(q)}</td><td>${Study.sc(r.content)} / ${Study.sc(r.delivery)} / ${Study.sc(r.attitude)}</td><td>${r.note ? esc(r.note) : '의견 없음'}</td></tr>`; }).join('')}</tbody></table></div>
       <div class="st-last"><small>마지막으로 한마디</small><p>${f.comment ? esc(f.comment) : '남긴 말이 없어요.'}</p></div>
       <p class="hx-fine">점수는 친구가 매긴 1~5점이에요. AI 채점과 섞이지 않아요.</p>`);
     this.foot(`<button type="button" class="btn btn-solid" onclick="PracticeKit.startReview(${JSON.stringify(Q.map(q=>({ q }))).replace(/"/g, '&quot;')})">이 질문들로 다시 연습</button><button type="button" class="btn btn-outline" onclick="Study.home()">초대 목록으로</button>`);
     try{ document.getElementById('pk-modal').scrollTop = 0; }catch(_){}
   },
+  /** 2026-12-02 친구 점수는 링크만 있으면 누구나 보낼 수 있으니 1~5 정수만 화면에 (글자·태그는 버림) */
+  sc(v){ const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : '–'; },
   fbHtml(s, f){
-    const esc = escapeHtml, R = Array.isArray(f.ratings) ? f.ratings : [], avg = k=>{ const v = R.map(r=>+r[k]).filter(x=>x > 0); return v.length ? (v.reduce((a, b)=>a + b, 0) / v.length).toFixed(1) : '–'; };
+    const esc = escapeHtml, R = Array.isArray(f.ratings) ? f.ratings : [], avg = k=>{ const v = R.map(r=>Study.sc(r[k])).filter(x=>x > 0); return v.length ? (v.reduce((a, b)=>a + b, 0) / v.length).toFixed(1) : '–'; };
     return `<div class="st-fb"><div class="st-fbh"><b>${esc(f.rater || '친구')}</b><span>내용 <em>${avg('content')}</em> · 전달 <em>${avg('delivery')}</em> · 태도 <em>${avg('attitude')}</em> <small>(5점 만점)</small></span></div>
       ${f.comment ? `<p class="st-cm">“${esc(f.comment)}”</p>` : ''}
-      <details><summary>질문별로 보기</summary><ol>${(s.questions || []).map((q, i)=>{ const r = R[i] || {}; return `<li><p>${esc(q)}</p><span>내용 ${r.content || '–'} · 전달 ${r.delivery || '–'} · 태도 ${r.attitude || '–'}</span>${r.note ? `<em>${esc(r.note)}</em>` : ''}</li>`; }).join('')}</ol></details></div>`;
+      <details><summary>질문별로 보기</summary><ol>${(s.questions || []).map((q, i)=>{ const r = R[i] || {}; return `<li><p>${esc(q)}</p><span>내용 ${Study.sc(r.content)} · 전달 ${Study.sc(r.delivery)} · 태도 ${Study.sc(r.attitude)}</span>${r.note ? `<em>${esc(r.note)}</em>` : ''}</li>`; }).join('')}</ol></details></div>`;
   },
   async pickQs(){
     const p = PracticeKit.plan || {}, org = p.company_name || '', out = ['1분 동안 자기소개를 해 주세요.', `${org || '우리 기관'}에 지원한 동기를 말씀해 주세요.`];
@@ -32388,21 +32445,23 @@ async function savePermissions(){
     if(changeUntil) parts.push('이용 기간: ' + (untilVal ? untilVal + '까지' : '기한 없음'));
     if(newStatus) parts.push('준비 단계: ' + newStatus);
     if(!confirm(`선택한 ${targetIds.length}명에게 적용할까요?\n\n` + parts.join('\n'))) return;
-    let ok = 0; const failed = [];
+    let ok = 0, kept = 0; const failed = [];
     for(const id of targetIds){
       const user = (state.adminUsers||[]).find(u=>u.id===id);
       if(!user) continue;
       const patch = {};
       if(fieldsToAdd.length) patch.allowed_fields = [...new Set([...(user.allowed_fields||[]), ...fieldsToAdd])];
       if(changeUntil) patch.access_until = untilVal;
-      if(newStatus) patch.status = newStatus;
+      // 2026-12-02 '준비 단계'와 학교 화면의 '이용 중지'가 같은 status 칸이라, 일괄 적용이 이용 중지를 기록 없이 풀어 버렸음 → 이용 중지된 사람은 상태를 바꾸지 않음
+      if(newStatus){ if(user.status === '이용 중지') kept++; else patch.status = newStatus; }
+      if(!Object.keys(patch).length) continue;
       const error = await updateProfileWithUntil(id, patch);
       if(error){ failed.push(user.name || id); console.warn('[일괄 설정 실패]', user.name, error.message); } else ok++;
     }
     closePermissionModal();
     state.selectedUserIds.clear();
     await renderAdmin();
-    showToast(failed.length ? `${ok}명 적용 · ${failed.length}명 실패 (${failed.slice(0,3).join(', ')}${failed.length>3?' 외':''})` : `${ok}명에게 한 번에 적용했어요`);
+    showToast((failed.length ? `${ok}명 적용 · ${failed.length}명 실패 (${failed.slice(0,3).join(', ')}${failed.length>3?' 외':''})` : `${ok}명에게 한 번에 적용했어요`) + (kept ? ` · 이용 중지된 ${kept}명은 준비 단계를 바꾸지 않았어요` : ''));
     return;
   }
   const user = (state.adminUsers||[]).find(u=>u.id===state.editingUserId);
@@ -33727,6 +33786,8 @@ const ImvRec = {
     const tracks = [];
     try{ const cs = state.cameraStream; if(cs) cs.getVideoTracks().filter(t=>t.readyState === 'live').forEach(t=>tracks.push(t)); }catch(_){}
     try{ this.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); this.micStream.getAudioTracks().forEach(t=>tracks.push(t)); }catch(_){ this.micStream = null; }
+    // 2026-12-02 마이크 허락을 기다리는 사이 면접이 끝났으면 녹화를 시작하지 않고 마이크를 닫음 (예전: 끝난 뒤에도 마이크·녹화가 계속 돌았음)
+    if(typeof Imv !== 'undefined' && !Imv.active){ this._closeMic(); return false; }
     if(!tracks.length) return false;
     const video = tracks.some(t=>t.kind === 'video'); this.kind = video ? 'video' : 'audio';
     this.mime = this.pickMime(video);
@@ -33747,7 +33808,10 @@ const ImvRec = {
       this.mr.onstop = done; try{ this.mr.stop(); }catch(_){ done(); }
     });
   },
-  reset(){ try{ if(this.mr && this.mr.state !== 'inactive') this.mr.stop(); }catch(_){} this.mr = null; this.chunks = []; this.marks = []; this.t0 = 0; this.blob = null; this.url = ''; },
+  _closeMic(){ try{ if(this.micStream) this.micStream.getTracks().forEach(t=>t.stop()); }catch(_){} this.micStream = null; },
+  /** 2026-12-02 지난 녹화 주소를 풀어 메모리를 돌려줌 (예전: 면접마다 녹화본 수백 MB가 탭에 남았음) · 남은 마이크도 닫음 */
+  reset(){ try{ if(this.mr && this.mr.state !== 'inactive') this.mr.stop(); }catch(_){} this._closeMic(); if(this.url){ try{ URL.revokeObjectURL(this.url); }catch(_){} }
+    this.mr = null; this.chunks = []; this.marks = []; this.t0 = 0; this.blob = null; this.url = ''; },
   /** 서버 저장 — 개인정보 검토 뒤 결정. 지금은 아무 데도 보내지 않음 (구현할 때 여기만 채우면 됨) */
   async upload(blob, meta){ return null; },
 };
