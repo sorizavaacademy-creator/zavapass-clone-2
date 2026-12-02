@@ -1,7 +1,7 @@
 // 실행: node scripts/tests/test_stability.js index.html   (Node가 없으면 Cursor·VS Code 실행 파일을 ELECTRON_RUN_AS_NODE=1로 써도 됨)
 // DEV-02 서비스 안정화: 서버가 없거나(함수 미배포·키 없음) 실패할 때 화면 코드가 멈추거나 답을 버리지 않는지 실제 코드로 시험
 const fs = require('fs'), vm = require('vm');
-const L = fs.readFileSync(process.argv[2], 'utf8').split('\n');
+const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const at = (p, f = 0) => { for (let i = f; i < L.length; i++) if (p(L[i])) return i; throw new Error('not found: ' + p); };
 const obj = name => { const s = at(l => l.startsWith(`const ${name} = {`)); return L.slice(s, at(l => l === '};', s) + 1).join('\n'); };
 let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('  FAIL', m); } else console.log('  ok  ', m); };

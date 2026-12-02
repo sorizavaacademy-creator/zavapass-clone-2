@@ -1,7 +1,7 @@
 // 실행: node scripts/tests/test_major.js index.html   (Node가 없으면 Cursor·VS Code 실행 파일을 ELECTRON_RUN_AS_NODE=1로 써도 됨)
 // index.html의 실제 코드를 잘라 와서(손으로 다시 쓰지 않음) 전공 질문·질문 고르기·규칙 꼬리질문을 시험
 const fs = require('fs'), vm = require('vm');
-const L = fs.readFileSync(process.argv[2], 'utf8').split('\n');
+const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const at = (pred, from = 0) => { for (let i = from; i < L.length; i++) if (pred(L[i])) return i; throw new Error('not found: ' + pred); };
 const seg = (a, b) => L.slice(a, b + 1).join('\n');
 

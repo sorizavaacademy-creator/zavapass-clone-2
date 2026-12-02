@@ -1,0 +1,37 @@
+// 실행: node scripts/tests/test_sball.js index.html   (Node가 없으면 Cursor·VS Code 실행 파일을 ELECTRON_RUN_AS_NODE=1로)
+// 많은 행 나눠 받기(sbAll): Supabase가 한 번에 1,000행까지만 주는 것 때문에 목록이 잘리지 않는지, 중간에 실패하면 어떻게 되는지
+// docs/testing-guide.md 의 '실패 상황 시험' 예시 — 새 시험은 이 모양을 따라 만들면 됨
+const vm = require('vm');
+const { readApp, finders, checker, fail } = require('./lib/app');
+const L = readApp(process.argv[2]).split('\n');
+const { fnSrc } = finders(L);
+const { ok, done } = checker();
+
+// 1) 앱 코드에서 시험할 함수만 꺼내 빈 상자(vm)에서 실행 — 화면·DB 없이 그 함수만 돌려 봄
+const ctx = vm.createContext({ Promise, console });
+vm.runInContext(fnSrc('async function sbAll(make, max)') + '\nthis.sbAll = sbAll;', ctx);
+const { sbAll } = ctx;
+
+// 2) 가짜 DB 질의: make()가 돌려준 것에 .range(from, to)를 부르면 결과를 줌
+const q = (rangeFn) => () => ({ range: (from, to) => rangeFn(from, to) });
+
+(async () => {
+  console.log('[1] 행이 많을 때');
+  { const r = await sbAll(q(fail.rows(2500)));
+    ok(r.data && r.data.length === 2500 && !r.error, `2,500행 → 2,500행 모두 받음 (${r.data && r.data.length})`); }
+  { const r = await sbAll(q(fail.rows(1000)));
+    ok(r.data.length === 1000, '딱 1,000행 → 1,000행 (다음 쪽을 한 번 더 물어 0행 확인)'); }
+  { const r = await sbAll(q(fail.rows(5000)), 2000);
+    ok(r.data.length === 2000, '최대치(2,000)를 주면 거기서 멈춤'); }
+
+  console.log('[2] 중간에 실패할 때');
+  { const rows = fail.rows(2500); let n = 0;
+    const r = await sbAll(q((f, t) => (++n === 2 ? fail.network() : rows(f, t))));
+    ok(r.data && r.data.length === 1000 && r.partial === true && !r.error, '둘째 쪽에서 끊김 → 받은 1,000행 + partial 표시 (빈 목록으로 바꾸지 않음)'); }
+  { const r = await sbAll(q(fail.rls));
+    ok(r.data === null && r.error && r.error.code === '42501', '첫 쪽부터 권한 없음 → 오류를 그대로 돌려줌 (빈 목록으로 숨기지 않음)'); }
+  { const r = await sbAll(q(() => Promise.resolve({ data: null, error: null })));
+    ok(Array.isArray(r.data) && r.data.length === 0 && !r.error, '행 없음(data=null) → 빈 목록'); }
+
+  done();
+})();

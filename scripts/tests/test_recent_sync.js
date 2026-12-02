@@ -3,7 +3,7 @@
 //   기기 A에서 면접을 보고(기록은 DB에 저장) → 처음 쓰는 기기 B에서 면접을 볼 때 A의 최근 질문을 피하는지
 //   DB가 늦거나(1.5초 넘음) 오류가 나도 면접 시작이 막히지 않는지. DB는 흉내(sb 객체)로 대신함
 const fs = require('fs'), vm = require('vm');
-const L = fs.readFileSync(process.argv[2], 'utf8').split('\n');
+const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const at = (p, f = 0) => { for (let i = f; i < L.length; i++) if (p(L[i])) return i; throw new Error('not found: ' + p); };
 const seg = (a, b) => L.slice(a, b + 1).join('\n');
 const A = seg(at(l => l.startsWith('const UNIV_QA = {')), at(l => l.startsWith('const UNIV_MAJOR_DUP')));

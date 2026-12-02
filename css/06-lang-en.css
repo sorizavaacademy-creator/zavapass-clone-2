@@ -1,0 +1,11 @@
+/* 2026-11-17 영어판: 글자가 길어져 넘치는 곳만 손봄 */
+html.lang-en #screen-login.v3 .lg-join .zv-tile{flex:1 1 0;min-width:0;}
+html.lang-en #screen-login.v3 .lg-join .zv-tile small{white-space:normal;overflow:visible;line-height:1.35;}
+/* 글자를 모양(CSS)으로 그리는 곳은 번역 표가 닿지 않아 여기서 바꿈 */
+html.lang-en body.hdr-min #screen-dashboard .d3-user-btn::before{content:"My info" !important;}
+html.lang-en body:not(.is-admin-ui):not(.hdr-min):not(:has(#screen-admin.active)) #screen-dashboard .d3-user-btn::before{content:"\25B6  My menu" !important;}
+html.lang-en body:not(:has(#screen-admin.active)) #screen-dashboard .d3-user-btn::before, html.lang-en body:not(:has(#screen-admin.active)) #screen-practice .d3-user-btn::before{content:"\25B6  My menu" !important;}
+html.lang-en .hm-mode[aria-pressed="true"]::after, html.lang-en .fl-pick[aria-pressed="true"]::after{content:"\2713  Selected";}
+html.lang-en .pr-co summary::after{content:' · show';} html.lang-en .pr-co[open] summary::after{content:' · hide';}
+html.lang-en .iv-co summary::after{content:'Show company info';} html.lang-en .iv-co[open] summary::after{content:'Collapse';}
+html.lang-en .ivv-adv > summary::after{content:'Expand \25BC';} html.lang-en .ivv-adv[open] > summary::after{content:'Collapse \25B2';}

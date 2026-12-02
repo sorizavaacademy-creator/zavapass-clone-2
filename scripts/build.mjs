@@ -1,6 +1,7 @@
 // Vercel 빌드: 정적 파일을 dist/로 복사하고, 환경 변수로 dist/config.js를 만듦.
 // 환경 변수가 없거나 운영 ZAVAPASS DB 값이면 빌드를 실패시켜 배포를 막음.
-import { readdirSync, statSync, mkdirSync, copyFileSync, writeFileSync, rmSync } from 'node:fs';
+import { readdirSync, statSync, mkdirSync, copyFileSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,6 +34,35 @@ mkdirSync(OUT);
 for(const name of readdirSync(ROOT)){
   if(SKIP.has(name) || !statSync(join(ROOT, name)).isFile()) continue;
   copyFileSync(join(ROOT, name), join(OUT, name));
+}
+// 2026-12-02 index.html에서 나눈 앱 코드(js/)·꾸밈(css/) 폴더도 복사.
+// 브라우저가 예전 파일을 쓰지 않게 index.html의 주소 끝에 내용 지문(?v=…)을 붙임 → 바뀐 파일만 새로 받음
+const DIRS = ['js', 'css'];
+const ver = {};
+for(const d of DIRS){
+  if(!existsSync(join(ROOT, d))) continue;
+  mkdirSync(join(OUT, d));
+  for(const name of readdirSync(join(ROOT, d))){
+    const src = join(ROOT, d, name);
+    if(!statSync(src).isFile()) continue;
+    copyFileSync(src, join(OUT, d, name));
+    ver[`${d}/${name}`] = createHash('sha256').update(readFileSync(src)).digest('hex').slice(0, 10);
+  }
+}
+const indexOut = join(OUT, 'index.html');
+let html = readFileSync(indexOut, 'utf8');
+let missing = [];
+html = html.replace(/(<(?:script|link)\b[^>]*?\s(?:src|href)=")((?:js|css)\/[^"?]+)(")/g, (m, a, p, b) => {
+  if(!ver[p]){ missing.push(p); return m; }
+  return a + p + '?v=' + ver[p] + b;
+});
+if(missing.length) fail('index.html이 부르는 파일이 없어요: ' + missing.join(', '));
+writeFileSync(indexOut, html);
+// 나눈 파일에도 운영 DB 주소가 들어가면 안 됨 (index.html 검사와 같은 기준)
+for(const p of Object.keys(ver)){
+  const t = readFileSync(join(ROOT, p), 'utf8');
+  const bad = PROD_SUPABASE_REFS.find(r => t.includes(r + '.supabase.co'));
+  if(bad) fail(`${p} 안에 운영 DB(${bad}) 주소가 있어 빌드를 멈춥니다.`);
 }
 writeFileSync(join(OUT, 'config.js'),
   '// scripts/build.mjs가 환경 변수로 만든 파일\nwindow.ZAVAPASS_ENV = ' +

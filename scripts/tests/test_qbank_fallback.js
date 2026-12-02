@@ -4,7 +4,7 @@
 //   ① 칸 종류에 맞는 질문인지 (지원동기 칸 ← 지원동기 질문, 경험·역량 칸 ← 경험 질문 …) ② 직군 질문 2개 이하 ③ 영어 칸은 영어 질문
 //   ④ 전공 반영 ⑤ 연속 면접에서 같은 질문 반복
 const fs = require('fs'), vm = require('vm');
-const L = fs.readFileSync(process.argv[2], 'utf8').split('\n');
+const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const at = (p, f = 0) => { for (let i = f; i < L.length; i++) if (p(L[i])) return i; throw new Error('not found: ' + p); };
 const seg = (a, b) => L.slice(a, b + 1).join('\n');
 const A = seg(at(l => l.startsWith('const UNIV_QA = {')), at(l => l.startsWith('const UNIV_MAJOR_DUP')));

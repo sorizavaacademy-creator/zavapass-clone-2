@@ -5,7 +5,7 @@
 //   ② 면접관 성격 문장이 질문 종류에 맞게 여전히 나오는지
 //   ③ 질문에 맞게 쓴 답(예시 답변 UNIV_EX)을 '관계없는 이야기'로 잘못 보지 않는지 · 정말 엉뚱한 답은 여전히 잡는지
 const fs = require('fs'), vm = require('vm');
-const L = fs.readFileSync(process.argv[2], 'utf8').split('\n');
+const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const at = (p, f = 0) => { for (let i = f; i < L.length; i++) if (p(L[i])) return i; throw new Error('not found: ' + p); };
 const seg = (a, b) => L.slice(a, b + 1).join('\n');
 const A = seg(at(l => l.startsWith('const UNIV_QA = {')), at(l => l.startsWith('const UNIV_MAJOR_DUP')));

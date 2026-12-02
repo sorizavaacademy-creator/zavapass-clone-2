@@ -1,0 +1,36 @@
+/* 2026-10-22n 관리자 메뉴를 더 잘 보이게: 메뉴마다 색 · 굵은 글자 · 아이콘 칸 */
+#screen-admin{--ag:#E5531A;--ag-soft:#FDE9DF;--ag-ink:#B8400F;}
+#screen-admin .admin-menu-btn[data-group="today"],#screen-admin[data-ag="today"]{--g:#E5531A;--g-soft:#FDE9DF;--g-ink:#A93A0C;}
+#screen-admin .admin-menu-btn[data-group="users"],#screen-admin[data-ag="users"]{--g:#2563EB;--g-soft:#E4EDFD;--g-ink:#1D4ED8;}
+#screen-admin .admin-menu-btn[data-group="results"],#screen-admin[data-ag="results"]{--g:#16A34A;--g-soft:#E2F5E8;--g-ink:#15803D;}
+#screen-admin .admin-menu-btn[data-group="questions"],#screen-admin[data-ag="questions"]{--g:#7C3AED;--g-soft:#EFE7FD;--g-ink:#6D28D9;}
+#screen-admin .admin-menu-btn[data-group="talk"],#screen-admin[data-ag="talk"]{--g:#0891B2;--g-soft:#DDF3F8;--g-ink:#0E7490;}
+#screen-admin .admin-menu-btn[data-group="settings"],#screen-admin[data-ag="settings"]{--g:#D97706;--g-soft:#FCF0DA;--g-ink:#B45309;}
+#screen-admin .admin-menu-btn[data-group="ops"],#screen-admin[data-ag="ops"]{--g:#6B6F76;--g-soft:#EEEDEA;--g-ink:#4A4F56;}   /* 2026-11-09c 운영 도구 */
+#screen-admin .admin-menu-btn[data-group="roles"],#screen-admin[data-ag="roles"]{--g:#BE185D;--g-soft:#FCE7F3;--g-ink:#9D174D;}
+#screen-admin.v3 .admin-sidebar{padding:10px;}
+#screen-admin.v3 .admin-sidebar-title{font-size:12.5px;font-weight:700;color:#55555b;letter-spacing:.02em;}
+#screen-admin.v3 .admin-menu-btn{gap:12px;margin:2px 0;padding:9px 10px !important;border-radius:12px;color:#1c1c1e;}
+#screen-admin.v3 .admin-menu-btn svg{width:34px;height:34px;padding:8px;box-sizing:border-box;border-radius:10px;background:var(--g-soft);color:var(--g) !important;flex:none;stroke-width:2.1;}
+#screen-admin.v3 .admin-menu-btn .amb-name{font-size:16px;font-weight:800;color:#1c1c1e;letter-spacing:-.01em;}
+#screen-admin.v3 .admin-menu-btn .amb-desc{font-size:12px;color:#6b6b72;margin-top:3px;font-weight:500;white-space:normal;overflow:visible;line-height:1.35;word-break:keep-all;}
+#screen-admin.v3 .admin-menu-btn:hover{background:var(--g-soft);}
+#screen-admin.v3 .admin-menu-btn.active{background:var(--g-soft) !important;box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--g) 35%, transparent) !important;}
+#screen-admin.v3 .admin-menu-btn.active::before{background:var(--g) !important;top:10px;bottom:10px;width:4px;}
+#screen-admin.v3 .admin-menu-btn.active svg{background:var(--g);color:#fff !important;}
+#screen-admin.v3 .admin-menu-btn.active .amb-name{color:var(--g-ink);}
+#screen-admin.v3 .admin-menu-btn.active .amb-desc{color:color-mix(in srgb, var(--g-ink) 75%, #555);}
+/* 안쪽 탭: 지금 메뉴 색으로 */
+#screen-admin .admin-subtabs button{font-size:14.5px;font-weight:700;height:40px;padding:0 16px;color:#2c2c30;border-color:#d9d6d0;}
+#screen-admin .admin-subtabs button:hover{border-color:var(--g,#1c1c1e);color:var(--g-ink,#1c1c1e);}
+#screen-admin .admin-subtabs button.on{background:var(--g,#1c1c1e);border-color:var(--g,#1c1c1e);color:#fff;box-shadow:0 4px 12px color-mix(in srgb, var(--g,#000) 28%, transparent);}
+#screen-admin .admin-view.active > .admin-view-head h2{color:#1c1c1e;}
+#screen-admin .admin-view.active > .admin-view-head h2::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--g,#E5531A);margin-right:10px;vertical-align:middle;position:relative;top:-3px;}
+@media(max-width:860px){
+  #screen-admin.v3 .admin-sidebar{padding:6px;gap:6px;}
+  #screen-admin.v3 .admin-menu-btn{padding:6px 12px 6px 6px !important;margin:0;gap:8px;border-radius:999px;}
+  #screen-admin.v3 .admin-menu-btn svg{width:28px;height:28px;padding:6px;border-radius:999px;}
+  #screen-admin.v3 .admin-menu-btn .amb-name{font-size:14.5px;}
+  #screen-admin.v3 .admin-menu-btn.active::before{display:none;}
+  #screen-admin .admin-subtabs button{font-size:14px;height:38px;padding:0 14px;}
+}

@@ -4,7 +4,7 @@
 //   · 새 질문(전공 92 + 직군 추가 60)의 예시가 4~5단락·팁 2~3개·공백 빼고 120~330자인지
 //   · 예시에 신상(가족·건강·병역 등) 이야기, 누구나 해 보지는 않은 경험(인턴·연구실·해외 등), 빈칸 기호가 없는지
 const fs = require('fs'), vm = require('vm');
-const L = fs.readFileSync(process.argv[2], 'utf8').split('\n');
+const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const at = (p, f = 0) => { for (let i = f; i < L.length; i++) if (p(L[i])) return i; throw new Error('nf'); };
 const a = at(l => l.startsWith('const UNIV_QA = {')), b = at(l => l.startsWith('const UNIV_MAJOR_DUP'));
 const ctx = vm.createContext({ state: {} });

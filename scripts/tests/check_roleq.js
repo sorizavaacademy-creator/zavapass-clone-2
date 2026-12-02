@@ -1,7 +1,7 @@
 // 실행: node scripts/tests/check_roleq.js index.html   (Node가 없으면 Cursor·VS Code 실행 파일을 ELECTRON_RUN_AS_NODE=1로 써도 됨)
 // 새 직군 질문(UNIV_ROLEQ_ADD) 문장 점검 — index.html에서 그대로 꺼냄
 const fs = require('fs'), vm = require('vm');
-const L = fs.readFileSync(process.argv[2], 'utf8').split('\n');
+const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const at = (p, f = 0) => { for (let i = f; i < L.length; i++) if (p(L[i])) return i; throw new Error('nf'); };
 const a = at(l => l.startsWith('const UNIV_QA = {')), b = at(l => l.startsWith('const UNIV_MAJOR_DUP'));
 const ctx = vm.createContext({ state: {} });

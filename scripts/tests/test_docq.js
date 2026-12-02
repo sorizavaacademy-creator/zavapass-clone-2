@@ -1,7 +1,7 @@
 // 실행: node scripts/tests/test_docq.js index.html   (Node가 없으면 Cursor·VS Code 실행 파일을 ELECTRON_RUN_AS_NODE=1로 써도 됨)
 // index.html의 DocQ를 그대로 잘라 와 견본 서류로 시험 (지어낸 학생, 실존 인물 아님)
 const fs = require('fs'), vm = require('vm');
-const L = fs.readFileSync(process.argv[2], 'utf8').split('\n');
+const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const s = L.findIndex(l => l.startsWith('const DocQ = {'));
 let e = s; while (L[e] !== '};') e++;
 const ctx = vm.createContext({ console, Math, String, Object, Array, JSON, Map, Set, RegExp, state: {}, localStorage: { getItem: () => null, setItem() {} } });
