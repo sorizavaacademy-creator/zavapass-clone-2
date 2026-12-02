@@ -20930,7 +20930,9 @@ const Rubric = {
     if(LF_HARM.test(t)) return 'offtone';
     if(LF_RISKY.test(lfRiskText(t)) && (rel <= 1 || banmal >= 1)) return 'offtone';
     if(banmal >= 1 && banmal/sentN >= 0.4 && rel <= 1) return 'offtone';
-    const relLoose = rel + (/(속기|기록|회의록|자격|지원자|면접|업무)/.test(t) ? 1 : 0);
+    // 2026-12-02 대학생 면접 낱말 추가: 질문 낱말과 겹치지 않으면 맞는 답도 '관계없는 이야기'(점수 상한 25)로 봤음
+    //   예시 답변 앞 두 단락(짧은 답) 292개 중 29개(10%) → 점검 scripts/tests/test_followup_e2e.js. 엉뚱한 답(영화·날씨·점심 …)은 그대로 잡음
+    const relLoose = rel + (/(속기|기록|회의록|자격|지원자|면접|업무|직무|회사|기관|고객|이용자|주민|환자|학생|동료|팀원|선배|담당자|상급자|과제|수업|과목|전공|실습|프로젝트|아르바이트|근로|봉사|경험|역할|맡았|맡아|맡은|결과|배운|배웠|규정|원칙|절차|보고|입사|지원했|지원하게|질문|보호자|의료진|원인|방법|기준|안내|설명드|설명하|확인하|조사|분석|개선)/.test(t) ? 1 : 0);
     if(relLoose === 0 && core.length >= 40) return 'offtopic';
     if(core.length < 30 || core.length < ctx.lo*0.3) return 'short';
     return 'ok';
@@ -25908,26 +25910,42 @@ const PersonaTalk = {
   one(arr){ return arr[Math.floor(Math.random() * arr.length)]; },
   next(){ try{ const ppl = IvPanel.people(); if(!ppl.length) return null; return ppl[IvPanel.nextFu().k] || null; }catch(_){ return null; } },   // 꼬리질문을 할 면접관 (IvPanel.nextFu와 같은 차례)
   core(t){ return String(t || '').replace(/^\s*(네[,.]?\s*|좋습니다[,.]?\s*|괜찮습니다[,.]?\s*|잘 들었습니다[,.]?\s*|알겠습니다[,.]?\s*)+/, '').trim(); },
-  tune(fu, answer){
+  /* 2026-12-02 면접관 성격 문장을 질문 종류에 맞춰 고름 (o = { root: 본 질문, used: 이번 면접에서 한 꼬리질문 })
+   *   예전: 질문 종류를 보지 않아 가정 질문("~하겠습니까?")에도 "맡은 부분은 무엇이었나요?" 같은 겪은 일 질문이 나가고(기본 면접관 2명 구성 꼬리질문의 24%),
+   *         같은 고정 문장이 한 면접에 여러 번 나갔음(39%). 규칙이 답에서 빠진 것을 보고 고른 꼬리질문·자소서 꼬리질문도 덮어썼음
+   *   지금: 겪은 일을 묻는 문장은 경험·인성·지원 동기 질문이고 답에도 겪은 일이 있을 때만 · 가정·판단 질문은 '~하시겠습니까' 문장
+   *         지식·포부 등 나머지 질문과 자소서 꼬리질문은 규칙 꼬리질문에 말머리만 · 이번 면접에서 이미 한 문장이면 규칙 꼬리질문 그대로 */
+  tune(fu, answer, o){
     if(!fu || !fu.followup) return fu;
     const p = this.next(); if(!p) return fu;
+    o = o || {};
     const t = String(answer || ''), base = this.core(fu.followup) || fu.followup, r = Math.random();
     const hasNum = /\d/.test(t), hasAct = /(제가|저는|직접)/.test(t), hasWhy = /(때문|이유|왜냐)/.test(t);
     const cp = (typeof CompanyData !== 'undefined') ? CompanyData.active() : null;
     const kws = cp && cp.talent && cp.talent.verify_status !== '미확인' ? (cp.talent.keywords || []).map(k=>CompanyCard.flat(k)).filter(Boolean) : [];
+    let qt = 'general'; try{ qt = Rubric.detectType(o.root || ''); }catch(_){}
+    const exp = fu.rule !== 'doc' && /^(experience|personality|intro|motive)$/.test(qt) && /(했습니다|였습니다|었습니다|았습니다|했었|했던|있었|맡았|겪었)/.test(t);   // 겪은 일을 물어도 됨
+    const hypo = fu.rule !== 'doc' && /^(situation|method|value)$/.test(qt);   // 가정·판단 질문
+    const pre = arr=>this.one(arr) + base;
     let q = base;
     switch(p.id){
-      case 'lead': q = !hasAct ? '그 일에서 본인이 직접 맡은 부분은 정확히 무엇이었나요? 실무 순서대로 말씀해 주세요.' : this.one(['실무 관점에서 여쭤볼게요. ', '현업에서 보면 궁금한 점이 있는데요. ']) + base; break;
-      case 'exec': q = r < 0.5 ? this.one(['그 경험이 앞으로 10년 동안의 목표와 어떻게 이어지나요?', '그 일을 하며 가장 중요하게 여기게 된 가치는 무엇인가요?']) : base; break;
-      case 'senior': q = this.one(['좋아요, 편하게 이어서 말씀해 주세요. ', '잘 들었어요. 하나만 더 여쭤볼게요. ']) + base; break;
-      case 'press': q = (!hasNum && !hasAct) ? '그 정도는 다른 지원자도 하는 노력 아닌가요? 본인만의 차이를 구체적으로 말씀해 주세요.' : this.one(['솔직히 그 답만으로는 잘 와닿지 않는데요. ', '그건 결과론 아닌가요? ']) + base; break;
-      case 'data': q = !hasNum ? '그 결과를 숫자로 말씀해 주실 수 있나요? 전과 후가 어떻게 달라졌나요?' : '그 숫자는 어떻게 확인하셨나요? 비교한 기준도 함께 말씀해 주세요.'; break;
-      case 'value': q = r < 0.7 ? (kws.length ? `그 경험에서 '${this.one(kws)}'에 해당하는 행동은 무엇이었다고 생각하나요?` : '그 경험이 지원하는 곳의 인재상과 어떻게 맞닿아 있다고 생각하나요?') : base; break;
-      case 'logic': q = !hasWhy ? '그렇게 판단한 이유는 무엇이었나요? 다른 방법과 비교해서 말씀해 주세요.' : '방금 말씀하신 이유가 맞다면, 다른 상황에서도 같은 선택을 하시겠습니까?'; break;
+      case 'lead': q = exp && !hasAct ? '그 일에서 본인이 직접 맡은 부분은 정확히 무엇이었나요? 실무 순서대로 말씀해 주세요.' : pre(['실무 관점에서 여쭤볼게요. ', '현업에서 보면 궁금한 점이 있는데요. ']); break;
+      case 'exec': q = r >= 0.5 ? base : exp ? this.one(['그 경험이 앞으로 10년 동안의 목표와 어떻게 이어지나요?', '그 일을 하며 가장 중요하게 여기게 된 가치는 무엇인가요?']) : hypo ? '그런 판단을 할 때 가장 중요하게 여기는 가치는 무엇인가요?' : base; break;
+      case 'senior': q = pre(['좋아요, 편하게 이어서 말씀해 주세요. ', '잘 들었어요. 하나만 더 여쭤볼게요. ']); break;
+      case 'press': q = exp ? ((!hasNum && !hasAct) ? '그 정도는 다른 지원자도 하는 노력 아닌가요? 본인만의 차이를 구체적으로 말씀해 주세요.' : pre(['솔직히 그 답만으로는 잘 와닿지 않는데요. ', '그건 결과론 아닌가요? ']))
+        : hypo && !hasAct ? '그 답은 누구나 할 수 있는 말 같은데요. 본인이라면 구체적으로 무엇부터 하시겠습니까?' : pre(['솔직히 그 답만으로는 잘 와닿지 않는데요. ']); break;
+      case 'data': q = exp ? (!hasNum ? '그 결과를 숫자로 말씀해 주실 수 있나요? 전과 후가 어떻게 달라졌나요?' : '그 숫자는 어떻게 확인하셨나요? 비교한 기준도 함께 말씀해 주세요.')
+        : hypo ? '그 방법이 효과가 있는지는 어떤 숫자로 확인하시겠습니까?' : base; break;
+      case 'value': q = r >= 0.7 ? base : exp ? (kws.length ? `그 경험에서 '${this.one(kws)}'에 해당하는 행동은 무엇이었다고 생각하나요?` : '그 경험이 지원하는 곳의 인재상과 어떻게 맞닿아 있다고 생각하나요?')
+        : hypo ? (kws.length ? `그렇게 하는 것이 인재상 가운데 '${this.one(kws)}' 부분과 어떻게 이어진다고 생각하나요?` : '그 판단이 지원하는 곳의 인재상과 어떻게 맞닿아 있다고 생각하나요?') : base; break;
+      case 'logic': q = hasWhy && (exp || hypo) ? '방금 말씀하신 이유가 맞다면, 다른 상황에서도 같은 선택을 하시겠습니까?'
+        : exp ? '그렇게 판단한 이유는 무엇이었나요? 다른 방법과 비교해서 말씀해 주세요.' : hypo ? '그렇게 하시려는 이유는 무엇인가요? 다른 방법과 비교해서 말씀해 주세요.' : base; break;
       case 'quiet': q = base; break;   // 맞장구 없이 질문만
-      case 'ethics': q = r < 0.6 ? '그 과정에서 반드시 지켜야 했던 원칙이나 규정은 무엇이었고, 어떻게 지키셨나요?' : '원칙과 공정성 관점에서 여쭤볼게요. ' + base; break;
+      case 'ethics': q = r < 0.6 && exp ? '그 과정에서 반드시 지켜야 했던 원칙이나 규정은 무엇이었고, 어떻게 지키셨나요?'
+        : r < 0.6 && hypo ? '그 상황에서 반드시 지켜야 할 원칙이나 규정은 무엇이라고 보시나요?' : pre(['원칙과 공정성 관점에서 여쭤볼게요. ']); break;
       default: q = fu.followup;
     }
+    if(q !== base && o.used){ if(o.used.has(q)) q = base; else o.used.add(q); }   // 이미 한 문장이면 규칙 꼬리질문(이미 겹치지 않게 고른 것)으로
     return Object.assign({}, fu, { followup: q, persona: p.id });
   },
 };
@@ -26044,12 +26062,12 @@ const StenoDialog = {
         return { followup: data.followup, evaluation: data.evaluation || '', intent: data.intent || 'probe', model: data.model || '', source:'llm' };
       }catch(e){
         console.warn('[꼬리질문: LLM 실패 → 템플릿으로 대체]', e.message);
-        const m = tpl(PersonaTalk.tune(this.mockFollowup(answer, pressure, { question, rootQuestion, reference, followupsDone, fieldId, qid }), answer));
+        const m = tpl(PersonaTalk.tune(this.mockFollowup(answer, pressure, { question, rootQuestion, reference, followupsDone, fieldId, qid }), answer, { root: rootQuestion || question, used: this._used }));
         try{ if(m) SpeechTag.set(m.followup, 'rule_followup'); }catch(_){}
         return m ? Object.assign(m, { source:'mock', error: e.message }) : null;
       }
     }
-    const m = tpl(PersonaTalk.tune(this.mockFollowup(answer, pressure, { question, rootQuestion, reference, followupsDone, fieldId, qid }), answer));
+    const m = tpl(PersonaTalk.tune(this.mockFollowup(answer, pressure, { question, rootQuestion, reference, followupsDone, fieldId, qid }), answer, { root: rootQuestion || question, used: this._used }));
     try{ if(m) SpeechTag.set(m.followup, 'rule_followup'); }catch(_){}
     return m ? Object.assign(m, { source:'mock' }) : null;
   },
@@ -26151,7 +26169,8 @@ const StenoDialog = {
     const rest = lines.filter(l=>!this._used.has(l.text) && (pastOK || !isPast(l.text)) && toneRank(l) < 9);
     if(rest.length){ const pick = rest[Math.floor(Math.random()*rest.length)]; this._used.add(pick.text); return { followup: pick.text, evaluation:'', intent:'probe', model:'', audio_url: VoiceBank.urlFor(pick.text) }; }
     const kq = kw ? `말씀하신 ${J("'" + kw + "'", '과/와')} 관련해, 실제 업무 장면을 하나 들어 조금 더 자세히 설명해 주세요.` : null;
-    const q = (kq && !this._used.has(kq)) ? kq : FOLLOWUP_TEMPLATES[Math.floor(Math.random()*FOLLOWUP_TEMPLATES.length)];
+    const tq = FOLLOWUP_TEMPLATES.filter(x=>!this._used.has(x)), tp = tq.length ? tq : FOLLOWUP_TEMPLATES;   // 2026-12-02 이번 면접에서 안 한 문장부터
+    const q = (kq && !this._used.has(kq)) ? kq : tp[Math.floor(Math.random()*tp.length)];
     this._used.add(q);
     return { followup: q, evaluation: '', intent: 'probe', model: '' };
   },
