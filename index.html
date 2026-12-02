@@ -25965,6 +25965,30 @@ const UnivRecent = {
   _k(){ return 'zp_univq_recent_' + ((state.currentUser && state.currentUser.id) || 'guest'); },
   list(){ try{ const a = JSON.parse(localStorage.getItem(this._k()) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; } },
   add(qs){ try{ const old = this.list().filter(q=>!qs.includes(q)); localStorage.setItem(this._k(), JSON.stringify(qs.concat(old).slice(0, 30))); }catch(_){} },
+  /** 2026-12-02 다른 기기에서 본 면접도 반영: 기억이 이 기기에만 있어서, 다른 컴퓨터·휴대폰으로 보면 같은 질문이 다시 나왔음
+   *  로그인했으면 본인의 최근 면접 기록 6번(interview_records → interview_answers의 질문 문장)을 가져와 합침.
+   *  저장된 기록이 시간순으로 정확하므로 DB 기록을 앞에, 아직 저장 안 된 이 기기 기록을 뒤에. 1.5초 안에 못 받으면 이 기기 기록만 씀. 같은 학생은 1분 동안 다시 묻지 않음 */
+  _syncAt: 0, _syncUser: null,
+  async sync(){
+    try{
+      const uid = state.currentUser && state.currentUser.id;
+      if(!uid || typeof sb === 'undefined' || !sb) return;
+      if(this._syncUser === uid && Date.now() - this._syncAt < 60000) return;
+      const job = (async ()=>{
+        const r = await sb.from('interview_records').select('id,created_at').eq('user_id', uid).order('created_at', { ascending:false }).limit(6);
+        if(r.error || !r.data || !r.data.length) return r.error ? null : [];
+        const ids = r.data.map(x=>x.id), ord = new Map(ids.map((id, i)=>[id, i]));
+        const a = await sb.from('interview_answers').select('record_id,question_text,question_index').in('record_id', ids);
+        if(a.error || !a.data) return null;
+        return a.data.filter(x=>x.question_text).sort((x, y)=>(ord.get(x.record_id) - ord.get(y.record_id)) || ((x.question_index || 0) - (y.question_index || 0))).map(x=>x.question_text);
+      })();
+      const qs = await Promise.race([job, new Promise(res=>setTimeout(()=>res(null), 1500))]);
+      if(!qs) return;
+      this._syncUser = uid; this._syncAt = Date.now();
+      const db = [...new Set(qs)], merged = db.concat(this.list().filter(q=>!db.includes(q))).slice(0, 30);
+      localStorage.setItem(this._k(), JSON.stringify(merged));
+    }catch(_){}
+  },
 };
 const StenoDialog = {
   lastSource: '',   // 'db' | 'local' — 마지막으로 질문을 어디서 가져왔는지
@@ -25988,6 +26012,7 @@ const StenoDialog = {
     }
     this.lastSource = 'local';
     const field = FIELDS.find(f=>f.id===fieldId) || REVIEW_FIELD;
+    if(typeof DEMO_UNIV_FIELDS !== 'undefined' && DEMO_UNIV_FIELDS) await UnivRecent.sync();   // 2026-12-02 다른 기기에서 본 면접 기록도 합침
     const pool0 = buildQuestionPool(field, diff || '중');
     // 2026-12-02 최근에 낸 대학 기본 질문은 뒤로 (같은 학생이 면접을 여러 번 볼 때 같은 질문이 되풀이되던 것 줄이기)
     //   안 낸 질문 먼저(그 안에서는 원래 순서 = 난이도 우선·무작위), 다 썼으면 가장 오래전에 낸 것부터
@@ -30804,6 +30829,7 @@ const QBank = {
     const data = await e.p;
     const items = data && Array.isArray(data.items) ? data.items : [];
     if(!items.some(it=>it.text)){ console.warn('[면접 DB 질문 못 받음]', data && data.error); showToast('기업 면접 질문을 불러오지 못해 기본 질문으로 진행해요. ' + ((data && data.error) || ''), 'info'); return null; }
+    await UnivRecent.sync();   // 2026-12-02 빈 칸을 채울 때 다른 기기에서 본 면접 기록도 피함
     const fb = this.fallback(fieldId), co = data.company;
     state.qbPick = { id: data.pick_id, ver: data.ver, company: co, grp: data.grp, job: data.job };
     const out = items.map(it=>it.text
