@@ -89,6 +89,7 @@ for (const [name, fc, count, want] of cases) {
   const s = sim(fc, count);
   console.log(`  ${name}: ${JSON.stringify(s)}`);
   for (const k of Object.keys(want)) ok(s[k] === want[k], `${name}: ${k} ${s[k]} (기대 ${want[k]})`);
+  if (fc.job && run(`univRoleGroup(${JSON.stringify(fc.job.field)}, ${JSON.stringify(fc.job.role)})`)) ok(s.직군질문 === '2~2', `${name}: 직군 질문 정확히 2개 (${s.직군질문})`);
   ok(s.겹치는일반질문 === 0 && s.같은문장 === 0 && s.처음끝이상 === 0 && s.문항수 === String(count), `${name}: 겹침·문항수·처음끝`);
 }
 // 직무 면접에서는 일에 쓰는 질문(w)만 나오는지
@@ -124,6 +125,31 @@ for (const [name, fc, count] of [['전공·경험 · 경영학과 · 5문항', {
   if (fc.purpose === 'major') ok(after.직전면접과겹친질문수평균 === 0, `${name}: 연속 면접에서 직전 면접과 겹치는 질문 0`);
   else ok(after.전공질문겹친비율 === '0%', `${name}: 직무 면접 전공 질문이 연속 면접에 겹치지 않음`);
 }
+run('STORE = {}');
+
+// ---------- 2-2. 직군 질문 보강 (2026-12-02: 직군마다 2개 → 4개, 병원 직군 0 → 4) ----------
+console.log('[2-2] 직군 질문 보강');
+const roleCount = run(`(()=>{ const out = []; for (const [f, gs] of Object.entries(UNIV_ROLES)) for (const [g] of gs) out.push([f, g, ((UNIV_ROLEQ[f] || {})[g] || []).length]); return out; })()`);
+const few = roleCount.filter(([, , n]) => n < 4);
+console.log(`  직군 ${roleCount.length}개, 질문 4개 미만 직군: ${few.length ? few.map(x => x.join('/')).join(', ') : '없음'}`);
+ok(few.length === 0, '모든 직군(병원 포함)에 질문 4개 이상');
+const allRoleQ = run(`Object.values(UNIV_ROLEQ).flatMap(gs => Object.values(gs).flat().map(x => x.q))`);
+ok(new Set(allRoleQ).size === allRoleQ.length, '직군 질문끼리 같은 문장 없음');
+const jobFc = { purpose: 'job', major: { dept: '경영학과' }, job: { field: 'corp', role: '영업' } };
+const saved = run(`JSON.stringify(UNIV_ROLEQ.corp['영업·마케팅'])`);
+run(`UNIV_ROLEQ.corp['영업·마케팅'] = UNIV_ROLEQ.corp['영업·마케팅'].slice(0, 2)`);
+const rb = repeatStat(jobFc, 5, true);
+run(`UNIV_ROLEQ.corp['영업·마케팅'] = ${saved}`);
+const ra = repeatStat(jobFc, 5, true);
+console.log(`  기관·직무 · 대기업 영업 · 5문항 (최근 질문 기억 켬)\n    보강 전(직군 질문 2개): ${JSON.stringify(rb)}\n    보강 후(4개): ${JSON.stringify(ra)}`);
+ok(ra.직전면접과겹친질문수평균 === 0, '보강 후 연속 면접에서 직전 면접과 겹치는 질문 0');
+run(`state.flowCtx = ${JSON.stringify({ purpose: 'job', major: { dept: '간호학과' }, job: { field: 'medical', role: '간호사' } })}`);
+const medRg = run(`univRoleGroup('medical', '간호사')`);
+ok(medRg && medRg.qs.length === 4, `병원 간호사 직군 질문: ${medRg && medRg.qs.length}개`);
+run('STORE = {}');
+const medQs = run(`pickLocal({ id:'medical', name:'병원·의료', group:'' }, '중', 5)`).slice(1, -1);
+console.log(`  병원·간호사 직무 면접 가운데 질문: ${medQs.map(x => (x.role ? '[직군] ' : x.mj ? '[전공] ' : '') + x.q).join(' / ')}`);
+ok(medQs.filter(x => x.role).length === 2, '병원 직무 면접에 직군 질문 2개');
 run('STORE = {}');
 
 // ---------- 3. 규칙 꼬리질문 (녹음 문장 없음 → RULE_LINES) ----------
