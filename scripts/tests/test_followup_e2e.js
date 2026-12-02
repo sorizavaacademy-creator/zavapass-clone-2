@@ -17,7 +17,9 @@ const iS = at(l => l.startsWith('  safeTemplate(m, answer, lang, force, done){')
 const iP = at(l => l.startsWith('  PEOPLE:[ {')); const P = seg(iP, at(l => /\} \],$/.test(l), iP));
 const iI = at(l => l.startsWith('const IvPanel = {')); const I = seg(iI, at(l => l === '};', iI));
 const iT = at(l => l.startsWith('const PersonaTalk = {')); const T = seg(iT, at(l => l === '};', iT));
+// 2026-12-02 실제 앱과 같게 대학생 모드로 (예전엔 빠져 있어 관계 판정이 속기 낱말(STENO_TERMS)로 돌았음 → 6-13·6-15 수치가 실제와 달랐음)
 const code = `
+const DEMO_UNIV_FIELDS = true;
 var state = { flowCtx: null, currentUser: { id: 'test' }, selectedField: null };
 const localStorage = { getItem: () => null, setItem() {} };
 const VoiceBank = { loaded: true, lines: [], urlFor: () => null };          // 클론2는 녹음 문장 표가 비어 있음 → 기본 문장(RULE_LINES)
@@ -133,7 +135,9 @@ ok(caught >= 45 && asOk === 0, '엉뚱한 답은 관계없는 이야기로 (45�
 //   (동아리·학년·'~야 한다고'를 관련 낱말로 쳐 보니 아래 앞의 세 문장이 빠져나가서 넣지 않음)
 const OFF2 = ['어제 동아리 친구들이랑 노래방에 갔는데 정말 재미있었습니다. 다음 주에도 또 가기로 했습니다.', '저는 2학년 때 제주도로 여행을 갔는데 바다가 정말 예뻤습니다. 또 가고 싶습니다.',
   '고양이 밥은 하루에 두 번 줘야 한다고 동물병원에서 들었습니다. 그래서 요즘 시간을 맞춰 주고 있습니다.', '요즘 머리 스타일이 바뀌어서 친구들이 못 알아봅니다. 저는 마음에 듭니다.',
-  '마트에서 과자를 하나 고르는 데 삼십 분이 걸렸습니다. 종류가 너무 많았습니다.', '휴대폰 케이스를 바꾸고 나니 기분이 새로워졌습니다. 색깔이 아주 예쁩니다.'];
+  '마트에서 과자를 하나 고르는 데 삼십 분이 걸렸습니다. 종류가 너무 많았습니다.', '휴대폰 케이스를 바꾸고 나니 기분이 새로워졌습니다. 색깔이 아주 예쁩니다.',
+  // 2026-12-02 '팀' 한 글자가 대학 직무 낱말·같은 뜻 묶음(동료)에 있어 관계있는 답으로 셌던 것
+  '응원하는 팀이 어제 경기에서 이겨서 기분이 정말 좋았습니다. 다음 경기도 꼭 보러 갈 생각입니다.', '친구들과 팀을 짜서 볼링을 쳤는데 저희 팀이 이겼습니다. 정말 재미있었습니다.'];
 let caught2 = 0, n2 = 0;
 for (const q of [EXPQ, SITQ, '이 분야에 지원한 이유는 무엇인가요?', '공직자가 갖춰야 할 가장 중요한 자세는 무엇인가요?', '본인의 강점과 그 강점이 드러난 경험을 말씀해 주세요.'])
   for (const a of OFF2) { n2++; if (/^(offtopic|offtone)$/.test(Rubric.evaluate({ q }, a, null).gate)) caught2++; }
