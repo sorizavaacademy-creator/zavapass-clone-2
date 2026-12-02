@@ -25887,6 +25887,12 @@ const STEP1 = {
   maxFollowupsPerQuestion: 3,
 };
 
+/** 2026-12-02 최근에 낸 대학 기본 질문 (이 기기·계정별 최근 30개, 새것이 앞). 자소서 질문(DocQ.recent)·AI 관련 질문(AiTopic.recent)과 같은 방식 */
+const UnivRecent = {
+  _k(){ return 'zp_univq_recent_' + ((state.currentUser && state.currentUser.id) || 'guest'); },
+  list(){ try{ const a = JSON.parse(localStorage.getItem(this._k()) || '[]'); return Array.isArray(a) ? a : []; }catch(_){ return []; } },
+  add(qs){ try{ const old = this.list().filter(q=>!qs.includes(q)); localStorage.setItem(this._k(), JSON.stringify(qs.concat(old).slice(0, 30))); }catch(_){} },
+};
 const StenoDialog = {
   lastSource: '',   // 'db' | 'local' — 마지막으로 질문을 어디서 가져왔는지
 
@@ -25909,14 +25915,25 @@ const StenoDialog = {
     }
     this.lastSource = 'local';
     const field = FIELDS.find(f=>f.id===fieldId) || REVIEW_FIELD;
-    const pool = buildQuestionPool(field, diff || '중');
+    const pool0 = buildQuestionPool(field, diff || '중');
+    // 2026-12-02 최근에 낸 대학 기본 질문은 뒤로 (같은 학생이 면접을 여러 번 볼 때 같은 질문이 되풀이되던 것 줄이기)
+    //   안 낸 질문 먼저(그 안에서는 원래 순서 = 난이도 우선·무작위), 다 썼으면 가장 오래전에 낸 것부터
+    const seen = pool0.length && pool0[0].univ ? UnivRecent.list() : [];
+    const pool = pool0.map((x, i)=>({ x, i, s: seen.indexOf(x.q) })).sort((a, b)=>{
+      if((a.s < 0) !== (b.s < 0)) return a.s < 0 ? -1 : 1;
+      return a.s < 0 ? a.i - b.i : b.s - a.s;
+    }).map(o=>o.x);
     if(pool.length && pool[0].univ && count >= 3){   // 2026-11-02r 대학 기본 질문: 자기소개 → (직무·공통) → 마지막 할 말
       const roles = pool.filter(x=>x.role).slice(0, Math.min(2, count - 2));   // 2026-11-03a 직군 질문 1~2개를 먼저
       // 2026-12-02 전공 질문: 전공·경험 면접은 2개, 기관·직무 면접은 다른 질문 자리를 1개 이상 남길 수 있을 때만 1개
       const isMajor = !!(state.flowCtx && state.flowCtx.purpose === 'major'), room = count - 2 - roles.length;
-      const majors = pool.filter(x=>x.mj).slice(0, Math.max(0, isMajor ? Math.min(2, room) : (room >= 2 ? 1 : 0)));
+      const nMj = Math.max(0, isMajor ? Math.min(2, room) : (room >= 2 ? 1 : 0));
+      //   기관·직무 면접의 전공 질문은 1개(일에 쓰는 질문)뿐이라, 최근 면접(최근 질문 6개 안)에 냈으면 이번에는 쉼 — 매번 같은 질문이 되풀이되지 않게
+      const majors = pool.filter(x=>x.mj && (isMajor || !seen.slice(0, 6).includes(x.q))).slice(0, nMj);
       const lead = roles.concat(majors);
-      const mid = lead.concat(pool.filter(x=>!lead.includes(x))).slice(0, count - 2);
+      //   나머지 칸에는 전공 질문을 넣지 않음 (최근 질문을 피하다 보면 남은 전공 질문이 앞으로 와 7문항 면접에 전공 질문이 4개까지 들어갔음)
+      const mid = lead.concat(pool.filter(x=>!lead.includes(x) && !x.mj)).slice(0, count - 2);
+      UnivRecent.add(mid.map(x=>x.q));
       return [{ q:UNIV_QA.first.q, ref:'', diff:'하' }].concat(mid, [{ q:UNIV_QA.last.q, ref:'', diff:'하' }]);
     }
     return pool.slice(0, count);

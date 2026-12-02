@@ -10,7 +10,9 @@ const A = seg(at(l => l.startsWith('const UNIV_QA = {')), at(l => l.startsWith('
 const B = seg(iRoles, iRoles + 1);
 const iPool = at(l => l.startsWith('function buildQuestionPool('));
 const C = seg(iPool, at(l => l.startsWith('function countByDifficulty(')) - 1);
-const iD = at(l => l === "    const pool = buildQuestionPool(field, diff || '중');");
+const iD = at(l => l === "    const pool0 = buildQuestionPool(field, diff || '중');");
+const iU = at(l => l.startsWith('const UnivRecent = {'));
+const U = seg(iU, at(l => l === '};', iU));
 const D = seg(iD, at(l => l === '    return pool.slice(0, count);', iD));
 const iF = at(l => l.startsWith('const LF_DEMAND = ['));
 const F = seg(iF, at(l => l === '];', iF));
@@ -20,7 +22,9 @@ const iE = at(l => l.startsWith('  mockFollowup(answer, tone, opt){'));
 const E = seg(iE, at(l => l.includes('/* ④ 목소리로 읽기 */'), iE) - 1);
 
 const code = `
-var state = { flowCtx: null };
+var state = { flowCtx: null, currentUser: { id: 'test' } };
+var STORE = {}; const localStorage = { getItem: k => (k in STORE ? STORE[k] : null), setItem: (k, v) => { STORE[k] = String(v); } };
+${U}
 const COMMON_QA = {}, EXAM_QA = {}, PUBLIC_COMMON_QA = []; const DEMO_UNIV_FIELDS = true;
 const koKeyword = w => w; const LF_WEAK = new Set();
 const VoiceBank = { loaded: true, lines: [], urlFor: () => null };
@@ -60,6 +64,7 @@ function sim(fc, count, N = 300) {
   run(`state.flowCtx = ${JSON.stringify(fc)}`);
   const st = { mj: [], role: [], dupGeneric: 0, dupText: 0, len: new Set(), firstLast: 0 };
   for (let i = 0; i < N; i++) {
+    run('STORE = {}');   // 한 번 고를 때의 구성 (이전 면접 기억 없음)
     const qs = run(`pickLocal(${JSON.stringify(field)}, '중', ${count})`);
     st.len.add(qs.length);
     const mid = qs.slice(1, -1);
@@ -76,7 +81,7 @@ const cases = [
   ['전공·경험 · 국어국문학과 · 7문항', { purpose: 'major', major: { dept: '국어국문학과' } }, 7, { 전공질문: '2~2' }],
   ['전공·경험 · 소프트웨어학부 · 3문항', { purpose: 'major', major: { dept: '소프트웨어학부' } }, 3, { 전공질문: '1~1' }],
   ['전공·경험 · 문헌정보학과(묶음 없음) · 5문항', { purpose: 'major', major: { dept: '문헌정보학과' } }, 5, { 전공질문: '0~0' }],
-  ['기관·직무 · 경영학과 · 영업(직군 있음) · 5문항', { purpose: 'job', major: { dept: '경영학과' }, job: { field: 'corp', role: '영업' } }, 5, { 전공질문: '0~1' }],   // 먼저 넣지는 않지만 일반 후보로 남아 가끔 뽑힘
+  ['기관·직무 · 경영학과 · 영업(직군 있음) · 5문항', { purpose: 'job', major: { dept: '경영학과' }, job: { field: 'corp', role: '영업' } }, 5, { 전공질문: '0~0' }],   // 직군 질문 2개로 남는 칸이 1개뿐이면 전공 질문 없음
   ['기관·직무 · 경영학과 · 영업(직군 있음) · 7문항', { purpose: 'job', major: { dept: '경영학과' }, job: { field: 'corp', role: '영업' } }, 7, { 전공질문: '1~1' }],
   ['기관·직무 · 간호학과 · 직군 없는 직무 · 5문항', { purpose: 'job', major: { dept: '간호학과' }, job: { field: 'corp', role: '아무직무' } }, 5, { 전공질문: '1~1' }],
 ];
@@ -88,10 +93,38 @@ for (const [name, fc, count, want] of cases) {
 }
 // 직무 면접에서는 일에 쓰는 질문(w)만 나오는지
 run(`state.flowCtx = ${JSON.stringify({ purpose: 'job', major: { dept: '간호학과' }, job: { field: 'corp', role: '아무직무' } })}`);
-const jobMj = new Set(); for (let i = 0; i < 200; i++) run(`pickLocal(${JSON.stringify(field)}, '중', 5)`).filter(x => x.mj).forEach(x => jobMj.add(x.q));
+const jobMj = new Set(); for (let i = 0; i < 200; i++) { run('STORE = {}'); run(`pickLocal(${JSON.stringify(field)}, '중', 5)`).filter(x => x.mj).forEach(x => jobMj.add(x.q)); }
 const wq = run(`univMajorGroup('간호학과').qs.filter(x=>x.w).map(x=>x.q)`);
 ok(jobMj.size === 1 && jobMj.has(wq[0]), `직무 면접 전공 질문은 w 1개만: ${[...jobMj].join(' / ')}`);
 console.log(`  직무 면접에 나온 전공 질문: ${[...jobMj].join(' / ')}`);
+
+// ---------- 2-1. 면접을 여러 번 볼 때 반복 (6번 연속 × 200번) ----------
+console.log('[2-1] 면접 6번 연속 볼 때 반복 (200번)');
+function repeatStat(fc, count, memory) {
+  run(`state.flowCtx = ${JSON.stringify(fc)}`);
+  let pairs = 0, overlap = 0, mjRepeat = 0, anyRepeat = 0;
+  for (let t = 0; t < 200; t++) {
+    run('STORE = {}');
+    let prev = null;
+    for (let k = 0; k < 6; k++) {
+      if (!memory) run('STORE = {}');
+      const mid = run(`pickLocal(${JSON.stringify(field)}, '중', ${count})`).slice(1, -1);
+      if (prev) {
+        const o = mid.filter(x => prev.some(p => p.q === x.q));
+        pairs++; overlap += o.length; if (o.length) anyRepeat++; if (o.some(x => x.mj)) mjRepeat++;
+      }
+      prev = mid;
+    }
+  }
+  return { 직전면접과겹친질문수평균: +(overlap / pairs).toFixed(2), 하나라도겹친면접비율: Math.round(anyRepeat / pairs * 100) + '%', 전공질문겹친비율: Math.round(mjRepeat / pairs * 100) + '%' };
+}
+for (const [name, fc, count] of [['전공·경험 · 경영학과 · 5문항', { purpose: 'major', major: { dept: '경영학과' } }, 5], ['기관·직무 · 간호학과 · 직군 없는 직무 · 5문항', { purpose: 'job', major: { dept: '간호학과' }, job: { field: 'corp', role: '아무직무' } }, 5]]) {
+  const before = repeatStat(fc, count, false), after = repeatStat(fc, count, true);
+  console.log(`  ${name}\n    기억 없이(예전): ${JSON.stringify(before)}\n    기억하고(지금): ${JSON.stringify(after)}`);
+  if (fc.purpose === 'major') ok(after.직전면접과겹친질문수평균 === 0, `${name}: 연속 면접에서 직전 면접과 겹치는 질문 0`);
+  else ok(after.전공질문겹친비율 === '0%', `${name}: 직무 면접 전공 질문이 연속 면접에 겹치지 않음`);
+}
+run('STORE = {}');
 
 // ---------- 3. 규칙 꼬리질문 (녹음 문장 없음 → RULE_LINES) ----------
 console.log('[3] 규칙 꼬리질문');
