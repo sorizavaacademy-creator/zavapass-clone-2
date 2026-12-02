@@ -30802,18 +30802,54 @@ const QBank = {
     if(!items.some(it=>it.text)){ console.warn('[면접 DB 질문 못 받음]', data && data.error); showToast('기업 면접 질문을 불러오지 못해 기본 질문으로 진행해요. ' + ((data && data.error) || ''), 'info'); return null; }
     const fb = this.fallback(fieldId), co = data.company;
     state.qbPick = { id: data.pick_id, ver: data.ver, company: co, grp: data.grp, job: data.job };
-    return items.map(it=>it.text
+    const out = items.map(it=>it.text
       ? { q: it.text, spoken: it.text, ref: '', diff: '중', qtype: it.qtype, lang: it.lang === 'en' ? 'en' : 'ko', qb: { qid: it.qid, tier: it.tier, pick: data.pick_id, company: co ? co.name : '', grp: data.grp || '' } }
       : fb(it.qtype));
+    this.withMajor(out);
+    try{ UnivRecent.add(out.filter(x=>!x.qb && x.univ).map(x=>x.q)); }catch(_){}
+    return out;
   },
-  /** AI가 다듬지 못한 칸은 대학 기본 질문으로 (질문은행 원문은 쓰지 않음) */
+  /** 2026-12-02 전공 반영: 직무·전공지식 칸이 2개인 면접(회사를 고르지 않음)에 학생 전공의 '전공을 일에 쓰는' 질문이 없으면 뒤 칸 하나를 그 질문으로.
+   *  최근 면접 6개 질문 안에 낸 적이 있으면 바꾸지 않음 (같은 질문 반복 막기) */
+  withMajor(out){
+    try{
+      const fc = state.flowCtx, mg = fc && fc.major && fc.major.dept ? univMajorGroup(fc.major.dept) : null;
+      const w = mg && mg.qs.find(x=>x.w); if(!w || out.some(x=>x.mj || x.q === w.q)) return out;
+      if(UnivRecent.list().slice(0, 6).includes(w.q)) return out;
+      const idx = out.map((x, i)=>x.qtype === '직무·전공지식' ? i : -1).filter(i=>i >= 0);
+      if(idx.length < 2) return out;
+      const i = idx[idx.length - 1];
+      out[i] = { q: w.q, ref: '', diff: w.d, qtype: '직무·전공지식', univ: true, mj: true };
+    }catch(_){}
+    return out;
+  },
+  /** 영어 칸을 AI가 다듬지 못했을 때 (예전엔 한국어 질문이 '영어' 칸으로 나갔음) */
+  EN_FALLBACK: ['Why did you choose this field, and what would you like to do in this job?', 'Could you tell us about a class project that you are proud of, and what you did in it?',
+    'What is one strength that would help you in this job? Please give an example.', 'How do you usually handle it when you have many tasks at the same time?'],
+  /** AI가 다듬지 못한 칸은 대학 기본 질문으로 (질문은행 원문은 쓰지 않음)
+   *  2026-12-02 칸 종류에 맞춰 고름: 예전엔 칸 종류를 보지 않고 목록 맨 앞부터 꺼내 '지원동기'·'경험·역량' 칸에도 직군 상황 질문이 들어가고,
+   *  직군 질문이 4개까지 몰렸으며, 최근 면접에 낸 질문도 다시 냈음 · 직군 질문은 2개까지 · 최근에 낸 질문은 뒤로 (점검 scripts/tests/test_qbank_fallback.js) */
   fallback(fieldId){
-    const used = new Set(); let pool = [];
+    const used = new Set(); let pool = [], roles = 0;
     try{ pool = buildQuestionPool(FIELDS.find(f=>f.id === fieldId) || FIELDS[0], '중').filter(x=>x && x.q); }catch(_){}
+    let seen = []; try{ seen = UnivRecent.list(); }catch(_){}
+    pool = pool.map((x, i)=>({ x, i, s: seen.indexOf(x.q) })).sort((a, b)=>((a.s < 0) !== (b.s < 0)) ? (a.s < 0 ? -1 : 1) : (a.s < 0 ? a.i - b.i : b.s - a.s)).map(o=>o.x);
+    const tOf = x=>{ try{ return Rubric.detectType(x.q); }catch(_){ return 'general'; } };
+    const plain = x=>!x.role && !x.mj;
+    const WANT = {
+      '지원동기': [x=>plain(x) && /^(motive|plan)$/.test(tOf(x))],
+      '기업·산업': [x=>plain(x) && /(기관|회사|기업|병원|산업|공공)/.test(x.q) && !/^(experience)$/.test(tOf(x)), x=>plain(x) && /^(motive|plan)$/.test(tOf(x))],
+      '경험·역량': [x=>plain(x) && tOf(x) === 'experience'],
+      '인성·가치관': [x=>plain(x) && /^(personality|value)$/.test(tOf(x))],
+      '직무·전공지식': [x=>x.role && roles < 2, x=>x.mj, x=>plain(x) && /^(knowledge|method|situation)$/.test(tOf(x))],
+    };
+    const take = pred=>{ const x = pool.find(y=>!used.has(y.q) && pred(y)); if(x){ used.add(x.q); if(x.role) roles++; } return x; };
     return qtype=>{
       if(qtype === '자기소개') return { q: UNIV_QA.first.q, ref: '', diff: '하', qtype };
       if(qtype === '마무리') return { q: UNIV_QA.last.q, ref: '', diff: '하', qtype };
-      const x = pool.find(y=>!used.has(y.q)) || { q: '지원하신 직무와 관련해 가장 자신 있는 경험을 말씀해 주세요.', ref: '' }; used.add(x.q);
+      if(qtype === '영어'){ const e = this.EN_FALLBACK.find(q=>!used.has(q)) || this.EN_FALLBACK[0]; used.add(e); return { q: e, spoken: e, ref: '', diff: '중', qtype, lang: 'en' }; }
+      for(const p of (WANT[qtype] || [])){ const x = take(p); if(x) return Object.assign({}, x, { qtype }); }
+      const x = take(y=>plain(y)) || take(y=>!y.role || roles < 2) || { q: '지원하신 직무와 관련해 가장 자신 있는 경험을 말씀해 주세요.', ref: '' };
       return Object.assign({}, x, { qtype });
     };
   },
