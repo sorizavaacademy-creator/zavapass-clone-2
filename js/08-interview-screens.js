@@ -916,9 +916,9 @@ const AnsConfirm = {
   text(){ return joinSpeech(StenoListener.transcript || '', StenoListener.interim || '').trim(); },
   why(t, now){
     now = now || Date.now();
-    // 2026-12-02 글자가 하나도 없을 때: 방금 목소리가 들렸으면 finish()가 결과를 기다리므로 묻지 않음 / 아무 소리도 없었으면 건너뛸지 한 번 물음 (예전: 확인 없이 '답변 없이 다음 질문')
-    //   목소리 = 또렷한 소리가 0.4초 넘게(_loudMs) — 버튼 누르는 소리·잡음 한 번으로는 '들렸다'고 보지 않음 (2026-12-02 두 번째 시험: 잡음 때문에 묻지 않고 넘어갔음)
-    if(!t) return ((StenoListener._loudMs || 0) >= 400 && now - (StenoListener.lastVoiceAt || 0) < 6000) ? '' : 'empty';
+    // 2026-12-02 글자가 하나도 없을 때는 묻지 않음: '답변 완료'를 누른 것 자체가 넘기겠다는 뜻 (사용자 요청 — '넘길까요?' 확인을 넣었다가 뺌)
+    //   방금 목소리가 들렸으면 finish()가 마지막 결과를 기다리고, 아무 말이 없었으면 바로 다음 질문
+    if(!t) return '';
     const talking = !!(StenoListener.interim && StenoListener.interim.trim()) || (now - Math.max(StenoListener.lastVoiceAt || 0, StenoListener.spokeAt || 0) < 900);
     const ended = /(다|요|죠|까|니다|습니다|입니다|겠습니다|했습니다|감사합니다|이상입니다)[.!?…]*$/.test(t);
     if(talking && !ended) return 'talking';
@@ -934,7 +934,7 @@ const AnsConfirm = {
     const w = this.why(this.text());
     if(!w) return false;
     this._key = key;
-    const msg = w === 'empty' ? '아직 들린 답변이 없어요. 이 질문을 답변 없이 넘길까요?' : w === 'short' ? '답이 아주 짧아요. 경험이나 이유를 한 가지 더 덧붙여 볼까요?' : '아직 말이 이어지는 것 같아요. 이어서 말할까요?';
+    const msg = w === 'short' ? '답이 아주 짧아요. 경험이나 이유를 한 가지 더 덧붙여 볼까요?' : '아직 말이 이어지는 것 같아요. 이어서 말할까요?';
     const box = document.getElementById('ans-confirm'), tx = document.getElementById('ac-text');
     if(!box) return false;
     tx.textContent = msg; box.hidden = false; box.dataset.why = w;

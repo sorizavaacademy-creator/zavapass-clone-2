@@ -103,12 +103,9 @@ function mkListener(opts = {}) {
     SL.startedAt = c.now() - 500;
     ok(A.need() === true && box.hidden, "듣기 시작 0.5초 만에 글자 없이 또 누름('답변 시작하기' 두 번) → 무시, 창도 안 띄움");
     SL.startedAt = c.now() - 6000;
-    ok(A.need() === true && !box.hidden && /넘길까요/.test(tx.textContent), '6초 동안 아무 소리도 없이 누름 → 넘길지 한 번 물음 (예전: 확인 없이 건너뜀)');
-    box.hidden = true;
-    ok(A.need() === false, '한 번 물은 뒤 다시 누르면 그대로 진행 (넘김)');
+    ok(A.need() === false && box.hidden, '6초 동안 아무 말 없이 누름 → 묻지 않고 바로 넘김 (누른 것 자체가 넘기겠다는 뜻)');
     SL.startedAt = c.now() - 4000; SL.firstSpeechAt = c.now() - 3000; SL.lastVoiceAt = c.now() - 400; SL._loudMs = 48;
-    ok(A.need() === true && !box.hidden && /넘길까요/.test(tx.textContent), '버튼 소리·잡음(0.05초)만 있었음 → 목소리로 보지 않고 넘길지 물음 (두 번째 시험에서 묻지 않고 넘어간 경우)');
-    box.hidden = true;
+    ok(A.need() === false && box.hidden, '버튼 소리·잡음만 있었음 → 묻지 않고 바로 넘김');
     SL.startedAt = c.now() - 3500; SL._loudMs = 900;
     ok(A.need() === false && box.hidden, '목소리가 0.9초 들렸는데 글자가 아직 없음 → 묻지 않고 진행 (finish가 결과를 기다림)');
     SL.startedAt = c.now() - 8000; SL.transcript = '저는 꼼꼼한 성격으로 학생회 예산을 맡아 매주 정리했습니다'; SL.lastVoiceAt = c.now() - 3000; SL.spokeAt = c.now() - 3000;
