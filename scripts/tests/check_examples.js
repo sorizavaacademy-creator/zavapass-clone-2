@@ -33,6 +33,9 @@ for (const q of fresh) {
   if (EXP.test(all)) bad('경험 전제 낱말: ' + q);
   if (/[○△□◇]/.test(all)) bad('빈칸 기호: ' + q);
 }
+// 원래 있던 예시까지 모든 예시: 본인 가족 사정·건강·병역·종교 이야기 (2026-12-02 "부모님이 운영하시는 분식집" → "아르바이트하던 분식집"으로 고침)
+const SENS_ALL = /(부모님(이|께서)\s?(운영|하시는|일하)|아버지|어머니|투병|지병|군\s?(생활|복무)|입대|전역|종교|교회)/;
+for (const [q, e] of Object.entries(EX)) if (SENS_ALL.test(e.a.map(x => x[1]).join(' '))) bad('모든 예시 — 신상 이야기: ' + q);
 lens.sort((x, y) => x - y);
 console.log(`새 질문 ${fresh.length}개 예시 길이(공백 제외) 최소 ${lens[0]} · 중간 ${lens[lens.length >> 1]} · 최대 ${lens[lens.length - 1]}`);
 console.log(issues ? `문제 ${issues}건` : '문제 없음 (모든 기본 질문에 예시 · 단락·팁·길이 · 신상·경험 전제·빈칸 기호 0)');

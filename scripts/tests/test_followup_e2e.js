@@ -117,9 +117,9 @@ console.log('[3] 관계없는 이야기 판정');
 const offOf = n => Object.entries(UNIV_EX).filter(([q, e]) => Rubric.evaluate({ q }, e.a.slice(0, n).map(x => x[1]).join(' '), null).gate === 'offtopic').map(([q]) => q);
 const offFull = offOf(9), offShort = offOf(2), offOne = offOf(1), nEx = Object.keys(UNIV_EX).length;
 console.log(`  질문에 맞게 쓴 답 ${nEx}개를 '관계없는 이야기'로 봄: 전체 답 ${offFull.length}개 · 앞 두 단락 ${offShort.length}개 · 첫 문장만 ${offOne.length}개`);
-ok(offFull.length / nEx <= 0.01, '전체 답 잘못 판정 1% 이하 (고치기 전 4개)');
-ok(offShort.length / nEx <= 0.02, '앞 두 단락 잘못 판정 2% 이하 (고치기 전 29개, 10%)');
-ok(offOne.length <= 10, '첫 문장만 잘못 판정 10개 이하 (고치기 전 20개)');
+ok(offFull.length === 0, '전체 답 잘못 판정 0 (처음 4개)');
+ok(offShort.length <= 2, '앞 두 단락 잘못 판정 2개 이하 (처음 29개, 10%)');
+ok(offOne.length <= 7, '첫 문장만 잘못 판정 7개 이하 (처음 20개)');
 const OFF = ['어제 친구랑 영화를 봤는데 정말 재미있었습니다. 주인공 연기가 좋았고 음악도 아주 좋았습니다.', '요즘 날씨가 너무 추워서 아침에 일어나기 힘듭니다. 따뜻한 나라로 여행을 가고 싶다는 생각이 듭니다.',
   '저는 고양이를 좋아합니다. 고양이는 귀엽고 혼자서도 잘 지내서 키우기 좋은 동물이라고 생각합니다.', '점심으로 김치찌개를 먹었는데 너무 맛있었습니다. 다음에도 그 식당에 꼭 다시 가고 싶습니다.',
   '주말에는 보통 집에서 쉬면서 드라마를 봅니다. 요즘 보는 드라마가 너무 재미있어서 밤을 새웠습니다.', '제가 좋아하는 가수의 콘서트가 다음 달에 있어서 표를 사려고 기다리고 있습니다. 정말 기대됩니다.',
@@ -127,7 +127,7 @@ const OFF = ['어제 친구랑 영화를 봤는데 정말 재미있었습니다.
 let caught = 0, nOff = 0, asOk = 0;
 for (const q of [EXPQ, SITQ, KNQ, '이 분야에 지원한 이유는 무엇인가요?', '주민이 담당이 아닌 업무를 문의해 오면 어떻게 안내하겠습니까?', '본인의 강점과 그 강점이 드러난 경험을 말씀해 주세요.'])
   for (const a of OFF) { nOff++; const g = Rubric.evaluate({ q }, a, null).gate; if (/^(offtopic|offtone)$/.test(g)) caught++; else if (g === 'ok') asOk++; }
-console.log(`  엉뚱한 답 ${nOff}개: 관계없는 이야기 ${caught}개 · 짧은 답 ${nOff - caught - asOk}개 · 보통 답 ${asOk}개 (고치기 전과 같음 — 40자 안팎의 짧은 엉뚱한 답은 길이 기준에 안 걸림)`);
-ok(caught >= 24 && asOk <= 6, '엉뚱한 답 판정이 고치기 전보다 나빠지지 않음 (관계없는 이야기 24개 이상, 보통 답 6개 이하)');
+console.log(`  엉뚱한 답 ${nOff}개: 관계없는 이야기 ${caught}개 · 짧은 답 ${nOff - caught - asOk}개 · 보통 답 ${asOk}개 (길이 기준 40자일 때: 24 · 18 · 6)`);
+ok(caught >= 45 && asOk === 0, '엉뚱한 답은 관계없는 이야기로 (45개 이상), 보통 답으로 보는 것 0');
 
 console.log(fails ? `\n실패 ${fails}건` : '\n모두 통과');
