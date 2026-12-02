@@ -118,8 +118,8 @@ const offOf = n => Object.entries(UNIV_EX).filter(([q, e]) => Rubric.evaluate({ 
 const offFull = offOf(9), offShort = offOf(2), offOne = offOf(1), nEx = Object.keys(UNIV_EX).length;
 console.log(`  질문에 맞게 쓴 답 ${nEx}개를 '관계없는 이야기'로 봄: 전체 답 ${offFull.length}개 · 앞 두 단락 ${offShort.length}개 · 첫 문장만 ${offOne.length}개`);
 ok(offFull.length === 0, '전체 답 잘못 판정 0 (처음 4개)');
-ok(offShort.length <= 2, '앞 두 단락 잘못 판정 2개 이하 (처음 29개, 10%)');
-ok(offOne.length <= 7, '첫 문장만 잘못 판정 7개 이하 (처음 20개)');
+ok(offShort.length === 0, '앞 두 단락 잘못 판정 0 (처음 29개, 10% → 6-13 뒤 1개)');
+ok(offOne.length <= 2, '첫 문장만 잘못 판정 2개 이하 (처음 20개 → 6-13 뒤 6개)');
 const OFF = ['어제 친구랑 영화를 봤는데 정말 재미있었습니다. 주인공 연기가 좋았고 음악도 아주 좋았습니다.', '요즘 날씨가 너무 추워서 아침에 일어나기 힘듭니다. 따뜻한 나라로 여행을 가고 싶다는 생각이 듭니다.',
   '저는 고양이를 좋아합니다. 고양이는 귀엽고 혼자서도 잘 지내서 키우기 좋은 동물이라고 생각합니다.', '점심으로 김치찌개를 먹었는데 너무 맛있었습니다. 다음에도 그 식당에 꼭 다시 가고 싶습니다.',
   '주말에는 보통 집에서 쉬면서 드라마를 봅니다. 요즘 보는 드라마가 너무 재미있어서 밤을 새웠습니다.', '제가 좋아하는 가수의 콘서트가 다음 달에 있어서 표를 사려고 기다리고 있습니다. 정말 기대됩니다.',
@@ -129,5 +129,15 @@ for (const q of [EXPQ, SITQ, KNQ, '이 분야에 지원한 이유는 무엇인�
   for (const a of OFF) { nOff++; const g = Rubric.evaluate({ q }, a, null).gate; if (/^(offtopic|offtone)$/.test(g)) caught++; else if (g === 'ok') asOk++; }
 console.log(`  엉뚱한 답 ${nOff}개: 관계없는 이야기 ${caught}개 · 짧은 답 ${nOff - caught - asOk}개 · 보통 답 ${asOk}개 (길이 기준 40자일 때: 24 · 18 · 6)`);
 ok(caught >= 45 && asOk === 0, '엉뚱한 답은 관계없는 이야기로 (45개 이상), 보통 답으로 보는 것 0');
+// 2026-12-02 같은 뜻 묶음(고치다·바뀌다·고르다·다루다)을 넣은 뒤: 그 말이 든 엉뚱한 답은 여전히 잡는지
+//   (동아리·학년·'~야 한다고'를 관련 낱말로 쳐 보니 아래 앞의 세 문장이 빠져나가서 넣지 않음)
+const OFF2 = ['어제 동아리 친구들이랑 노래방에 갔는데 정말 재미있었습니다. 다음 주에도 또 가기로 했습니다.', '저는 2학년 때 제주도로 여행을 갔는데 바다가 정말 예뻤습니다. 또 가고 싶습니다.',
+  '고양이 밥은 하루에 두 번 줘야 한다고 동물병원에서 들었습니다. 그래서 요즘 시간을 맞춰 주고 있습니다.', '요즘 머리 스타일이 바뀌어서 친구들이 못 알아봅니다. 저는 마음에 듭니다.',
+  '마트에서 과자를 하나 고르는 데 삼십 분이 걸렸습니다. 종류가 너무 많았습니다.', '휴대폰 케이스를 바꾸고 나니 기분이 새로워졌습니다. 색깔이 아주 예쁩니다.'];
+let caught2 = 0, n2 = 0;
+for (const q of [EXPQ, SITQ, '이 분야에 지원한 이유는 무엇인가요?', '공직자가 갖춰야 할 가장 중요한 자세는 무엇인가요?', '본인의 강점과 그 강점이 드러난 경험을 말씀해 주세요.'])
+  for (const a of OFF2) { n2++; if (/^(offtopic|offtone)$/.test(Rubric.evaluate({ q }, a, null).gate)) caught2++; }
+console.log(`  같은 뜻 묶음 낱말이 든 엉뚱한 답 ${n2}개: 관계없는 이야기 ${caught2}개`);
+ok(caught2 === n2, '같은 뜻 묶음 낱말이 든 엉뚱한 답도 모두 관계없는 이야기로');
 
 console.log(fails ? `\n실패 ${fails}건` : '\n모두 통과');
