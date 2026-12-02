@@ -27,4 +27,27 @@ for (const [k, t] of Object.entries(S)) {
 }
 ok(DocQ.fromResume(S.nursing).some(x => /환자 가족에게/.test(x.q)), '"환자 가족"은 신상으로 보지 않음');
 ok(DocQ.fromResume(S.pii).every(x => !/모의 투자/.test(x.q)), '가족 이야기가 든 문장은 뒷부분도 쓰지 않음');
+// 2026-12-02 질문 길이 100자 이하 · 다짐('~겠습니다')에 이미 한 일을 묻지 않기 (긴 문장·긴 경력 이름으로 여러 번)
+const LONG = `1. 입사 후 포부\n입사 후에는 현장의 목소리를 데이터로 정리해 업무 절차를 개선하는 직원이 되겠습니다.\n2. 직무 역량\n학과 사무실 근로장학생으로 일하며 학생들의 장학금 서류 접수와 문의 응대를 맡았고 자주 묻는 질문을 정리한 안내문을 만들어 문의를 절반으로 줄였습니다. 카페 아르바이트를 하면서 주문 실수가 잦아 주문표 양식을 새로 만들어 매장에 제안했고 그 뒤 실수가 한 달에 열 건에서 두 건으로 줄었습니다.`;
+const LONGCV = `경력 2023.01 ~ 2023.12 한국가상산업진흥원 디지털전환사업본부 데이터관리팀 행정보조 계약직 근무 활동 2021.03 ~ 2022.02 대학생 지역사회 공헌 프로젝트 기획단 홍보팀장 (SNS 운영) 봉사 2020.05 ~ 2021.04 가상시 장애인종합복지관 청각장애 학생 학습 지원 문자통역 봉사`;
+let maxLen = 0, planPast = [];
+for (let r = 0; r < 50; r++) {
+  for (const x of [...DocQ.fromResume(LONG), ...DocQ.fromCv(LONGCV), ...Object.values(S).flatMap(t => [...DocQ.fromResume(t), ...DocQ.fromCv(t)])]) maxLen = Math.max(maxLen, x.q.length);
+  for (const x of DocQ.fromResume(LONG)) if (/겠다'/.test(x.q) && /(손댄|맡은 역할|바꾼 것|하셨는지|무엇이었)/.test(x.q)) planPast.push(x.q);
+}
+console.log(`[길이] 가장 긴 서류 질문 ${maxLen}자 · 다짐에 이미 한 일을 물음 ${planPast.length}`);
+ok(maxLen <= 100, `서류 질문 100자 이하 (가장 긴 것 ${maxLen}자)`);
+ok(planPast.length === 0, `다짐에 이미 한 일을 묻지 않음 — 예: ${planPast[0]}`);
+// 2026-12-02 기업 자소서의 긴 문항 한 줄을 항목으로 나누기 (예전: 항목 없이 한 덩어리 → 문항 문장까지 본문으로 봄)
+const SEC = [
+  [`1. 지원 동기\n가\n2. 직무 역량\n나`, 'motive,competency'],
+  [`[지원 동기] 가 [입사 후 포부] 나`, 'motive,plan'],
+  [`1. 우리 회사에 지원한 이유와 입사 후 이루고 싶은 목표를 작성해 주세요. (700자)\n가\n2. 본인이 경험한 가장 큰 도전과 이를 극복한 과정을 구체적으로 기술해 주십시오\n나\n3. 공동의 목표를 위해 다른 사람과 협력했던 경험과 본인의 역할을 서술하시오 (공백 포함 500자 이내)\n다`, 'motive,competency,conflict'],
+  [`회사 지원서\n지원 동기와 입사 후 포부를 작성해 주세요.\n가\n본인이 겪은 가장 큰 실패 경험과 그 과정에서 배운 점을 기술해 주십시오.\n나`, 'motive,competency'],
+  [`Q1. 지원하신 직무에 필요한 역량을 갖추기 위해 노력한 경험을 작성해 주세요.\n가\nQ2. 의견이 다른 사람과 함께 일한 경험을 서술해 주십시오.\n나`, 'competency,conflict'],
+];
+for (const [t, want] of SEC) { const got = DocQ._sections(DocQ.clean(t)).map(x => x.kind).join(','); ok(got === want, `항목 나누기 ${want} ← ${got} (${t.slice(0, 20)}…)`); }
+console.log(`[항목] 형식 ${SEC.length}가지 나누기 확인`);
+const longQ = DocQ.fromResume(`1. 공동의 목표를 위해 다른 사람과 협력했던 경험과 본인의 역할을 서술하시오 (500자)\n팀 프로젝트에서 발표 자료의 방향을 두고 팀원과 의견이 달랐지만, 각자의 안을 표로 비교해 보자고 제안해 함께 결론을 냈습니다.`);
+ok(longQ.length > 0 && longQ.every(x => !/서술하시오|주십시오/.test(x.q)), '긴 문항 문장은 질문에 넣지 않음');
 console.log(fails ? `\n실패 ${fails}건` : '\n모두 통과');

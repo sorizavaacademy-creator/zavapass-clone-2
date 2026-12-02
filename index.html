@@ -19511,6 +19511,14 @@ const DocQ = {
       while((b = BR.exec(text))){ const title = (b[1] || b[2] || '').trim(); if(title && !/(시연|샘플)/.test(title)) hs.push({ title, start: b.index, bodyStart: BR.lastIndex }); }
       if(hs.length >= 2) return hs.map((h, i)=>({ title: h.title, kind: this._kindOf(h.title), body: text.slice(h.bodyStart, i + 1 < hs.length ? hs[i+1].start : text.length).trim() }));
     }
+    { // 2026-12-02 기업 자소서의 긴 문항 한 줄 ("2. 본인이 경험한 가장 큰 도전과 이를 극복한 과정을 구체적으로 기술해 주십시오 (500자)")
+      //   예전: 번호 뒤 네 낱말 안에 '동기·경험·포부'로 끝나는 말이 없으면 머리말로 보지 않아, 그 문항의 답이 앞 항목에 붙어 다른 항목 이름으로 인용됐음
+      const PROMPT = /^[ \t]*(?:(?:Q|문항)\s?)?(?:[1-9]\s*[.):]\s*)?((?=[^\n]*(?:경험|이유|동기|포부|과정|역할|목표|계획|강점|약점|장단점|가치|성장|역량|사례|노력|비전|계기|생각))[^\n]{6,140}?(?:주십시오|주세요|하시오|하십시오|서술|기술)\.?)\s*(?:[(\[]\s*(?:최대\s*|공백\s*(?:포함|제외)\s*)?\d[\d,]*\s*자[^)\]\n]*[)\]])?[ \t]*$/gm;
+      const ps = []; let p;
+      while((p = PROMPT.exec(text))) ps.push({ title: p[1].replace(/\.$/, '').trim(), start: p.index, bodyStart: PROMPT.lastIndex });
+      if(ps.length && !text.slice(0, ps[0].start).trim().replace(/^.{0,40}$/, ''))   // 첫 문항 앞에 본문이 없을 때만 (제목 한 줄 정도는 괜찮음)
+        return ps.map((h, i)=>({ title: h.title, kind: this._kindOf(h.title), body: text.slice(h.bodyStart, i + 1 < ps.length ? ps[i+1].start : text.length).trim() })).filter(x=>x.body);
+    }
     const HEAD = /(?:^|\n|\s)([1-9])\s*[.)]\s*((?:[가-힣A-Za-z·/&]+\s?){1,4}?)(?=\s|\n|$)/g;
     const ENDW = /(동기|역량|경험|포부|과정|장단점|해결|계획|가치관|목표|강점|약점|소개|이유|사례|자세|태도|노력|성격|생활|활동|각오|비전|관|점)$/;
     const heads = [];
@@ -19533,6 +19541,12 @@ const DocQ = {
     return out;
   },
   _kindOf(title){
+    // 2026-12-02 긴 문항("공동의 목표를 위해 다른 사람과 협력했던 경험과 본인의 역할을 …")은 여러 말이 섞여 있어 지원 동기 → 협력 → 경험 → 계획 순으로
+    if(title.length > 15){
+      if(/지원\s?(동기|이유|한 이유|하게 된 (이유|계기))|선택한 이유/.test(title)) return 'motive';   // '지원하신 직무에 필요한 역량…'은 동기가 아님
+      if(/갈등|협업|협력|소통|의견|팀/.test(title)) return 'conflict';
+      if(/경험|사례|과정|극복|도전|노력|역량|활동/.test(title)) return 'competency';
+    }
     if(/동기|이유/.test(title)) return 'motive';
     if(/포부|계획|목표|각오|비전/.test(title)) return 'plan';
     if(/갈등|협업|협력|소통|팀/.test(title)) return 'conflict';
@@ -19560,6 +19574,8 @@ const DocQ = {
       motive: /(지원했|지원하게|일하고 싶|하고 싶어|계기)/.test(s),
       plan: /(되겠|하겠|싶습니다|기여|노력하겠|성장)/.test(s),
       belief: /(생각합니다|생각했습니다|믿습니다|라고 봅니다)$/.test(s.replace(/[.!?]+$/, '')),
+      // 2026-12-02 '~하겠습니다'로 끝나는 다짐 — '개선·정리' 같은 낱말 때문에 이미 한 일(결과)로 보고 "그 결과를 만들기 위해 가장 먼저 손댄 부분"을 물었음
+      future: /(겠습니다|겠다|겠어요)$/.test(s.replace(/[.!?\s]+$/, '')),
     };
   },
   /** 2026-10-22a: 깨진 인용 거르기 — 낱말이 잘려 띄어진 끝(습 다), 날짜·기호 조각('30. ~'), 한글이 거의 없는 조각은 질문에 쓰지 않음 */
@@ -19630,15 +19646,34 @@ const DocQ = {
     trait: ['그런 성향이 드러났던 일을 하나 말씀해 주세요.', '그 성향이 실제로 도움이 됐던 일을 말씀해 주세요.'],
     action: ['실제로 어떤 상황에서 어떻게 하셨는지 말씀해 주세요.', '그때 본인이 맡은 일과 결과를 말씀해 주세요.', '그 일을 하면서 가장 신경 쓴 부분을 말씀해 주세요.'],
   },
+  /** 2026-12-02 서류 질문은 100자 안쪽으로: 문장 틀 가운데 100자 이하인 것에서 고르고, 하나도 없으면 가장 짧은 것 (null: 맞는 것 없음 → 다음 후보로) */
+  _MAXQ: 100,
+  _len(q){ return String(q).replace(/⁣/g, ' ').replace(/\s{2,}/g, ' ').length; },
+  _fit(opts, orNull){
+    const fit = opts.filter(q=>this._len(q) <= this._MAXQ);
+    if(fit.length) return this._pick(fit);
+    return orNull ? null : opts.slice().sort((a, b)=>this._len(a) - this._len(b))[0];
+  },
   _q(sec, kind, quote){
     // 2026-10-21h: 한 번에 하나만 묻도록 짧게 (나머지는 꼬리질문으로)
-    const where = sec && sec.title ? `자기소개서 '${sec.title}'에` : '자기소개서에';
-    if(quote && typeof quote === 'object'){
-      const it = this._j("'" + quote.np + "'", '을/를');
-      return this._pick([`${where} ${it} 적으셨는데요, 어떤 경험이었는지 말씀해 주세요.`, `${where} 적으신 '${quote.np}'에서 본인이 맡은 일을 말씀해 주세요.`]);
+    // 2026-12-02 말머리·묻는 말 조합 중 100자 이하에서 고름 → 없으면 항목 이름을 빼고 → 그래도 없으면 가장 짧은 것
+    //   (예전: 말머리·묻는 말을 따로 골라 긴 인용이면 106자까지 나왔음)
+    const wheres = sec && sec.title && sec.title.length <= 15 ? [`자기소개서 '${sec.title}'에`, '자기소개서에'] : ['자기소개서에'];   // 긴 문항 이름은 질문에 넣지 않음
+    let all = [];
+    for(const where of wheres){
+      let opts;
+      if(quote && typeof quote === 'object'){
+        const it = this._j("'" + quote.np + "'", '을/를');
+        opts = [`${where} ${it} 적으셨는데요, 어떤 경험이었는지 말씀해 주세요.`, `${where} 적으신 '${quote.np}'에서 본인이 맡은 일을 말씀해 주세요.`];
+      } else {
+        const said = [`${where} '${quote}'고 쓰셨는데요,`, `${where} '${quote}'고 적어 주셨는데요,`, `${where} '${quote}'는 내용이 있는데요,`];
+        opts = said.flatMap(a=>(this.ASK[kind] || this.ASK.action).map(b=>`${a} ${b}`));
+      }
+      const q = this._fit(opts, true);
+      if(q) return q;
+      all = all.concat(opts);
     }
-    const said = this._pick([`${where} '${quote}'고 쓰셨는데요,`, `${where} '${quote}'고 적어 주셨는데요,`, `${where} '${quote}'는 내용이 있는데요,`]);
-    return `${said} ${this._pick(this.ASK[kind] || this.ASK.action)}`;
+    return this._fit(all);
   },
   _follow(kind, quote){
     // 같은 문장에 대해 한 번 더 들어가는 꼬리질문 (서류 내용 범위 안에서)
@@ -19669,6 +19704,7 @@ const DocQ = {
         let kind = null, score = 0;
         const skill = /(취득|유지하고 있|합격했|자격을|급을|타수|정확도)/.test(s);
         if(f.belief){ if(sec.kind === 'motive' || sec.kind === 'general'){ kind = 'belief'; score = 2; } }
+        else if(f.future){ kind = 'plan'; score = 3 + (/경험/.test(s) ? 1 : 0); }   // 2026-12-02 다짐은 어느 항목에 있든 계획 질문으로
         else if(f.result && f.action){ kind = 'result'; score = f.num ? 9 : 6; }
         else if((sec.kind === 'conflict' || f.conflict) && /(제안|설득|듣고|조율|대화|양보|맞춰|절충)/.test(s)){ kind = 'conflictAct'; score = 8; }
         else if(f.conflict || (sec.kind === 'conflict' && f.action)){ kind = 'conflict'; score = 5; }
@@ -19761,16 +19797,16 @@ const DocQ = {
       let q, follow = [];
       if(x.kind === 'award'){
         q = /(대회|경진|경연|공모전|올림피아드)/.test(x.main)
-          ? this._pick([`이력서에 ${x.y}년 ${J(item, '을/를')} 받으셨다고 적으셨는데요, 그 대회를 어떻게 준비하셨는지 말씀해 주세요.`, `이력서에 적으신 ${x.y}년 ${item} 수상에 대해, 준비 과정에서 가장 힘들었던 점을 말씀해 주세요.`])
-          : this._pick([`이력서에 ${x.y}년 ${J(item, '을/를')} 받으셨다고 적으셨는데요, 어떤 일로 받으셨는지 말씀해 주세요.`, `이력서에 적으신 ${x.y}년 ${item} 수상에 대해, 어떤 노력이 인정받은 것인지 말씀해 주세요.`]);
+          ? this._fit([`이력서에 ${x.y}년 ${J(item, '을/를')} 받으셨다고 적으셨는데요, 그 대회를 어떻게 준비하셨는지 말씀해 주세요.`, `이력서에 적으신 ${x.y}년 ${item} 수상에 대해, 준비 과정에서 가장 힘들었던 점을 말씀해 주세요.`])
+          : this._fit([`이력서에 ${x.y}년 ${J(item, '을/를')} 받으셨다고 적으셨는데요, 어떤 일로 받으셨는지 말씀해 주세요.`, `이력서에 적으신 ${x.y}년 ${item} 수상에 대해, 어떤 노력이 인정받은 것인지 말씀해 주세요.`]);
         follow.push('그 경험에서 얻은 것이 지원한 일에 어떻게 도움이 되는지 말씀해 주세요.');
       }else if(x.kind === 'training'){
-        q = this._pick([`이력서에 ${J(item, '을/를')} 수료하셨다고 적으셨는데요, 그 과정에서 가장 크게 배운 것을 말씀해 주세요.`, `이력서에 적으신 ${item}에서 배운 것 가운데, 실무에 바로 쓸 수 있었던 내용을 말씀해 주세요.`]);
+        q = this._fit([`이력서에 ${J(item, '을/를')} 수료하셨다고 적으셨는데요, 그 과정에서 가장 크게 배운 것을 말씀해 주세요.`, `이력서에 적으신 ${item}에서 배운 것 가운데, 실무에 바로 쓸 수 있었던 내용을 말씀해 주세요.`]);
         follow.push('배운 내용을 실제 업무에 어떻게 쓰고 계신지 말씀해 주세요.', '배운 내용 중 실무에서 생각처럼 잘 되지 않았던 부분이 있으면 말씀해 주세요.');
       }else if(x.kind === 'cert'){
-        q = this._pick([`이력서에 ${item} 자격을 적으셨는데요, 준비하며 가장 힘들었던 점을 어떻게 넘기셨는지 말씀해 주세요.`, `이력서에 적으신 ${item} 자격을 준비하실 때, 가장 효과가 있었던 공부 방법을 말씀해 주세요.`]);
+        q = this._fit([`이력서에 ${item} 자격을 적으셨는데요, 준비하며 가장 힘들었던 점을 어떻게 넘기셨는지 말씀해 주세요.`, `이력서에 적으신 ${item} 자격을 준비하실 때, 가장 효과가 있었던 공부 방법을 말씀해 주세요.`]);
       }else{
-        q = this._pick([`이력서에 ${x.when} ${item} 경력을 적으셨는데요, 그 일에서 맡으신 역할을 말씀해 주세요.`, `이력서에 적으신 ${item} 경력에서, 가장 많이 하신 업무를 말씀해 주세요.`, `이력서를 보니 ${x.when} ${item} 일을 하셨는데요, 그때 가장 어려웠던 일을 어떻게 해결하셨는지 말씀해 주세요.`]);
+        q = this._fit([`이력서에 ${x.when} ${item} 경력을 적으셨는데요, 그 일에서 맡으신 역할을 말씀해 주세요.`, `이력서에 적으신 ${item} 경력에서, 가장 많이 하신 업무를 말씀해 주세요.`, `이력서를 보니 ${x.when} ${item} 일을 하셨는데요, 그때 가장 어려웠던 일을 어떻게 해결하셨는지 말씀해 주세요.`]);
         // 2026-10-21h: 괄호 안 내용의 뜻(분량·계약 형태·업무 설명)에 맞춰 묻기 ("그만큼의 일을 하면서"처럼 어색한 말 없애기)
         if(x.paren){
           const pq = J("'" + x.paren.slice(0, 40) + "'", '이라고/라고');
