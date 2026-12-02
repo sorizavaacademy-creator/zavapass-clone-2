@@ -19450,7 +19450,8 @@ async function deleteSavedResume(){
  *  - 각 질문에는 같은 서류에서 뽑은 꼬리질문(follow)과 근거 문장(src)을 함께 붙임 → AI가 꺼져 있어도 서류에 있는 내용으로만 되물음 */
 const DocQ = {
   clean(raw){
-    let t = String(raw || '').replace(/\r/g, '').replace(/[ 　\t]+/g, ' ');
+    // 2026-12-02 표에서 붙여 넣은 "지원 동기<탭>저는 …"은 탭이 띄어쓰기로 바뀌기 전에 "지원 동기: 저는 …"으로 (항목 머리말로 알아보게)
+    let t = String(raw || '').replace(/\r/g, '').replace(/^([^\t\n]{2,20}?)[ \t]*\t+(?=[가-힣A-Za-z"'“‘])/gm, (m, a)=> /(동기|역량|경험|포부|과정|장단점|계획|목표|강점|약점|이유|성격|가치관|활동|비전|각오)$/.test(a.trim()) ? a.trim() + ': ' : m).replace(/[ 　\t]+/g, ' ');
     t = t.split('\n').map(line=>{
       let s = line.replace(/ {2,}/g, ' ').trim();
       // 한 글자씩 띄워 쓴 제목 (자 기 소 개 서 / 이 력 서)
@@ -19520,8 +19521,23 @@ const DocQ = {
       if(ps.length && !text.slice(0, ps[0].start).trim().replace(/^.{0,40}$/, ''))   // 첫 문항 앞에 본문이 없을 때만 (제목 한 줄 정도는 괜찮음)
         return ps.map((h, i)=>({ title: h.title, kind: this._kindOf(h.title), body: text.slice(h.bodyStart, i + 1 < ps.length ? ps[i+1].start : text.length).trim() })).filter(x=>x.body);
     }
-    const HEAD = /(?:^|\n|\s)([1-9])\s*[.)]\s*((?:[가-힣A-Za-z·/&]+\s?){1,4}?)(?=\s|\n|$)/g;
+    // 2026-12-02 제목 낱말 사이를 [ \t]로 (예전 \s는 줄을 넘어가 "2) 성격의 장단점\n꼼꼼한 성격 …"의 제목을 '성격의 장단점 꼼꼼한 성격'으로 잡고 본문 첫 말을 잘랐음)
+    const HEAD = /(?:^|\n|\s)([1-9])\s*[.)]\s*((?:[가-힣A-Za-z·/&]+[ \t]?){1,4}?)(?=\s|\n|$)/g;
     const ENDW = /(동기|역량|경험|포부|과정|장단점|해결|계획|가치관|목표|강점|약점|소개|이유|사례|자세|태도|노력|성격|생활|활동|각오|비전|관|점)$/;
+    { // 2026-12-02 줄 단위 머리말: ①·가.·Ⅰ.·#1·Q1.·문항 1·[문항 1]·- 제목 -·번호 없는 제목 줄·'제목: 본문'·'제목<탭>본문'
+      //   예전엔 이런 형식을 나누지 못해 한 덩어리로 보고, 머리말이 본문과 붙어 "'③입사 후 포부 입사 후에는 …'고 쓰셨는데요"처럼 인용됐음
+      //   머리 표시: 글자가 아닌 기호·숫자 6자 이하(①·◎·※·(1)·<1>·1.·#1·Ⅰ.·- …) 또는 문항 1·Q1·STEP 1·1번·가.·A.
+      //   제목 뒤: 줄 끝 · 쌍점 · 탭 · " - 본문" · " → 본문" (글자 수 안내 "(700자 이내)"는 건너뜀)
+      const LINE = /^[ \t]*(?:\[?\s*문항\s?\d{1,2}\s*[\].):]?|Q\s?\d{1,2}\s*[.):]?|STEP\s?\d{1,2}\s*[.):]?|\d{1,2}\s*번\s*[.)]?|[가-하A-Z]\s*[.)]|[^가-힣A-Za-z\s]{1,6})?[ \t]*([가-힣A-Za-z][가-힣A-Za-z ·/&]{1,19}?)[ \t]*(?:\([^)\n]{0,20}\))?[ \t]*(?:[-–—]?[ \t]*(?::|：|\t|$)|[-–—→▶][ \t]+(?=\S))/;
+      const hs = []; let pos = 0;
+      for(const line of text.split('\n')){
+        const m = line.match(LINE), title = m ? m[1].trim() : '';
+        if(m && ENDW.test(title) && !/(니다|어요|해요|다)$/.test(title)) hs.push({ title, start: pos, bodyStart: pos + m[0].length });
+        pos += line.length + 1;
+      }
+      if(hs.length >= 2 && !text.slice(0, hs[0].start).trim().replace(/^.{0,40}$/, ''))
+        return hs.map((h, i)=>({ title: h.title, kind: this._kindOf(h.title), body: text.slice(h.bodyStart, i + 1 < hs.length ? hs[i+1].start : text.length).trim() })).filter(x=>x.body);
+    }
     const heads = [];
     let m;
     while((m = HEAD.exec(text))){
@@ -19699,7 +19715,8 @@ const DocQ = {
     if(!text) return [];
     const out = [];
     this._sections(text).forEach(sec=>{
-      const sents = this._sentences(sec.body).filter(s=>!this._skip(s));
+      // 2026-12-02 문항 아래 "답변: …" 표시는 떼고 (예전엔 "'답변: 입사 후에는 …'고 쓰셨는데요"처럼 인용됐음)
+      const sents = this._sentences(sec.body.replace(/(^|\n)[ \t]*(?:답변|답|A)[ \t]*[.:：)][ \t]*/g, '$1')).filter(s=>!this._skip(s));
       sents.forEach((s, i)=>{
         const f = this._feat(s);
         let kind = null, score = 0;
