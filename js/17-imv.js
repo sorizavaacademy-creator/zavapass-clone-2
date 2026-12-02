@@ -283,6 +283,18 @@ const ImvLoop = {
         else if(ad > 0.05) v.playbackRate = d > 0 ? 0.9 : 1.1;
         else if(ad <= 0.03) v.playbackRate = 1; } }catch(_){}
     if(v.paused && !v.ended){ try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } },
+  /* 2026-12-02 말하는 영상(t0·t1…) 파일 일부는 처음 약 0.55초와 끝 약 0.25초가 반복 이음새(앞뒤 장면을 겹쳐 놓은 부분)라 얼굴·입술이 두 겹으로 보임
+     (13.33초짜리 파일 — 여성 면접관 전부, 젊은 남성 면접관 일부. 크롬에서 장면을 뽑아 확인). 인사 → 첫 질문으로 넘어갈 때 '입술이 깨짐'의 원인
+     → 말하는 영상은 0.6초부터 틀고, 끝나기 0.5초 전에 다시 0.6초로 돌림(이음새를 지나지 않음). 이음새가 없는 파일도 앞뒤 조금만 덜 쓰는 것이라 차이 없음 */
+  SEAM: [0.6, 0.5],
+  isTalk(k){ return /^t\d+$/.test(k || ''); },
+  talkStart(v){ const d = v && v.duration; return d > 3 ? this.SEAM[0] : 0; },   // 짧거나 길이를 아직 모르는 영상은 처음부터
+  talkWrap(v){ const d = v && v.duration; if(!v || !(d > 3) || v.seeking) return false; const t = v.currentTime;
+    if(t >= d - this.SEAM[1] || t < this.SEAM[0] - 0.05){ try{ v.currentTime = this.SEAM[0]; }catch(_){} return true; } return false; },   // 끝 이음새 직전 · 브라우저 반복으로 이미 처음에 돌아온 경우 둘 다
+  /** 장면이 그려질 때마다 이음새 확인 (0.16초 간격 확인보다 정확). 멈춘 영상은 불리지 않아 힘을 쓰지 않음 */
+  watchSeam(v){ if(!v || v._seamW || typeof v.requestVideoFrameCallback !== 'function') return; v._seamW = true;
+    const f = ()=>{ if(!this.vids || !v.isConnected){ v._seamW = false; return; } try{ this.talkWrap(v); }catch(_){} v.requestVideoFrameCallback(f); };
+    try{ v.requestVideoFrameCallback(f); }catch(_){ v._seamW = false; } },
   /** 지금 보여 줄 영상 고르기: 목소리가 나오는 중이면 그 자리의 말하는 영상(정해진 말이면 그 문장에 맞춘 영상), 아니면 듣는 영상. 준비 안 된 영상은 건너뜀 */
   pick(){
     const imv = this.imv; if(!imv || !this.vids) return; if(!imv.active){ this.off(); return; }
@@ -302,15 +314,17 @@ const ImvLoop = {
     if(this.lite && ok('idle')) want = 'idle';   // 2026-11-24j 가벼운 모드: 듣는 영상 하나만
     const resume = !!this._hush && !hush && want === this._tk;   // 쉬었다가 같은 사람이 이어서 말함
     if(this.box) this.box.classList.toggle('quick', hush || resume || !!(sk && sy.own)); this._hush = hush; if(want && want !== 'idle') this._tk = want; else if(!hush) this._tk = '';   // 2026-11-23e 대본 영상은 첫 소리부터 바로 보이게 빠르게 바꿈
-    if(want === this.cur){ const v = this.vids[want]; if(v && sk) this.follow(v); else if(v && v.paused){ try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } return; }
+    if(want === this.cur){ const v = this.vids[want]; if(v && sk) this.follow(v); else if(v && this.isTalk(want)) this.talkWrap(v); if(v && !sk && v.paused){ try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } return; }
     const prev = this.cur; this.cur = want; try{ IvTrace.vid(want); }catch(_){}
     const base = ok('idle');   // 2026-11-20a 듣는 영상은 늘 맨 아래에 깔아 둠 (말하는 영상이 나타나고 사라질 때 사진이 비치거나 화면 전체가 겹쳐 보이지 않게)
     Object.keys(this.vids).forEach(k=>{ const v = this.vids[k]; v.classList.toggle('base', k === 'idle' && base); v.classList.toggle('on', k === want && k !== 'idle'); v.classList.toggle('was', false); });
+    // 2026-12-02 말하는 영상끼리 바꿀 때(인사 영상 → 질문 말하는 영상 등) 앞 영상을 아래에 남기지 않음: 새 영상은 얼굴 둘레가 흐리게 비치는(가림막) 영상이라
+    //   아래에 자세가 다른 인사 영상이 남아 있으면 눈·입술이 두 겹으로 보임('입술이 깨짐'). 앞 영상은 바로 끄고(겹침 0초) 새 영상은 같은 자세의 듣는 영상 위에만 얹음
     this.host.classList.toggle('lv-on', !!want || base); this.note(!!want || base);
     try{ const ph = this.host.parentNode, fv = want && this.vids[want]; if(ph) ph.classList.toggle('fullon', !!(fv && fv.classList.contains('lv-full'))); }catch(_){}   // 2026-11-23h 말하는 사람 전체 화면일 때 이름표를 가운데로
     try{ this.fxSwitch(prev, want); }catch(e){ console.warn('[면접관 영상 전환]', e); }
     try{ this.oneLayer(want); }catch(_){}
-    if(want){ const v = this.vids[want]; if(sk) this.follow(v, true); else { if(want !== 'idle' && !resume){ try{ v.currentTime = 0; }catch(_){} } try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } }
+    if(want){ const v = this.vids[want]; if(sk) this.follow(v, true); else { if(want !== 'idle' && !resume){ try{ v.currentTime = this.isTalk(want) ? this.talkStart(v) : 0; }catch(_){} } if(this.isTalk(want)) this.watchSeam(v); try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } }
     if(prev && this.vids[prev]) setTimeout(()=>{ const v = this.vids && this.vids[prev]; if(!v) return; v.classList.remove('was'); if(this.cur !== prev && prev !== 'idle'){ try{ v.pause(); }catch(_){} } }, 450);
   },
   /* 2026-11-24c 대본 영상(한 사람이 가운데 나오는 영상)과 두 사람이 앉은 듣는 영상을 바꿀 때 카메라가 옮겨 가듯 이어지게 함.
@@ -1049,7 +1063,7 @@ body.imv-open > :not(#imv):not(script):not(style):not(.modal-overlay):not(.toast
 /* 2026-11-24j 영상을 감싼 카드의 둥근 모서리 자르기는 영상 한 장면마다 화면 전체를 한 번 더 복사해 그리게 함(큰 화면에서 끊김) → 면접 카드는 각진 모서리 */
 #imv .imv-card{border-radius:0 !important}
 /* 2026-11-24l 말하는 사람 자리만 바뀌는 영상은 아주 짧게 겹쳐 바꿈 — 길게 겹치면 입 벌린 장면과 다문 장면이 섞여 입술이 뭉개져 보임 */
-#imv .imv-lv video.lv-mask, #imv .imv-lv.quick video.lv-mask{transition-duration:.12s,.9s,.9s,.9s !important}
+#imv .imv-lv video.lv-mask, #imv .imv-lv.quick video.lv-mask{transition-duration:0s,.9s,.9s,.9s !important}   /* 2026-12-02 겹침 없이 바로 바꿈: .12초 겹침도 입 벌린 장면과 다문 장면이 섞여 입술이 두 겹으로 보였음 (듣는 영상과 말하는 영상은 같은 자세라 바로 바꿔도 튀지 않음) */
 /* 그림 장면 (면접관 1~2명) */
 #imv .imv-scene{position:absolute;inset:0}
 #imv .imv-scene .imv-room{position:absolute;inset:0}
