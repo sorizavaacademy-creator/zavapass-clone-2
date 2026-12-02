@@ -20948,12 +20948,44 @@ const Rubric = {
     const g = SYN_GROUPS.find(gr=>gr.some(w=>kw.includes(w) || w.includes(kw)));
     return !!(g && g.some(w=>text.includes(w)));
   },
+  /** 2026-12-02 영어로 한 답인지 (영문자가 한글보다 훨씬 많으면) */
+  _isEn(t){ const en = (String(t).match(/[A-Za-z]/g) || []).length, ko = (String(t).match(/[가-힣]/g) || []).length; return en >= 20 && en > ko * 3; },
+  /** 영어 칸의 일상 질문 (취미·주말·자기소개·아무 주제 …) — 어떤 이야기든 맞는 답이 될 수 있어 '관계없는 이야기'로 보지 않음 */
+  _EN_OPEN: /\b(hobb\w*|weekend|any topic|introduce yourself|(about|describe) yourself|personality|free time|favou?rite|thinking about|life goals?|daily life|vacation|holiday|last (week|night|year))\b/i,
+  _EN_STOP: new Set('a an the and or but so if of to in on at for with from by as is am are was were be been being do does did done have has had i me my mine we our us you your he she it its they them their this that these those there here what which who whom whose when where why how would could should will can may might must shall not no yes very really just also too more most much many some any all one two three about into over after before then than up down out like want get got go went going make made take took think know see saw say said tell told please let us thing things way lot well good great'.split(' ')),
+  _enWords(s){ return (String(s).toLowerCase().match(/[a-z]+/g) || []).filter(w=>w.length >= 3 && !this._EN_STOP.has(w)).map(w=>w.replace(/(ing|ed|es|s)$/, '')).filter(w=>w.length >= 3); },
+  /** 영어 같은 뜻 묶음 (질문 낱말 → 답에 이 중 하나가 있으면 겹친 것으로) */
+  _EN_SYN: [['overseas','abroad','foreign','exchange','international','country','countries'],['teamwork','team','cooperat','collaborat','communicat','together'],['education','educat','student','teacher','school','class','learn','study','studie'],
+    ['promote','product','game','service','feature','user','play','customer','buy','try ','you can','enjoy','fun'],['career','job','work','money','salary','grow','company'],['vision','goal','aim','future','mission','want'],['applied','apply','application','join','chose','choose'],
+    ['responsibilit','role','manage','task','duty','duties','charge'],['strength','good at','patien','careful','calm','honest','diligent'],['handle','deal','priorit','deadline','schedule','list','first','step','plan','progress','one by one','break'],['important','matter','key','essential','need'],
+    ['compar','similar','both','same','differ','alike','valid'],
+    ['weakness','improv','sometimes','too much','too long','try to','trying to','now i','working on'],
+    ['stress','pressure','relax','calm','rest','exercise','run','walk','music','sleep','helps me','clear my'],
+    ['help','support','assist','explain','taught','teach','tutor','showed'],['major','engineer','field','subject','science','design','machine','theory','lab'],
+    ['guide','visit','client','guest','office','meeting room','parking','welcome','thank you for coming','let me','follow me','this way','elevator','floor','lobby','inside','door']],
+  _enRel(q, t){
+    const qs = new Set(this._enWords(q)), tl = String(t).toLowerCase(), ql = String(q).toLowerCase();
+    if(this._enWords(t).some(w=>qs.has(w))) return true;
+    if(/\b[A-Z]{2,5}\b/.test(t) && (String(q).match(/\b[A-Z]{2,5}\b/g) || []).some(a=>new RegExp('\\b' + a + '\\b').test(t))) return true;   // AI·KT 같은 약어
+    if(this._EN_SYN.some(g=>g.some(w=>ql.includes(w)) && g.some(w=>tl.includes(w)))) return true;
+    if(/\b(jobs?|work(ed|ing|s)?|team ?(member|project|leader)s?|teamwork|project|class|course|major|semester|professor|assignment|customers?|clients?|company|office|experience|tasks?|data|report|goals?|skills?|strengths?|weakness|results?|roles?|responsib\w*|part-time|intern(ship)?|volunteer\w*|club|colleagues?|manager|meeting|guests?|visitors?|students?|teachers?|school|universit(y|ies)|stud(y|ied)|learn(ed|ing)?|communicat\w*|career)\b/i.test(t)) return true;
+    // 직접 한 일·학교 과제·일하는 방식 낱말 (복수형 포함)
+    if(/\b(we|i|our team) (made|built|designed|created|developed|planned|organi[sz]ed|analy[sz]ed|solved|improved|presented|prepared|researched|tested|led|ran|wrote|interviewed)\b/i.test(t)) return true;
+    if(/\b(steps?|process(es)?|problems?|ideas?|plans?|surveys?|research|proposals?|seminars?|capstone|presentations?|mistakes?|practi[cs]e|progress|quality|users?|products?|services?|features?|programs?|programming|languages?)\b/i.test(t)) return true;
+    return /\b(because|so that|i would|i'd|i will|i'll|first(ly)?|for example|for instance|as a result|i learned|in charge|my role|which helped|that helped)\b/i.test(t);
+  },
   /** 답변 상태 판정 */
   gate(text, ctx){
     const t = String(text||'').trim(); if(!t) return 'empty';
     const core = LF.ns(LF.tidy(t).replace(/(하하|허허|흐흐|히히|ㅋ+|ㅎ+)/g,''));
     if(core.length < 3 || /^(하|허|흐|히|아|어|음|에|네|예)+$/.test(core)) return 'noise';
     if(/^(네|예)?[,.\s]*(패스|넘어가|다음 질문|통과)/.test(t)) return 'pass';
+    // 2026-12-02 영어 모름·패스: 짧아서 영어 판정(_isEn, 영문자 20자 이상)에 들지 못해 "I don't know"는 짧은 답, "Pass"는 답이 아님으로 봤음
+    if(/[A-Za-z]/.test(t) && !/[가-힣]/.test(t)){
+      const words = (t.match(/[A-Za-z']+/g) || []).length;
+      if(words < 14 && /\b(i (do not|don't) know|i'm not sure|i am not sure|i have no idea|i (can't|cannot) (think|remember)|i don't remember|no idea)\b/i.test(t)) return 'dontKnow';
+      if(words < 6 && /^(pass|skip|next( question)?)\b/i.test(t)) return 'pass';
+    }
     const rel = ctx.relevance || 0;
     if(/((질문이|무슨)\s*(잘\s*)?(뭔지|무슨|말씀인지|말인지|이해가)|뭘 묻는|무슨 말씀|무슨 뜻|다시 (한\s*번\s*)?말씀|못 들었|잘 못 알아|비슷한 상황이 뭔지)/.test(t) && core.length < 45) return 'confused';
     if(/(모르겠|잘 모르|알 수가 없|알 수 없|기억이 (잘\s*)?(안|나지)|생각이 (잘\s*)?안 나|모름|몰라)/.test(t) && core.length < 45) return 'dontKnow';
@@ -20967,6 +20999,13 @@ const Rubric = {
     if(LF_HARM.test(t)) return 'offtone';
     if(LF_RISKY.test(lfRiskText(t)) && (rel <= 1 || banmal >= 1)) return 'offtone';
     if(banmal >= 1 && banmal/sentN >= 0.4 && rel <= 1) return 'offtone';
+    // 2026-12-02 영어로 한 답: 아래 한국어 판정은 영어에 맞지 않음 (you·and·the 같은 흔한 낱말이 질문과 겹쳐 엉뚱한 답 15개가 모두 '보통 답')
+    //   → 흔한 낱말을 뺀 질문 낱말 겹침 · 일·학교 낱말 · 답하는 말(because·I would·first·for example …)이 모두 없으면 관계없는 이야기
+    if(this._isEn(t)){
+      const words = (t.match(/[A-Za-z']+/g) || []).length;
+      if(words >= 8 && !this._EN_OPEN.test(ctx.qText || '') && !this._enRel(ctx.qText || '', t)) return 'offtopic';
+      return words < 6 || core.length < ctx.lo*0.3 ? 'short' : 'ok';
+    }
     // 2026-12-02 대학생 면접 낱말 추가: 질문 낱말과 겹치지 않으면 맞는 답도 '관계없는 이야기'(점수 상한 25)로 봤음
     //   예시 답변 앞 두 단락(짧은 답) 292개 중 29개(10%) → 점검 scripts/tests/test_followup_e2e.js. 엉뚱한 답(영화·날씨·점심 …)은 그대로 잡음
     const relLoose = rel + (/(속기|기록|회의록|자격|지원자|면접|업무|직무|회사|기관|고객|이용자|주민|환자|학생|동료|팀원|선배|담당자|상급자|과제|수업|과목|전공|실습|프로젝트|아르바이트|근로|봉사|경험|역할|맡았|맡아|맡은|결과|배운|배웠|규정|원칙|절차|보고|입사|지원했|지원하게|질문|보호자|의료진|원인|방법|기준|안내|설명드|설명하|확인하|조사|분석|개선|학과|학교|학기|매출)/.test(t) ? 1 : 0);
@@ -21042,7 +21081,8 @@ const Rubric = {
     const fillerList = this._tokens(text).filter(w=>LF_FILLERS.includes(w));
     const fillerTop = [...new Set(fillerList)].slice(0,3);
     const ctx = { text, tidy, first, lead: tsents.slice(0,2).join(' '), sentences: tsents.length, chars, numbers, domain: domainSet.size, example: exp, exp, reason, closing, conclusionFirst, refInFirst, refCov,
-      when, myAction, result, learn, firstStep, principle, report, after, steps, org, defFirst, weakQ, relevance, banmal: banmalS.length, lo: info.range[0] };
+      when, myAction, result, learn, firstStep, principle, report, after, steps, org, defFirst, weakQ, relevance, banmal: banmalS.length, lo: info.range[0],
+      qText: [item.q, item.root].filter(Boolean).join(' ') };   // 2026-12-02 영어 답 판정용
     if(isFu && item.prev && !empty) ctx.cons = lfConsistency(item.prev, text);
     const g = empty ? 'empty' : this.gate(text, ctx);
     // --- 체크리스트 ---
@@ -26097,7 +26137,7 @@ const StenoDialog = {
   aiOn(){ try{ return !!(STEP1.useLlmFollowup && AiSwitch.on('ai_followup') && AiQuota.canUse()); }catch(_){ return false; } },
   async followup({ fieldId, question, answer, reference, history, pressure, rootQuestion, followupsDone, qid, lang, force, qbType, qbQid, ib, noRemember }){
     history = history || [];
-    const tpl = m=>this.safeTemplate(m, answer, lang, force, followupsDone);   // 2026-11-05 템플릿 꼬리질문도 안전장치·영어 지킴
+    const tpl = m=>this.safeTemplate(m, answer, lang, force, followupsDone, rootQuestion || question);   // 2026-11-05 템플릿 꼬리질문도 안전장치·영어 지킴 (2026-12-02 영어는 본 질문 종류에 맞춰)
     if(STEP1.useLlmFollowup && AiSwitch.on('ai_followup') && AiQuota.canUse()){
       try{
         const root = rootQuestion || question;
@@ -26140,9 +26180,23 @@ const StenoDialog = {
     return m ? Object.assign(m, { source:'mock' }) : null;
   },
   /** 2026-11-05 AI가 꺼졌거나 실패해 템플릿 꼬리질문을 쓸 때: 지원자가 꺼낸 개인 이야기를 인용하지 않고(안전장치 4번), 영어 질문이면 영어로, 꼭 물어야 하면 기본 질문으로 */
-  safeTemplate(m, answer, lang, force, done){
+  safeTemplate(m, answer, lang, force, done, root){
     const n = (done || 0) % 3;
-    if(lang === 'en') return { followup: ['Could you tell me what you personally did in that situation?', 'What was the result, and what did you learn from it?', 'How would you use that experience in this job?'][n], evaluation: '', intent: 'probe' };
+    // 2026-12-02 영어 꼬리질문: 예전엔 답과 질문 종류를 보지 않고 고정 문장 3개를 차례로 (엉뚱한 답에도 캐묻고, "how would you…" 가정 질문에 "what you personally did"처럼 겪은 일을 물었음)
+    //   → 규칙 판정에서 꼬리질문이 없으면(엉뚱한 답·모름 …) 묻지 않고, 질문 종류에 맞는 묶음에서 고름
+    if(lang === 'en'){
+      if(!m && !force) return null;
+      const q = String(root || '');
+      const EXP = /\b(tell (me|us) about|a time (when|you)|experience|proud|have you ever|did you|what you did|in it\?)/i, HYPO = /\b(would you|imagine|suppose|if you|how do you (usually )?(handle|deal)|what will you|how will you)\b/i;
+      const MOTIVE = /\bwhy (did|do) you (choose|want|apply|decide)|\bwhy (this|our) (field|job|company)|\bstrength|\bweakness/i;
+      const OPEN = (typeof Rubric !== 'undefined' && Rubric._EN_OPEN) || /\b(hobb\w*|weekend|any topic|introduce yourself)\b/i;
+      const set = OPEN.test(q) ? ['Could you tell me a little more about that?', 'Could you give me one example?', 'How does that connect to the job you are applying for?']
+        : MOTIVE.test(q) ? ['Could you tell me about a specific moment that shows this?', 'Why is that important to you?', 'How would that help you in this job?']
+        : EXP.test(q) ? ['Could you tell me what you personally did in that situation?', 'What was the result, and what did you learn from it?', 'How would you use that experience in this job?']
+        : HYPO.test(q) ? ['What would you do first, and why?', 'What would you do if that did not work well?', 'How would you check that it worked?']
+        : ['Could you tell me about a specific moment that shows this?', 'Why is that important to you?', 'How would that help you in this job?'];
+      return { followup: set[n], evaluation: '', intent: 'probe' };
+    }
     const SAFE = ['그 경험에서 본인이 직접 한 일을 순서대로 말씀해 주세요.', '그때 결과가 어떻게 나왔는지 말씀해 주세요.', '그 경험으로 배운 점을 입사 후 어떻게 쓰실지 말씀해 주세요.'];
     if(!m) return force ? { followup: SAFE[n], evaluation: '', intent: 'probe' } : null;
     if(/((우리|저희|제)\s?(가족|부모님|집안)|아버지|아버님|어머니|어머님|엄마|아빠|할머니|할아버지|(제|저희|우리)\s?(형|동생|언니|오빠|누나)|종교|교회|성당|절에\s?다니|신앙|하나님|부처님|(제가|저는)\s?(아팠|아파서|아플)|건강이\s?(안\s?좋|나빠)|건강\s?문제|투병|수술을\s?받|입원했|우울증|공황|정신과|결혼|남자\s?친구|여자\s?친구|연애|임신|출산|군대|입대|전역|군\s?복무)/.test(String(answer || ''))) m.followup = SAFE[n];

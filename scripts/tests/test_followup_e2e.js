@@ -13,7 +13,7 @@ const K = seg(at(l => l.startsWith('const FEEDBACK_STOPWORDS')), at(l => l.start
 const R = seg(at(l => l.startsWith('const STENO_TERMS')), at(l => l.startsWith('const LF_TPL_NEXT')) - 1);
 const iG = at(l => l.startsWith('const LF_TPL_NEXT')); const G = seg(iG, at(l => l === '};', at(l => l.startsWith('const RULE_LINES = {'))));
 const iE = at(l => l.startsWith('  mockFollowup(answer, tone, opt){')); const E = seg(iE, at(l => l.includes('/* ④ 목소리로 읽기 */'), iE) - 1);
-const iS = at(l => l.startsWith('  safeTemplate(m, answer, lang, force, done){')); const S = seg(iS, at(l => l === '  },', iS));
+const iS = at(l => l.startsWith('  safeTemplate(m, answer, lang, force, done')); const S = seg(iS, at(l => l === '  },', iS));
 const iP = at(l => l.startsWith('  PEOPLE:[ {')); const P = seg(iP, at(l => /\} \],$/.test(l), iP));
 const iI = at(l => l.startsWith('const IvPanel = {')); const I = seg(iI, at(l => l === '};', iI));
 const iT = at(l => l.startsWith('const PersonaTalk = {')); const T = seg(iT, at(l => l === '};', iT));
@@ -143,5 +143,100 @@ for (const q of [EXPQ, SITQ, '이 분야에 지원한 이유는 무엇인가요?
   for (const a of OFF2) { n2++; if (/^(offtopic|offtone)$/.test(Rubric.evaluate({ q }, a, null).gate)) caught2++; }
 console.log(`  같은 뜻 묶음 낱말이 든 엉뚱한 답 ${n2}개: 관계없는 이야기 ${caught2}개`);
 ok(caught2 === n2, '같은 뜻 묶음 낱말이 든 엉뚱한 답도 모두 관계없는 이야기로');
+
+// 2026-12-02 영어 답: 예전엔 한국어 판정에 넣어 흔한 낱말(you·the …)이 겹쳐 엉뚱한 답도 '보통 답', 꼬리질문은 답과 상관없이 겪은 일 3개를 차례로
+//   ENQ = 보관함 실제 영어 질문 26개 + 맞는 답 · H3·H4 = 보관함에 없는 새 질문 28개 + 맞는 답 (지어낸 학생)
+console.log('\n[4] 영어 답 판정 · 영어 꼬리질문');
+const ENQ = [
+ ['Could you explain the key points of your application to KT Group in English?', 'In my application, I focused on my experience analyzing customer complaints at a call center and my interest in network services.'],
+ ['Could you tell us about your overseas experience in English?', 'I have not lived abroad, but I joined a two-week online exchange program with students from Vietnam and we made a short video together.'],
+ ['What do you think is important for effective teamwork?', 'I think clear communication matters most. Everyone should know who is doing what and by when.'],
+ ['Could you tell us about your hobbies in English?', 'I enjoy playing badminton with my friends every Sunday morning. It helps me relax after a busy week.'],
+ ['Could you tell us in English what you were thinking about while waiting to enter the interview room?', 'Honestly, I was a little nervous, so I took a deep breath and reviewed the main points I wanted to say.'],
+ ["Could you promote one of Krafton's products in English?", 'PUBG is a game where one hundred players compete to be the last one standing, and every match feels new and exciting.'],
+ ['What did you do last weekend?', 'On Saturday I visited my grandparents in the countryside, and on Sunday I cleaned my room and read a novel.'],
+ ["Could you briefly introduce KRAFTON's vision in English?", 'KRAFTON wants to create games that many people around the world enjoy for a long time, with creativity at the center.'],
+ ['Could you speak in English about any topic you choose?', 'I would like to talk about my favorite season, autumn. The weather is cool and the trees in my neighborhood turn red and yellow.'],
+ ['Could you explain your understanding of the responsibilities of this position in English?', 'This position manages schedules and budgets for game projects and makes sure the developers and the marketing team share the same goals.'],
+ ['Could you explain an undergraduate project you worked on in English?', 'In my database course, our team built a simple library app where students could search and reserve books.'],
+ ['Could you tell us about your life goals?', 'My life goal is to become a person who makes public services easier to use for elderly people.'],
+ ['Could you share your thoughts on the role of AI in education?', 'AI can give students quick feedback, but teachers are still needed to motivate students and check what they really understand.'],
+ ['When choosing a career, is money the most important factor for you?', 'Money is important, but it is not the most important factor for me. I care more about whether I can grow and enjoy the work.'],
+ ['Could you briefly introduce yourself in English?', 'Hello, my name is Minji and I study economics. I am curious, and I like to plan things carefully before I start.'],
+ ['Could you describe your personality in English?', 'I am a calm and patient person. My friends often ask me for advice when they have problems.'],
+ ['Could you briefly explain your understanding of your target role in English?', 'The role is to test semiconductor products and find the causes of defects so that the production line can improve quality.'],
+ ['What can you do for Samsung Electronics, why, and how would you do it?', 'I can help improve the quality of products by analyzing test data carefully, because I practiced this in my statistics projects.'],
+ ['The email was written in English. Did that imply anything else?', 'I thought it meant that English communication is important in this role, so I prepared to answer some questions in English.'],
+ ['Could you explain in English why you applied to Samsung Electronics in up to one minute?', 'I applied because I want to work on memory chips that are used all over the world, and I studied semiconductor processes in my major.'],
+ ['Some people compare learning programming languages to learning foreign languages. Why do you think this comparison is valid? Please answer in English.', 'Both need daily practice, and you learn faster by actually using them to communicate or to build something.'],
+ ['Imagine a client is visiting our office. In English, how would you guide them from the parking lot to the meeting room?', 'Welcome to our office. Please follow me to the elevator. The meeting room is on the third floor, the second door on the left.'],
+ ['Why did you choose this field, and what would you like to do in this job?', 'I chose this field because I like helping people find the right information. In this job I want to make guides that are easy to understand.'],
+ ['Could you tell us about a class project that you are proud of, and what you did in it?', 'In a marketing class, I interviewed twenty students and wrote the survey report that our team presented.'],
+ ['What is one strength that would help you in this job? Please give an example.', 'My strength is patience. At my part-time job, I calmly explained the refund policy to an angry customer until he understood.'],
+ ['How do you usually handle it when you have many tasks at the same time?', 'I list everything, mark the deadlines, and start with the task that affects other people first.'],
+];
+const OFFE = ['Yesterday I watched a really funny movie with my friends. The main actor was great.', 'My cat sleeps all day on the sofa and only wakes up when it is time to eat.', 'The bus was so crowded this morning that I could not find a seat for an hour.', 'I bought new shoes online last month, but they were too small, so I sent them back.'];
+const H3 = [
+ ['Tell us about a time you failed and what you learned.', 'In my first year I missed a scholarship deadline. Since then I write every due date in a calendar on the first day of the semester.'],
+ ['How would you handle a disagreement with a coworker?', 'I would ask to talk privately, listen to their reasons, and look for a solution that works for both of us.'],
+ ['What do you know about our company?', 'Your company is a leading battery maker, and last year it opened a new factory in Hungary for electric car batteries.'],
+ ['Why should we hire you?', 'I learn quickly and I am reliable. During my internship my manager trusted me with weekly sales reports after just one month.'],
+ ['Where do you see yourself in five years?', 'In five years I hope to lead a small team and be the person new employees come to with questions.'],
+ ['Tell us about a challenge you overcame.', 'English was hard for me, so I joined a speaking club and gave a short talk every week until I felt confident.'],
+ ['What is your biggest weakness?', 'Sometimes I spend too long on small details. Now I set a time limit for each part so I can finish on time.'],
+ ['Describe a situation where you showed leadership.', 'When our festival booth was short of volunteers, I divided the shifts and trained two freshmen on the cash register.'],
+ ['How do you deal with stress?', 'I go for a short run in the evening and write down what is bothering me, which helps me see it more clearly.'],
+ ['What would you do if you could not meet a deadline?', 'I would tell my manager early, explain what is finished, and suggest a new date or ask which part matters most.'],
+ ['Can you explain a difficult concept from your major in simple words?', 'Opportunity cost means what you give up when you choose something. If you study tonight, you lose the time to watch a movie.'],
+ ['Why are you interested in the marketing department?', 'I enjoy finding out why people pick one brand over another, and I ran the social media account for my department.'],
+ ['How would you introduce our new app to elderly users?', 'I would hold small hands-on sessions at community centers and give out a one-page guide with big letters and pictures.'],
+ ['What did you learn from your part-time job?', 'Working at a convenience store taught me to stay polite even when it was busy, and to double-check the cash at closing.'],
+ ['If you joined our team, what would you do in your first month?', 'I would meet each team member, read past project documents, and ask for one small task I could finish on my own.'],
+ ['Tell us about a book that influenced you.', 'Atomic Habits showed me that small changes add up, so I started reading ten pages every morning before class.'],
+];
+const OFF3 = ['My grandmother makes the best kimchi stew, and we eat it together every holiday.', 'The new superhero movie was too long, but the special effects were amazing.',
+  'Our neighbor’s dog barks every morning at six, so I always wake up early.', 'I really want to visit Paris someday and see the Eiffel Tower at night.',
+  'My brother and I fought over the TV remote yesterday and both got scolded.', 'The ice cream shop downtown has a new mint chocolate flavor that I love.',
+  'I lost my wallet on the subway last week, but someone returned it to the station.', 'Winter in my city is really cold, so I always wear two jackets outside.'];
+const H4 = [
+ ['What motivates you at work?', 'Seeing that something I made is actually used by people motivates me the most.'],
+ ['How do you keep learning new things?', 'I watch one lecture video a day on my commute and try what I learned on a small side project on weekends.'],
+ ['Tell us about a time you helped someone.', 'A classmate from China struggled with Korean lecture notes, so I met her twice a week to explain them.'],
+ ['What kind of manager do you want to work with?', 'I want a manager who gives clear feedback and lets me try things my own way after explaining the goal.'],
+ ['How would you explain our service to a friend?', 'I would say it is an app that finds the cheapest flights and tells you the best day to book.'],
+ ['What is the most important quality for a nurse?', 'Empathy, because patients are scared and they need someone who listens before giving instructions.'],
+ ['What would you change about your university?', 'I would add more evening study rooms, since the library closes too early during exam periods.'],
+ ['Why did you major in mechanical engineering?', 'I loved taking apart toys as a child to see how the gears moved, and I wanted to design machines myself.'],
+ ['Describe your ideal work environment.', 'A quiet office where people respect focus time, but also short daily check-ins so no one gets stuck alone.'],
+ ['How do you make decisions when you have little information?', 'I gather what I can quickly, ask someone with experience, and choose the option that is easiest to undo.'],
+ ['What do you do when a customer is angry?', 'I stay calm, apologize for the trouble, and repeat their problem back to them so they know I understand.'],
+ ['Tell us about your favorite subject in school.', 'History was my favorite because every event felt like a story with real people making choices.'],
+];
+const OFF4 = ['My little cousin visited yesterday and we built a huge tower out of blocks.', 'The pizza place near campus gives a free drink if you order before noon.',
+  'I saw a beautiful rainbow on my way home after the storm last night.', 'My favorite singer is releasing a new album next month and I cannot wait.',
+  'The air conditioner in my room broke, so I slept on the living room floor.', 'We had a barbecue at the park and the mosquitoes were terrible.'];
+const fuEn = (q, a) => { Dialog._used = new Set(); Dialog._root = null; state.flowCtx = { interviewers: ['hr', 'lead'] }; return Dialog.safeTemplate(PersonaTalk.tune(Dialog.mockFollowup(a, 'normal', { question: q, rootQuestion: q, followupsDone: 0 }), a, { root: q, used: Dialog._used }), a, 'en', false, 0, q); };
+const gEn = (q, a) => Rubric.evaluate({ q, lang: 'en' }, a, null).gate;
+const goodEn = [...ENQ, ...H3, ...H4], badEn = [...OFFE, ...OFF3, ...OFF4];
+const enWrong = goodEn.filter(([q, a]) => gEn(q, a) === 'offtopic').map(([q]) => q);
+let enHypo = [], enOffN = 0, enCaught = 0, enOffFu = 0;
+for (const [q, a] of goodEn) {
+  const m = fuEn(q, a);
+  if (m && /\b(would you|imagine|how do you usually|what would you do)\b/i.test(q) && /(personally did|what was the result|that experience)/i.test(m.followup)) enHypo.push(q + ' → ' + m.followup);
+  if (Rubric._EN_OPEN.test(q)) continue;
+  for (const o of badEn) { enOffN++; if (/^(offtopic|offtone)$/.test(gEn(q, o))) enCaught++; if (fuEn(q, o)) enOffFu++; }
+}
+console.log(`  맞는 영어 답 ${goodEn.length}개: 관계없는 이야기로 잘못 봄 ${enWrong.length}`); enWrong.forEach(q => console.log('    ' + q));
+console.log(`  가정 질문에 겪은 일을 묻는 영어 꼬리질문 ${enHypo.length}`); enHypo.forEach(x => console.log('    ' + x));
+console.log(`  엉뚱한 영어 답 ${enOffN}개 (일상 질문 제외): 관계없는 이야기 ${enCaught}개 · 그래도 꼬리질문 ${enOffFu}개`);
+ok(enWrong.length === 0, '맞는 영어 답을 관계없는 이야기로 보지 않음 (고치기 전 54개 중 6개)');
+ok(enHypo.length === 0, '영어 가정 질문에 겪은 일을 묻지 않음 (고치기 전 10)');
+ok(enCaught >= enOffN * 0.85, '엉뚱한 영어 답 85% 이상 관계없는 이야기로 (고치기 전 828개 중 278개, 34%)');
+ok(enOffFu <= enOffN * 0.15, '엉뚱한 영어 답에 꼬리질문 15% 이하 (고치기 전 100%)');
+ok(OFFE.every(o => gEn('Could you tell us about your hobbies in English?', o) !== 'offtopic'), '취미 같은 일상 질문은 어떤 이야기든 관계없는 이야기로 보지 않음');
+ok(gEn('Where do you see yourself in five years?', OFFE[1]) === 'offtopic', "'yourself'만으로 일상 질문으로 보지 않음 (five years 질문)");
+ok(gEn(ENQ[2][0], "I don't know, sorry.") === 'dontKnow' && gEn(ENQ[2][0], 'Pass, please.') === 'pass', '영어 모름·패스 판정');
+const fHypo = fuEn('How would you handle a disagreement with a coworker?', 'I would ask to talk privately, listen to their reasons, and look for a solution that works for both of us.');
+ok(fHypo && !/(personally did|that experience)/i.test(fHypo.followup), '영어 가정 질문 꼬리질문은 할 일·확인 방법을 물음: ' + (fHypo && fHypo.followup));
 
 console.log(fails ? `\n실패 ${fails}건` : '\n모두 통과');
