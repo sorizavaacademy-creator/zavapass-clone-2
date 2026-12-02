@@ -110,6 +110,51 @@ let fails = 0; const ok = (c, m) => { if (!c) { fails++; console.log('  FAIL', m
   ok(/user\.status === '이용 중지'\) kept\+\+/.test(src), '일괄 설정이 이용 중지를 풀지 않음');
   ok(!/from\('profiles'\)\.select\('\*'\)(\.order\('created_at', \{ascending:false\}\))?;/.test(src), '관리자 면접자 목록을 1,000명 넘게 받음');
 
+  // ---- ⑧ 면접관 목소리 감시: 끝 신호가 안 와도 넘어감 (가짜 시계) ----
+  console.log('[8] 면접관 목소리가 끝 신호 없이 멈출 때');
+  { const fn = L.slice(at(l => l.startsWith('function audioWatch(')), at(l => l.startsWith('async function playWithGate(')) - 0).join('\n');
+    const mkClock = () => { let now = 0; const iv = []; return { Date: { now: () => now }, setInterval: (f, ms) => { iv.push({ f, ms, next: now + ms }); return iv.length; }, clearInterval: id => { if (iv[id - 1]) iv[id - 1].dead = true; }, tick(ms) { const end = now + ms; while (now < end) { now += 100; iv.forEach(t => { if (!t.dead && now >= t.next) { t.next += t.ms; t.f(); } }); } } }; };
+    const run = (a, alive, ms) => { const c = mkClock(); const ctx = vm.createContext({ Date: c.Date, setInterval: c.setInterval, clearInterval: c.clearInterval, isFinite, console: { warn() {} } }); vm.runInContext(fn + '\nthis.W = audioWatch;', ctx); ctx.W(a, alive); c.tick(ms); };
+    let n = 0; const stuck = { paused: false, ended: false, currentTime: 2, duration: 8, onended() { n++; }, pause() { this.paused = true; } };
+    run(stuck, () => true, 12000); ok(n === 1, `재생 중인데 소리가 10초 멈춤 → 한 번 넘어감 (${n}번)`);
+    n = 0; const c2 = mkClock(); const ctx2 = vm.createContext({ Date: c2.Date, setInterval: c2.setInterval, clearInterval: c2.clearInterval, isFinite, console: { warn() {} } }); vm.runInContext(fn + '\nthis.W = audioWatch;', ctx2);
+    const a2 = { paused: false, ended: false, currentTime: 0, duration: 3, onended() { n++; }, pause() {} }; ctx2.W(a2, () => true);
+    for (let i = 0; i < 9; i++) { c2.tick(1000); a2.currentTime = Math.min(2.9, a2.currentTime + 1); }
+    ok(n === 1, `소리 길이(3초) + 4초가 지나도 안 끝남 → 넘어감 (${n}번)`);
+    n = 0; const paused = { paused: true, ended: false, currentTime: 1, duration: 3, onended() { n++; }, pause() {} };
+    run(paused, () => true, 60000); ok(n === 0, '일시정지(소리 버튼 대기·면접 멈춤) 동안은 넘기지 않음');
+    n = 0; const c3 = mkClock(); const ctx3 = vm.createContext({ Date: c3.Date, setInterval: c3.setInterval, clearInterval: c3.clearInterval, isFinite, console: { warn() {} } }); vm.runInContext(fn + '\nthis.W = audioWatch;', ctx3);
+    const same = { paused: false, ended: false, currentTime: 0, duration: 20, onended() { n++; }, pause() {} }; ctx3.W(same, () => true); c3.tick(5000); ctx3.W(same, () => true);
+    for (let i = 0; i < 8; i++) { c3.tick(1000); same.currentTime += 1; }
+    ok(n === 0, '휴대폰처럼 같은 재생기로 다음 문장을 틀면 앞 감시는 그만둠'); }
+
+  // ---- ⑨ 면접 기록 저장: 응답을 잃고 다시 저장해도 한 번만 ----
+  console.log('[9] 면접 기록을 다시 저장할 때');
+  { const fn = L.slice(at(l => l.startsWith('async function savePayloadOnce(')), at(l => l.startsWith('const PendingSave = {')) - 3).join('\n');
+    const db = new Map(); let inserts = 0;
+    const ctx = vm.createContext({ console: { info() {} }, Object, String, Error, state: {}, window: { crypto: { randomUUID: () => 'uuid-1' } }, crypto: { randomUUID: () => 'uuid-1' },
+      insertRecordRow: async row => { inserts++; if (db.has(row.id)) return { data: null, error: { code: '23505', message: 'duplicate key' } }; db.set(row.id, row); return { data: { id: row.id }, error: null }; },
+      insertAnswerRows: async () => ({ error: null }),
+      sb: { from: () => ({ select: () => ({ eq: (k, v) => ({ maybeSingle: async () => ({ data: db.has(v) ? { id: v } : null, error: null }) }) }) }) } });
+    vm.runInContext(fn + '\nthis.S = savePayloadOnce;', ctx);
+    const p = { rec: { user_id: 'u' }, answers: [] };
+    await ctx.S(p, false); const lost = Object.assign({}, p, { recordId: null });   // 저장은 됐는데 응답을 잃은 경우 = recordId 없이 같은 payload로 다시
+    await ctx.S(lost, true);
+    ok(db.size === 1 && lost.recordId === 'uuid-1', `같은 기록 번호로 다시 저장 → 기록 ${db.size}개 (insert ${inserts}번)`); }
+
+  // ---- ⑩ 그 밖의 고침 2 ----
+  console.log('[10] 그 밖의 고침 2');
+  ok(/canPlayType\('video\/mp4; codecs="avc1\.64001F"'\)/.test(src), '영상 코덱 확인이 실제 파일(High@3.1)과 같음');
+  ok(/ac\.abort\(\), 30000\)/.test(src), '영상 받기가 멈추면 30초 뒤 포기 (다음 영상이 막히지 않음)');
+  ok(/_mediaFailAt && Date\.now\(\) - this\._mediaFailAt < 30000/.test(src), '영상 설정을 못 받으면 30초 뒤 다시 받음');
+  ok(/audioWatch\(a, \(\)=>this\.audio === a\);\n\s+playWithGate\(a\)\.catch\(rej\);/.test(src) && /audioWatch\(a, \(\)=>this\.audio === a\);\n\s+await playWithGate\(a\);/.test(src), '녹음본·서버 목소리 두 경로 모두 감시');
+  ok(/v\.localService === false && !MobileAudio\.isMobile/.test(src), '크롬 온라인 목소리 긴 문장 이어 말하기 (PC만)');
+  ok(/zv_signup:/.test(src) && /ensureSignupProfile\(data\.user\)/.test(src) && /ensureSignupProfile\(data\.session\.user\)/.test(src), '이메일 확인 뒤 처음 로그인할 때 프로필을 만듦');
+  ok(/'html2pdf-0\.10\.1\.bundle\.min\.js'/.test(src) && fs.existsSync(require('path').join(require('path').dirname(process.argv[2]), 'html2pdf-0.10.1.bundle.min.js')) || !/html2pdf-0\.10\.1/.test(src), 'PDF 도구를 레포 파일에서 먼저 불러옴');
+  ok(/btn\.dataset\.pdfPrint === '1'\)\{ this\.printFallback\(\)/.test(src), 'PDF 실패 뒤 버튼을 다시 누르면 그 순간 인쇄 창 (팝업 차단 피함)');
+  ok(/const pausing = reason === 'restart'/.test(src) && /wasPause && !this\.paused/.test(src), '서버 음성 인식: 잠깐 멈출 때도 녹음을 글자로 바꾸고 이어 들음');
+  ok(/this\._quickEnds >= 8/.test(src), '음성 인식이 시작하자마자 계속 끝나면 직접 입력으로');
+
   console.log(fails ? `\n실패 ${fails}건` : '\n모두 통과');
   process.exit(fails ? 1 : 0);
 })();

@@ -1,3 +1,4 @@
 # 2026-12-02 무결성 값(integrity)을 건 라이브러리 파일은 줄바꿈을 바꾸지 않음
 # (Windows의 core.autocrlf=true가 LF를 CRLF로 바꿔 index.html의 sha384 값과 달라지고, 로컬에서 브라우저가 이 파일을 막았음)
 supabase-js-*.js -text
+html2pdf-*.js -text
