@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEV-03 대학용 성과관리 — 역량별 성장 화면 시안</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<style>
+body{margin:0;background:#E9ECF1;font-family:Pretendard,'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#1B2230}
+.top{max-width:1360px;margin:0 auto;padding:28px 24px 8px}
+.top h1{margin:0;font-size:24px;letter-spacing:-.01em}
+.top p{margin:6px 0 0;color:#4A5468;font-size:14px;line-height:1.6}
+.top nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.top nav a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;background:#fff;border:1px solid #CDD2DA;color:#1B2230;text-decoration:none;font-weight:600;font-size:14px}
+.board{max-width:1360px;margin:24px auto 40px;padding:0 24px}
+.board-title{margin:0 0 10px;font-size:17px;color:#2F4B8A}
+.board-body{border:1px solid #CDD2DA;border-radius:14px;overflow:hidden;background:#F6F7F9;box-shadow:0 2px 10px rgba(16,24,40,.06)}
+.board-body > div{min-height:0 !important}
+#report .board-body{max-width:980px;overflow:auto}
+a{color:#2F4B8A}
+</style>
+</head>
+<body>
+<header class="top">
+<h1>DEV-03 대학용 성과관리 — 역량별 성장 화면 시안</h1>
+<p>학교 관리 화면에 '역량 성장'을 더하는 시안 3장이에요. 색과 글꼴은 지금 학교 관리 화면과 같고, <b>숫자와 학생 이름은 모두 예시</b>예요. 버튼·선택 칸은 모양만 있고 눌러도 동작하지 않아요.</p>
+<nav aria-label="시안 바로 가기"><a href="#main">① 역량 성장 (새 칸)</a><a href="#student">② 학생 상세 › 역량 변화</a><a href="#report">③ 보고서 절</a></nav>
+</header>
+<section class="board" id="main"><h2 class="board-title">① 학교 관리 › 역량 성장 (새 칸)</h2><div class="board-body">
+
+<div style="min-height: 100vh; background: #F6F7F9; color: #1B2230; font-family: Pretendard, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 14px; line-height: 1.55">
+
+  <header style="background: #FFFFFF; border-bottom: 1px solid #E4E7EC">
+    <div style="max-width: 1240px; margin: 0 auto; padding: 0 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-height: 60px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <b style="font-size: 16px; letter-spacing: -0.01em">ZAVAPASS</b>
+        <span style="font-size: 12px; font-weight: 700; color: #2F4B8A; background: #EAEFF8; border-radius: 999px; padding: 2px 10px">교직원</span>
+      </div>
+      <nav aria-label="학교 관리 메뉴" style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 520px">
+        <a href="#" style="text-decoration: none; color: #4A5468; padding: 18px 12px; font-weight: 500">현황</a>
+        <a href="#" style="text-decoration: none; color: #4A5468; padding: 18px 12px; font-weight: 500">학생</a>
+        <a href="#" style="text-decoration: none; color: #4A5468; padding: 18px 12px; font-weight: 500">연습 기록</a>
+        <a href="#" aria-current="page" style="text-decoration: none; color: #1B2230; padding: 18px 12px 15px; font-weight: 700; border-bottom: 3px solid #2F4B8A; display: flex; align-items: center; gap: 6px">역량 성장 <span style="font-size: 11px; font-weight: 700; color: #FFFFFF; background: #2F4B8A; border-radius: 999px; padding: 0 7px; line-height: 18px">새로</span></a>
+        <a href="#" style="text-decoration: none; color: #4A5468; padding: 18px 12px; font-weight: 500">보고서</a>
+        <a href="#" style="text-decoration: none; color: #4A5468; padding: 18px 12px; font-weight: 500">의견·공지</a>
+      </nav>
+      <span style="font-size: 13px; color: #626B7A">모든 학과 학생</span>
+    </div>
+  </header>
+
+  <main style="max-width: 1240px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 18px">
+
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em">학생들의 역량이 얼마나 자랐는지 확인해요</h1>
+        <p style="margin: 6px 0 0; color: #4A5468">고른 기간에 두 번 이상 연습한 학생의 <b>처음 연습</b>과 <b>최근 연습</b>을 역량 7가지로 비교해요.</p>
+      </div>
+      <button type="button" style="height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #2F4B8A; background: #2F4B8A; color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">보고서에 넣기</button>
+    </div>
+
+    <form style="display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px">
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #4A5468; font-weight: 600">집계 기간
+        <select style="height: 40px; min-width: 210px; border: 1px solid #CDD2DA; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; color: #1B2230; background: #FFFFFF"><option>2026학년도 2학기 (9~2월)</option><option>최근 90일</option><option>2026학년도 1학기 (3~8월)</option></select></label>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #4A5468; font-weight: 600">단과대학
+        <select style="height: 40px; min-width: 150px; border: 1px solid #CDD2DA; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; color: #1B2230; background: #FFFFFF"><option>전체</option></select></label>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #4A5468; font-weight: 600">학과
+        <select style="height: 40px; min-width: 150px; border: 1px solid #CDD2DA; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; color: #1B2230; background: #FFFFFF"><option>전체</option></select></label>
+      <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #4A5468; font-weight: 600">면접 분야
+        <select style="height: 40px; min-width: 150px; border: 1px solid #CDD2DA; border-radius: 8px; padding: 0 10px; font: inherit; font-size: 14px; color: #1B2230; background: #FFFFFF"><option>전체</option></select></label>
+      <label style="display: flex; align-items: center; gap: 8px; min-height: 40px; font-size: 13.5px; color: #1B2230"><input type="checkbox" checked="checked" style="width: 18px; height: 18px; accent-color: #2F4B8A"> 테스트 계정 빼고 보기</label>
+    </form>
+
+    <section aria-label="한눈에 보기" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+      <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 12.5px; color: #626B7A">비교한 학생</span>
+        <b style="font-size: 26px; letter-spacing: -0.01em">86명</b>
+        <small style="font-size: 12.5px; color: #626B7A">연습한 학생 124명 중 69% · 나머지는 1회만 연습</small>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 12.5px; color: #626B7A">종합 점수 (처음 → 최근)</span>
+        <b style="font-size: 26px; letter-spacing: -0.01em">62 → 71점</b>
+        <small style="font-size: 12.5px; color: #2E7D4F; font-weight: 700">▲ 9점</small>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 12.5px; color: #626B7A">점수가 오른 학생</span>
+        <b style="font-size: 26px; letter-spacing: -0.01em">64명</b>
+        <small style="font-size: 12.5px; color: #626B7A">비교한 학생의 74% · 5점 넘게 오른 학생 47명</small>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 12.5px; color: #626B7A">가장 많이 오른 역량</span>
+        <b style="font-size: 26px; letter-spacing: -0.01em">구조 <span style="font-size: 16px; color: #2E7D4F">▲ 12점</span></b>
+        <small style="font-size: 12.5px; color: #626B7A">가장 덜 오른 역량: 구체성 ▲ 3점</small>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start">
+      <section style="flex: 999 1 640px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 18px 20px">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 12px">
+          <h2 style="margin: 0; font-size: 17px">역량별 처음 → 최근</h2>
+          <div style="display: flex; gap: 14px; font-size: 12.5px; color: #4A5468" aria-hidden="true">
+            <span style="display: flex; align-items: center; gap: 6px"><i style="display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #FFFFFF; border: 2px solid #8A93A3"></i>처음 연습 평균</span>
+            <span style="display: flex; align-items: center; gap: 6px"><i style="display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: #2F4B8A"></i>최근 연습 평균</span>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 92px minmax(0, 1fr) 118px; gap: 0 14px; align-items: center; font-size: 12px; color: #626B7A; padding: 0 0 6px; border-bottom: 1px solid #E4E7EC">
+          <span>역량</span>
+          <span style="display: flex; justify-content: space-between"><span>40점</span><span>50</span><span>60</span><span>70</span><span>80</span><span>90점</span></span>
+          <span style="text-align: right">처음 → 최근</span>
+        </div>
+        
+          <div style="display: grid; grid-template-columns: 92px minmax(0, 1fr) 118px; gap: 0 14px; align-items: center; min-height: 50px; border-bottom: 1px solid #F0F2F5">
+            <div style="display: flex; flex-direction: column"><b style="font-size: 14px">내용</b><small style="font-size: 11.5px; color: #626B7A">86명</small></div>
+            <div role="img" aria-label="내용 처음 64점에서 최근 72점" style="position: relative; height: 22px">
+              <div style="position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #EEF0F3"></div>
+              <div style="position: absolute; top: 9px; height: 4px; border-radius: 2px; background: #9FB0D3; left: 48.0%; width: 16.0%"></div>
+              <div style="position: absolute; top: 4px; width: 10px; height: 10px; margin-left: -7px; border-radius: 50%; background: #FFFFFF; border: 2px solid #8A93A3; left: 48.0%"></div>
+              <div style="position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #2F4B8A; left: 64.0%"></div>
+            </div>
+            <div style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">64 → </span><b>72</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 8</span></div>
+          </div>
+        
+          <div style="display: grid; grid-template-columns: 92px minmax(0, 1fr) 118px; gap: 0 14px; align-items: center; min-height: 50px; border-bottom: 1px solid #F0F2F5">
+            <div style="display: flex; flex-direction: column"><b style="font-size: 14px">구조</b><small style="font-size: 11.5px; color: #626B7A">86명</small></div>
+            <div role="img" aria-label="구조 처음 58점에서 최근 70점" style="position: relative; height: 22px">
+              <div style="position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #EEF0F3"></div>
+              <div style="position: absolute; top: 9px; height: 4px; border-radius: 2px; background: #9FB0D3; left: 36.0%; width: 24.0%"></div>
+              <div style="position: absolute; top: 4px; width: 10px; height: 10px; margin-left: -7px; border-radius: 50%; background: #FFFFFF; border: 2px solid #8A93A3; left: 36.0%"></div>
+              <div style="position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #2F4B8A; left: 60.0%"></div>
+            </div>
+            <div style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">58 → </span><b>70</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 12</span></div>
+          </div>
+        
+          <div style="display: grid; grid-template-columns: 92px minmax(0, 1fr) 118px; gap: 0 14px; align-items: center; min-height: 50px; border-bottom: 1px solid #F0F2F5">
+            <div style="display: flex; flex-direction: column"><b style="font-size: 14px">구체성</b><small style="font-size: 11.5px; color: #626B7A">86명</small></div>
+            <div role="img" aria-label="구체성 처음 55점에서 최근 58점" style="position: relative; height: 22px">
+              <div style="position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #EEF0F3"></div>
+              <div style="position: absolute; top: 9px; height: 4px; border-radius: 2px; background: #9FB0D3; left: 30.0%; width: 6.0%"></div>
+              <div style="position: absolute; top: 4px; width: 10px; height: 10px; margin-left: -7px; border-radius: 50%; background: #FFFFFF; border: 2px solid #8A93A3; left: 30.0%"></div>
+              <div style="position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #2F4B8A; left: 36.0%"></div>
+            </div>
+            <div style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">55 → </span><b>58</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 3</span></div>
+          </div>
+        
+          <div style="display: grid; grid-template-columns: 92px minmax(0, 1fr) 118px; gap: 0 14px; align-items: center; min-height: 50px; border-bottom: 1px solid #F0F2F5">
+            <div style="display: flex; flex-direction: column"><b style="font-size: 14px">분량</b><small style="font-size: 11.5px; color: #626B7A">86명</small></div>
+            <div role="img" aria-label="분량 처음 70점에서 최근 75점" style="position: relative; height: 22px">
+              <div style="position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #EEF0F3"></div>
+              <div style="position: absolute; top: 9px; height: 4px; border-radius: 2px; background: #9FB0D3; left: 60.0%; width: 10.0%"></div>
+              <div style="position: absolute; top: 4px; width: 10px; height: 10px; margin-left: -7px; border-radius: 50%; background: #FFFFFF; border: 2px solid #8A93A3; left: 60.0%"></div>
+              <div style="position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #2F4B8A; left: 70.0%"></div>
+            </div>
+            <div style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">70 → </span><b>75</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 5</span></div>
+          </div>
+        
+          <div style="display: grid; grid-template-columns: 92px minmax(0, 1fr) 118px; gap: 0 14px; align-items: center; min-height: 50px; border-bottom: 1px solid #F0F2F5">
+            <div style="display: flex; flex-direction: column"><b style="font-size: 14px">태도·언어</b><small style="font-size: 11.5px; color: #626B7A">86명</small></div>
+            <div role="img" aria-label="태도·언어 처음 72점에서 최근 77점" style="position: relative; height: 22px">
+              <div style="position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #EEF0F3"></div>
+              <div style="position: absolute; top: 9px; height: 4px; border-radius: 2px; background: #9FB0D3; left: 64.0%; width: 10.0%"></div>
+              <div style="position: absolute; top: 4px; width: 10px; height: 10px; margin-left: -7px; border-radius: 50%; background: #FFFFFF; border: 2px solid #8A93A3; left: 64.0%"></div>
+              <div style="position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #2F4B8A; left: 74.0%"></div>
+            </div>
+            <div style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">72 → </span><b>77</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 5</span></div>
+          </div>
+        
+          <div style="display: grid; grid-template-columns: 92px minmax(0, 1fr) 118px; gap: 0 14px; align-items: center; min-height: 50px; border-bottom: 1px solid #F0F2F5">
+            <div style="display: flex; flex-direction: column"><b style="font-size: 14px">전달력</b><small style="font-size: 11.5px; color: #626B7A">79명 · 목소리를 잰 연습</small></div>
+            <div role="img" aria-label="전달력 처음 61점에서 최근 69점" style="position: relative; height: 22px">
+              <div style="position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #EEF0F3"></div>
+              <div style="position: absolute; top: 9px; height: 4px; border-radius: 2px; background: #9FB0D3; left: 42.0%; width: 16.0%"></div>
+              <div style="position: absolute; top: 4px; width: 10px; height: 10px; margin-left: -7px; border-radius: 50%; background: #FFFFFF; border: 2px solid #8A93A3; left: 42.0%"></div>
+              <div style="position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #2F4B8A; left: 58.0%"></div>
+            </div>
+            <div style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">61 → </span><b>69</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 8</span></div>
+          </div>
+        
+          <div style="display: grid; grid-template-columns: 92px minmax(0, 1fr) 118px; gap: 0 14px; align-items: center; min-height: 50px; border-bottom: 1px solid #F0F2F5">
+            <div style="display: flex; flex-direction: column"><b style="font-size: 14px">표정·시선</b><small style="font-size: 11.5px; color: #626B7A">61명 · 카메라를 켠 연습</small></div>
+            <div role="img" aria-label="표정·시선 처음 66점에서 최근 71점" style="position: relative; height: 22px">
+              <div style="position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #EEF0F3"></div>
+              <div style="position: absolute; top: 9px; height: 4px; border-radius: 2px; background: #9FB0D3; left: 52.0%; width: 10.0%"></div>
+              <div style="position: absolute; top: 4px; width: 10px; height: 10px; margin-left: -7px; border-radius: 50%; background: #FFFFFF; border: 2px solid #8A93A3; left: 52.0%"></div>
+              <div style="position: absolute; top: 3px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #2F4B8A; left: 62.0%"></div>
+            </div>
+            <div style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">66 → </span><b>71</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 5</span></div>
+          </div>
+        
+        <p style="margin: 12px 0 0; font-size: 12.5px; color: #626B7A">전달력은 목소리를 잰 연습만, 표정·시선은 카메라를 켠 연습만 셌어요. 역량 점수는 답변마다 AI 채점이 남긴 항목 점수(100점)의 평균이에요.</p>
+      </section>
+
+      <aside style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 16px 18px">
+          <h2 style="margin: 0 0 8px; font-size: 15px">지도할 때 참고</h2>
+          <p style="margin: 0 0 10px; color: #1B2230"><b>구체성</b>이 가장 덜 올랐어요 (55 → 58점). 숫자·기간·본인 역할을 넣어 답하는 연습을 권해 보세요.</p>
+          <p style="margin: 0; color: #1B2230"><b>구조</b>는 가장 많이 올랐어요 (58 → 70점). 결론부터 말하는 습관이 자리 잡고 있어요.</p>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px">아직 비교할 수 없는 학생 <span style="color: #2F4B8A">38명</span></h2>
+          <p style="margin: 0; color: #4A5468; font-size: 13px">이 기간에 한 번만 연습했어요. 한 번 더 연습하면 변화가 보여요.</p>
+          <button type="button" style="align-self: flex-start; height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #1B2230; font: inherit; font-weight: 600; cursor: pointer">학생 목록에서 보기</button>
+        </section>
+      </aside>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 18px 20px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 12px">
+        <div>
+          <h2 style="margin: 0; font-size: 17px">학과별 역량</h2>
+          <p style="margin: 2px 0 0; font-size: 12.5px; color: #626B7A">칸 숫자 = 최근 연습 평균 · 아래 작은 글씨 = 처음보다 바뀐 점수 · 줄을 누르면 그 학과 학생만 보여요</p>
+        </div>
+        <div aria-hidden="true" style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: #4A5468">
+          <span>낮음</span>
+          <i style="display: inline-block; width: 26px; height: 14px; border-radius: 4px; background: #FCEBDD"></i>
+          <i style="display: inline-block; width: 26px; height: 14px; border-radius: 4px; background: #E6EAF3"></i>
+          <i style="display: inline-block; width: 26px; height: 14px; border-radius: 4px; background: #C4CEE5"></i>
+          <i style="display: inline-block; width: 26px; height: 14px; border-radius: 4px; background: #5B74AC"></i>
+          <i style="display: inline-block; width: 26px; height: 14px; border-radius: 4px; background: #2F4B8A"></i>
+          <span>높음</span>
+        </div>
+      </div>
+      <div style="overflow-x: auto">
+        <div style="min-width: 860px; display: flex; flex-direction: column; gap: 4px; font-variant-numeric: tabular-nums">
+          <div style="display: grid; grid-template-columns: 150px 70px repeat(7, minmax(0, 1fr)); gap: 4px; font-size: 12px; font-weight: 600; color: #626B7A">
+            <span style="padding: 4px 6px">학과</span>
+            <span style="padding: 4px 6px; text-align: right">비교 학생</span>
+            <span style="padding: 4px 6px; text-align: center">내용</span><span style="padding: 4px 6px; text-align: center">구조</span><span style="padding: 4px 6px; text-align: center">구체성</span><span style="padding: 4px 6px; text-align: center">분량</span><span style="padding: 4px 6px; text-align: center">태도·언어</span><span style="padding: 4px 6px; text-align: center">전달력</span><span style="padding: 4px 6px; text-align: center">표정·시선</span>
+          </div>
+          
+            <a href="#" aria-label="컴퓨터공학과 20명: 내용 74점 (▲ 9), 구조 72점 (▲ 15), 구체성 60점 (▲ 4), 분량 77점 (▲ 6), 태도·언어 76점 (▲ 4), 전달력 70점 (▲ 9), 표정·시선 72점 (▲ 5)" style="display: grid; grid-template-columns: 150px 70px repeat(7, minmax(0, 1fr)); gap: 4px; align-items: stretch; text-decoration: none; color: #1B2230">
+              <span style="padding: 6px; display: flex; flex-direction: column; justify-content: center"><b style="font-size: 14px">컴퓨터공학과</b><small style="font-size: 11.5px; color: #626B7A">공과대학</small></span>
+              <span style="padding: 6px; text-align: right; color: #4A5468; display: flex; align-items: center; justify-content: flex-end">20명</span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">74</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 9</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">72</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 15</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #E6EAF3; color: #1B2230"><b style="display: block; font-size: 15px">60</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 4</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #2F4B8A; color: #FFFFFF"><b style="display: block; font-size: 15px">77</b><small style="font-size: 11.5px; font-weight: 700; color: #D6F0E0">▲ 6</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #2F4B8A; color: #FFFFFF"><b style="display: block; font-size: 15px">76</b><small style="font-size: 11.5px; font-weight: 700; color: #D6F0E0">▲ 4</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">70</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 9</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">72</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 5</small></span>
+              
+            </a>
+          
+            <a href="#" aria-label="경영학과 18명: 내용 73점 (▲ 8), 구조 71점 (▲ 12), 구체성 59점 (▲ 3), 분량 76점 (▲ 5), 태도·언어 79점 (▲ 6), 전달력 72점 (▲ 8), 표정·시선 73점 (▲ 6)" style="display: grid; grid-template-columns: 150px 70px repeat(7, minmax(0, 1fr)); gap: 4px; align-items: stretch; text-decoration: none; color: #1B2230">
+              <span style="padding: 6px; display: flex; flex-direction: column; justify-content: center"><b style="font-size: 14px">경영학과</b><small style="font-size: 11.5px; color: #626B7A">경영대학</small></span>
+              <span style="padding: 6px; text-align: right; color: #4A5468; display: flex; align-items: center; justify-content: flex-end">18명</span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">73</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 8</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">71</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 12</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #FCEBDD; color: #1B2230"><b style="display: block; font-size: 15px">59</b><small style="font-size: 11.5px; font-weight: 700; color: #B54708">▲ 3</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #2F4B8A; color: #FFFFFF"><b style="display: block; font-size: 15px">76</b><small style="font-size: 11.5px; font-weight: 700; color: #D6F0E0">▲ 5</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #2F4B8A; color: #FFFFFF"><b style="display: block; font-size: 15px">79</b><small style="font-size: 11.5px; font-weight: 700; color: #D6F0E0">▲ 6</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">72</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 8</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">73</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 6</small></span>
+              
+            </a>
+          
+            <a href="#" aria-label="간호학과 15명: 내용 75점 (▲ 10), 구조 70점 (▲ 13), 구체성 61점 (▲ 5), 분량 74점 (▲ 4), 태도·언어 80점 (▲ 5), 전달력 68점 (▲ 9), 표정·시선 70점 (▲ 4)" style="display: grid; grid-template-columns: 150px 70px repeat(7, minmax(0, 1fr)); gap: 4px; align-items: stretch; text-decoration: none; color: #1B2230">
+              <span style="padding: 6px; display: flex; flex-direction: column; justify-content: center"><b style="font-size: 14px">간호학과</b><small style="font-size: 11.5px; color: #626B7A">간호대학</small></span>
+              <span style="padding: 6px; text-align: right; color: #4A5468; display: flex; align-items: center; justify-content: flex-end">15명</span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #2F4B8A; color: #FFFFFF"><b style="display: block; font-size: 15px">75</b><small style="font-size: 11.5px; font-weight: 700; color: #D6F0E0">▲ 10</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">70</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 13</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #E6EAF3; color: #1B2230"><b style="display: block; font-size: 15px">61</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 5</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">74</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 4</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #2F4B8A; color: #FFFFFF"><b style="display: block; font-size: 15px">80</b><small style="font-size: 11.5px; font-weight: 700; color: #D6F0E0">▲ 5</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #C4CEE5; color: #1B2230"><b style="display: block; font-size: 15px">68</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 9</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">70</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 4</small></span>
+              
+            </a>
+          
+            <a href="#" aria-label="심리학과 14명: 내용 71점 (▲ 7), 구조 69점 (▲ 11), 구체성 57점 (▲ 2), 분량 75점 (▲ 5), 태도·언어 78점 (▲ 5), 전달력 69점 (▲ 7), 표정·시선 72점 (▲ 6)" style="display: grid; grid-template-columns: 150px 70px repeat(7, minmax(0, 1fr)); gap: 4px; align-items: stretch; text-decoration: none; color: #1B2230">
+              <span style="padding: 6px; display: flex; flex-direction: column; justify-content: center"><b style="font-size: 14px">심리학과</b><small style="font-size: 11.5px; color: #626B7A">사회과학대학</small></span>
+              <span style="padding: 6px; text-align: right; color: #4A5468; display: flex; align-items: center; justify-content: flex-end">14명</span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">71</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 7</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #C4CEE5; color: #1B2230"><b style="display: block; font-size: 15px">69</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 11</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #FCEBDD; color: #1B2230"><b style="display: block; font-size: 15px">57</b><small style="font-size: 11.5px; font-weight: 700; color: #B54708">▲ 2</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #2F4B8A; color: #FFFFFF"><b style="display: block; font-size: 15px">75</b><small style="font-size: 11.5px; font-weight: 700; color: #D6F0E0">▲ 5</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #2F4B8A; color: #FFFFFF"><b style="display: block; font-size: 15px">78</b><small style="font-size: 11.5px; font-weight: 700; color: #D6F0E0">▲ 5</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #C4CEE5; color: #1B2230"><b style="display: block; font-size: 15px">69</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 7</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">72</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 6</small></span>
+              
+            </a>
+          
+            <a href="#" aria-label="행정학과 12명: 내용 70점 (▲ 6), 구조 67점 (▲ 10), 구체성 56점 (▲ 1), 분량 73점 (▲ 4), 태도·언어 76점 (▲ 4), 전달력 66점 (▲ 6), 표정·시선 69점 (▲ 4)" style="display: grid; grid-template-columns: 150px 70px repeat(7, minmax(0, 1fr)); gap: 4px; align-items: stretch; text-decoration: none; color: #1B2230">
+              <span style="padding: 6px; display: flex; flex-direction: column; justify-content: center"><b style="font-size: 14px">행정학과</b><small style="font-size: 11.5px; color: #626B7A">사회과학대학</small></span>
+              <span style="padding: 6px; text-align: right; color: #4A5468; display: flex; align-items: center; justify-content: flex-end">12명</span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">70</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 6</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #C4CEE5; color: #1B2230"><b style="display: block; font-size: 15px">67</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 10</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #FCEBDD; color: #1B2230"><b style="display: block; font-size: 15px">56</b><small style="font-size: 11.5px; font-weight: 700; color: #B54708">▲ 1</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">73</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 4</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #2F4B8A; color: #FFFFFF"><b style="display: block; font-size: 15px">76</b><small style="font-size: 11.5px; font-weight: 700; color: #D6F0E0">▲ 4</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #C4CEE5; color: #1B2230"><b style="display: block; font-size: 15px">66</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 6</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #C4CEE5; color: #1B2230"><b style="display: block; font-size: 15px">69</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 4</small></span>
+              
+            </a>
+          
+            <a href="#" aria-label="국어국문학과 7명: 내용 69점 (▲ 5), 구조 66점 (▲ 8), 구체성 54점 (▼ 1), 분량 74점 (▲ 3), 태도·언어 77점 (▲ 3), 전달력 67점 (▲ 7), 표정·시선 68점 (▲ 3)" style="display: grid; grid-template-columns: 150px 70px repeat(7, minmax(0, 1fr)); gap: 4px; align-items: stretch; text-decoration: none; color: #1B2230">
+              <span style="padding: 6px; display: flex; flex-direction: column; justify-content: center"><b style="font-size: 14px">국어국문학과</b><small style="font-size: 11.5px; color: #626B7A">인문대학</small></span>
+              <span style="padding: 6px; text-align: right; color: #4A5468; display: flex; align-items: center; justify-content: flex-end">7명</span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #C4CEE5; color: #1B2230"><b style="display: block; font-size: 15px">69</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 5</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #C4CEE5; color: #1B2230"><b style="display: block; font-size: 15px">66</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 8</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #FCEBDD; color: #1B2230"><b style="display: block; font-size: 15px">54</b><small style="font-size: 11.5px; font-weight: 700; color: #B54708">▼ 1</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #5B74AC; color: #FFFFFF"><b style="display: block; font-size: 15px">74</b><small style="font-size: 11.5px; font-weight: 700; color: #E2F5E9">▲ 3</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #2F4B8A; color: #FFFFFF"><b style="display: block; font-size: 15px">77</b><small style="font-size: 11.5px; font-weight: 700; color: #D6F0E0">▲ 3</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #C4CEE5; color: #1B2230"><b style="display: block; font-size: 15px">67</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 7</small></span>
+              
+                <span style="text-align: center; border-radius: 8px; padding: 7px 4px; background: #C4CEE5; color: #1B2230"><b style="display: block; font-size: 15px">68</b><small style="font-size: 11.5px; font-weight: 700; color: #2E7D4F">▲ 3</small></span>
+              
+            </a>
+          
+        </div>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px">
+      <section style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 18px 20px">
+        <h2 style="margin: 0 0 4px; font-size: 16px">많이 자란 학생</h2>
+        <p style="margin: 0 0 10px; font-size: 12.5px; color: #626B7A">종합 점수가 가장 많이 오른 5명 · 칭찬·사례 공유에 참고</p>
+        <ul style="list-style: none; margin: 0; padding: 0">
+          
+            <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F2F5">
+              <a href="#student" style="text-decoration: none; color: #1B2230; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><b>이○○</b><small style="font-size: 12px; color: #626B7A">컴퓨터공학과 · 연습 7회 · 구조 ▲ 24 가장 많이</small></a>
+              <span style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">52 → </span><b>78점</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 26</span></span>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F2F5">
+              <a href="#student" style="text-decoration: none; color: #1B2230; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><b>박○○</b><small style="font-size: 12px; color: #626B7A">간호학과 · 연습 9회 · 내용 ▲ 19 가장 많이</small></a>
+              <span style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">55 → </span><b>77점</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 22</span></span>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F2F5">
+              <a href="#student" style="text-decoration: none; color: #1B2230; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><b>최○○</b><small style="font-size: 12px; color: #626B7A">경영학과 · 연습 6회 · 전달력 ▲ 21 가장 많이</small></a>
+              <span style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">60 → </span><b>79점</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 19</span></span>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F2F5">
+              <a href="#student" style="text-decoration: none; color: #1B2230; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><b>정○○</b><small style="font-size: 12px; color: #626B7A">행정학과 · 연습 8회 · 구조 ▲ 18 가장 많이</small></a>
+              <span style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">58 → </span><b>75점</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 17</span></span>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F2F5">
+              <a href="#student" style="text-decoration: none; color: #1B2230; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><b>강○○</b><small style="font-size: 12px; color: #626B7A">심리학과 · 연습 5회 · 구체성 ▲ 14 가장 많이</small></a>
+              <span style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">63 → </span><b>78점</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 15</span></span>
+            </li>
+          
+        </ul>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 18px 20px">
+        <h2 style="margin: 0 0 4px; font-size: 16px">제자리인 학생</h2>
+        <p style="margin: 0 0 10px; font-size: 12.5px; color: #626B7A">3회 넘게 연습했는데 종합 점수가 2점 안쪽으로만 바뀐 학생 · 상담에 참고</p>
+        <ul style="list-style: none; margin: 0; padding: 0">
+          
+            <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F2F5">
+              <a href="#student" style="text-decoration: none; color: #1B2230; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><b>윤○○</b><small style="font-size: 12px; color: #626B7A">경영학과 · 연습 6회 · 구체성 ▼ 6</small></a>
+              <span style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">66 → </span><b>64점</b> <span style="font-size: 12.5px; font-weight: 700; color: #B54708">▼ 2</span></span>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F2F5">
+              <a href="#student" style="text-decoration: none; color: #1B2230; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><b>서○○</b><small style="font-size: 12px; color: #626B7A">심리학과 · 연습 4회 · 분량이 늘 짧음 (평균 38초)</small></a>
+              <span style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">62 → </span><b>62점</b> <span style="font-size: 12.5px; font-weight: 700; color: #626B7A">같음</span></span>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F2F5">
+              <a href="#student" style="text-decoration: none; color: #1B2230; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><b>한○○</b><small style="font-size: 12px; color: #626B7A">국어국문학과 · 연습 5회 · 전달력 ▼ 4</small></a>
+              <span style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">71 → </span><b>70점</b> <span style="font-size: 12.5px; font-weight: 700; color: #B54708">▼ 1</span></span>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F2F5">
+              <a href="#student" style="text-decoration: none; color: #1B2230; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><b>장○○</b><small style="font-size: 12px; color: #626B7A">컴퓨터공학과 · 연습 4회 · 구체성 54점에 머묾</small></a>
+              <span style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">59 → </span><b>60점</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 1</span></span>
+            </li>
+          
+            <li style="display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F2F5">
+              <a href="#student" style="text-decoration: none; color: #1B2230; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><b>오○○</b><small style="font-size: 12px; color: #626B7A">행정학과 · 연습 4회 · 구조 55점에 머묾</small></a>
+              <span style="text-align: right; font-variant-numeric: tabular-nums"><span style="color: #4A5468">57 → </span><b>58점</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 1</span></span>
+            </li>
+          
+        </ul>
+      </section>
+    </div>
+
+    <p style="margin: 0; font-size: 12.5px; color: #626B7A; border-top: 1px solid #E4E7EC; padding-top: 12px">집계 기준: 학생 계정의 AI 모의면접만 셌어요(관리자·교직원·학과 담당 제외). 처음 = 기간 안 첫 연습, 최근 = 기간 안 마지막 연습. 꼬리질문 답변은 빼고 본 질문 답변만 평균했어요. 학과 담당은 맡은 학과 학생만 보여요. <b>이 화면의 숫자는 모두 예시예요.</b></p>
+  </main>
+</div>
+</div></section>
+<section class="board" id="student"><h2 class="board-title">② 학생 상세 › 역량 변화 (새 탭)</h2><div class="board-body">
+
+<div style="min-height: 100vh; background: #F6F7F9; color: #1B2230; font-family: Pretendard, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 14px; line-height: 1.55">
+  <main style="max-width: 1200px; margin: 0 auto; padding: 24px 24px 48px; display: flex; flex-direction: column; gap: 16px">
+
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+      <a href="#main" style="text-decoration: none; font-weight: 600; min-height: 44px; display: flex; align-items: center">← 역량 성장으로</a>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button type="button" style="height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #CDD2DA; background: #FFFFFF; color: #1B2230; font: inherit; font-weight: 600; cursor: pointer">학생 보고서 PDF</button>
+        <button type="button" style="height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #2F4B8A; background: #2F4B8A; color: #FFFFFF; font: inherit; font-weight: 700; cursor: pointer">상담 메모에 붙이기</button>
+      </div>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 18px 20px; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center">
+      <div style="width: 52px; height: 52px; border-radius: 50%; background: #EAEFF8; color: #2F4B8A; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 20px" aria-hidden="true">이</div>
+      <div style="flex: 1 1 260px">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 800">이○○</h1>
+        <p style="margin: 2px 0 0; color: #4A5468">공과대학 컴퓨터공학과 · 3학년 · 연습 7회 · 마지막 연습 2일 전</p>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 24px">
+        <div style="display: flex; flex-direction: column"><span style="font-size: 12.5px; color: #626B7A">종합 점수 (처음 → 최근)</span><b style="font-size: 22px">52 → 78점 <span style="font-size: 14px; color: #2E7D4F">▲ 26</span></b></div>
+        <div style="display: flex; flex-direction: column"><span style="font-size: 12.5px; color: #626B7A">학과 최근 평균</span><b style="font-size: 22px">72점</b></div>
+      </div>
+    </section>
+
+    <nav aria-label="학생 상세" style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #E4E7EC">
+      <a href="#" style="text-decoration: none; color: #4A5468; padding: 10px 12px; font-weight: 500">점수 추이</a>
+      <a href="#" aria-current="page" style="text-decoration: none; color: #1B2230; padding: 10px 12px 7px; font-weight: 700; border-bottom: 3px solid #2F4B8A">역량 변화</a>
+      <a href="#" style="text-decoration: none; color: #4A5468; padding: 10px 12px; font-weight: 500">연습 기록</a>
+      <a href="#" style="text-decoration: none; color: #4A5468; padding: 10px 12px; font-weight: 500">커리어 인바디</a>
+      <a href="#" style="text-decoration: none; color: #4A5468; padding: 10px 12px; font-weight: 500">서류</a>
+      <a href="#" style="text-decoration: none; color: #4A5468; padding: 10px 12px; font-weight: 500">상담 메모</a>
+    </nav>
+
+    <section style="background: #F2F8F4; color: #1F4D33; border-radius: 12px; padding: 12px 16px">
+      <p style="margin: 0"><b>구조</b>가 가장 많이 올랐어요 (48 → 72점). 결론부터 말하는 답변이 자리 잡았어요.</p>
+      <p style="margin: 4px 0 0"><b>구체성</b>은 61점으로 아직 가장 낮아요. 학과 평균(60점)과 비슷해요. 숫자·기간·본인 역할을 넣는 연습을 권해 보세요.</p>
+    </section>
+
+    <section aria-label="역량별 흐름" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px">
+      
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+            <b style="font-size: 15px">내용</b>
+            <span style="font-variant-numeric: tabular-nums"><span style="color: #4A5468">55 → </span><b style="font-size: 18px">74</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 19</span></span>
+          </div>
+          <svg viewBox="0 0 240 64" width="100%" height="64" role="img" aria-label="내용 점수 흐름 55, 58, 62, 66, 68, 71, 74점, 학과 평균 74점">
+            <line x1="0" x2="240" y1="22.6" y2="22.6" stroke="#B8C0CC" stroke-width="1" stroke-dasharray="4 4"></line>
+            <polyline points="8.0,42.4 45.3,39.3 82.7,35.1 120.0,31.0 157.3,28.9 194.7,25.8 232.0,22.6" fill="none" stroke="#2F4B8A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+            <circle cx="232.0" cy="22.6" r="4" fill="#2F4B8A"></circle>
+          </svg>
+          <small style="font-size: 12px; color: #626B7A">점선 = 학과 최근 평균 74점 · 학과와 같음</small>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+            <b style="font-size: 15px">구조</b>
+            <span style="font-variant-numeric: tabular-nums"><span style="color: #4A5468">48 → </span><b style="font-size: 18px">72</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 24</span></span>
+          </div>
+          <svg viewBox="0 0 240 64" width="100%" height="64" role="img" aria-label="구조 점수 흐름 48, 52, 58, 63, 66, 70, 72점, 학과 평균 72점">
+            <line x1="0" x2="240" y1="24.7" y2="24.7" stroke="#B8C0CC" stroke-width="1" stroke-dasharray="4 4"></line>
+            <polyline points="8.0,49.7 45.3,45.5 82.7,39.3 120.0,34.1 157.3,31.0 194.7,26.8 232.0,24.7" fill="none" stroke="#2F4B8A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+            <circle cx="232.0" cy="24.7" r="4" fill="#2F4B8A"></circle>
+          </svg>
+          <small style="font-size: 12px; color: #626B7A">점선 = 학과 최근 평균 72점 · 학과와 같음</small>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+            <b style="font-size: 15px">구체성</b>
+            <span style="font-variant-numeric: tabular-nums"><span style="color: #4A5468">50 → </span><b style="font-size: 18px">61</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 11</span></span>
+          </div>
+          <svg viewBox="0 0 240 64" width="100%" height="64" role="img" aria-label="구체성 점수 흐름 50, 52, 51, 55, 57, 58, 61점, 학과 평균 60점">
+            <line x1="0" x2="240" y1="37.2" y2="37.2" stroke="#B8C0CC" stroke-width="1" stroke-dasharray="4 4"></line>
+            <polyline points="8.0,47.6 45.3,45.5 82.7,46.6 120.0,42.4 157.3,40.3 194.7,39.3 232.0,36.2" fill="none" stroke="#2F4B8A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+            <circle cx="232.0" cy="36.2" r="4" fill="#2F4B8A"></circle>
+          </svg>
+          <small style="font-size: 12px; color: #626B7A">점선 = 학과 최근 평균 60점 · 학과보다 1점 높음</small>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+            <b style="font-size: 15px">분량</b>
+            <span style="font-variant-numeric: tabular-nums"><span style="color: #4A5468">66 → </span><b style="font-size: 18px">77</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 11</span></span>
+          </div>
+          <svg viewBox="0 0 240 64" width="100%" height="64" role="img" aria-label="분량 점수 흐름 66, 70, 72, 71, 74, 76, 77점, 학과 평균 77점">
+            <line x1="0" x2="240" y1="19.5" y2="19.5" stroke="#B8C0CC" stroke-width="1" stroke-dasharray="4 4"></line>
+            <polyline points="8.0,31.0 45.3,26.8 82.7,24.7 120.0,25.8 157.3,22.6 194.7,20.6 232.0,19.5" fill="none" stroke="#2F4B8A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+            <circle cx="232.0" cy="19.5" r="4" fill="#2F4B8A"></circle>
+          </svg>
+          <small style="font-size: 12px; color: #626B7A">점선 = 학과 최근 평균 77점 · 학과와 같음</small>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+            <b style="font-size: 15px">태도·언어</b>
+            <span style="font-variant-numeric: tabular-nums"><span style="color: #4A5468">70 → </span><b style="font-size: 18px">79</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 9</span></span>
+          </div>
+          <svg viewBox="0 0 240 64" width="100%" height="64" role="img" aria-label="태도·언어 점수 흐름 70, 72, 73, 75, 76, 78, 79점, 학과 평균 76점">
+            <line x1="0" x2="240" y1="20.6" y2="20.6" stroke="#B8C0CC" stroke-width="1" stroke-dasharray="4 4"></line>
+            <polyline points="8.0,26.8 45.3,24.7 82.7,23.7 120.0,21.6 157.3,20.6 194.7,18.5 232.0,17.4" fill="none" stroke="#2F4B8A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+            <circle cx="232.0" cy="17.4" r="4" fill="#2F4B8A"></circle>
+          </svg>
+          <small style="font-size: 12px; color: #626B7A">점선 = 학과 최근 평균 76점 · 학과보다 3점 높음</small>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+            <b style="font-size: 15px">전달력</b>
+            <span style="font-variant-numeric: tabular-nums"><span style="color: #4A5468">54 → </span><b style="font-size: 18px">73</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 19</span></span>
+          </div>
+          <svg viewBox="0 0 240 64" width="100%" height="64" role="img" aria-label="전달력 점수 흐름 54, 58, 60, 64, 66, 70, 73점, 학과 평균 70점">
+            <line x1="0" x2="240" y1="26.8" y2="26.8" stroke="#B8C0CC" stroke-width="1" stroke-dasharray="4 4"></line>
+            <polyline points="8.0,43.4 45.3,39.3 82.7,37.2 120.0,33.0 157.3,31.0 194.7,26.8 232.0,23.7" fill="none" stroke="#2F4B8A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+            <circle cx="232.0" cy="23.7" r="4" fill="#2F4B8A"></circle>
+          </svg>
+          <small style="font-size: 12px; color: #626B7A">점선 = 학과 최근 평균 70점 · 학과보다 3점 높음</small>
+        </div>
+      
+        <div style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+            <b style="font-size: 15px">표정·시선</b>
+            <span style="font-variant-numeric: tabular-nums"><span style="color: #4A5468">60 → </span><b style="font-size: 18px">72</b> <span style="font-size: 12.5px; font-weight: 700; color: #2E7D4F">▲ 12</span></span>
+          </div>
+          <svg viewBox="0 0 240 64" width="100%" height="64" role="img" aria-label="표정·시선 점수 흐름 60, 63, 66, 69, 72점, 학과 평균 72점">
+            <line x1="0" x2="240" y1="24.7" y2="24.7" stroke="#B8C0CC" stroke-width="1" stroke-dasharray="4 4"></line>
+            <polyline points="8.0,37.2 82.7,34.1 120.0,31.0 194.7,27.8 232.0,24.7" fill="none" stroke="#2F4B8A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></polyline>
+            <circle cx="232.0" cy="24.7" r="4" fill="#2F4B8A"></circle>
+          </svg>
+          <small style="font-size: 12px; color: #626B7A">점선 = 학과 최근 평균 72점 · 학과와 같음</small>
+        </div>
+      
+    </section>
+
+    <section style="background: #FFFFFF; border: 1px solid #E4E7EC; border-radius: 14px; padding: 18px 20px">
+      <h2 style="margin: 0 0 10px; font-size: 16px">연습별 역량 점수</h2>
+      <div style="overflow-x: auto">
+        <div style="min-width: 900px; display: flex; flex-direction: column; font-variant-numeric: tabular-nums">
+          <div style="display: grid; grid-template-columns: 70px minmax(150px, 1.4fr) 64px repeat(7, minmax(0, 1fr)); gap: 6px; font-size: 12px; font-weight: 600; color: #626B7A; padding: 0 0 6px; border-bottom: 1px solid #E4E7EC">
+            <span>날짜</span><span>분야 · 기업</span><span style="text-align: right">종합</span>
+            <span style="text-align: right">내용</span><span style="text-align: right">구조</span><span style="text-align: right">구체성</span><span style="text-align: right">분량</span><span style="text-align: right">태도·언어</span><span style="text-align: right">전달력</span><span style="text-align: right">표정·시선</span>
+          </div>
+          
+            <div style="display: grid; grid-template-columns: 70px minmax(150px, 1.4fr) 64px repeat(7, minmax(0, 1fr)); gap: 6px; padding: 9px 0; border-bottom: 1px solid #F0F2F5; align-items: center">
+              <span style="color: #4A5468">9/08</span>
+              <span>공학 기술 면접</span>
+              <b style="text-align: right">52</b>
+              <span style="text-align: right; color: #B54708">55</span><span style="text-align: right; color: #B54708">48</span><span style="text-align: right; color: #B54708">50</span><span style="text-align: right; color: #1B2230">66</span><span style="text-align: right; color: #1B2230">70</span><span style="text-align: right; color: #B54708">54</span><span style="text-align: right; color: #1B2230">60</span>
+            </div>
+          
+            <div style="display: grid; grid-template-columns: 70px minmax(150px, 1.4fr) 64px repeat(7, minmax(0, 1fr)); gap: 6px; padding: 9px 0; border-bottom: 1px solid #F0F2F5; align-items: center">
+              <span style="color: #4A5468">9/22</span>
+              <span>공학 기술 면접</span>
+              <b style="text-align: right">57</b>
+              <span style="text-align: right; color: #B54708">58</span><span style="text-align: right; color: #B54708">52</span><span style="text-align: right; color: #B54708">52</span><span style="text-align: right; color: #1B2230">70</span><span style="text-align: right; color: #1B2230">72</span><span style="text-align: right; color: #B54708">58</span><span style="text-align: right; color: #626B7A">–</span>
+            </div>
+          
+            <div style="display: grid; grid-template-columns: 70px minmax(150px, 1.4fr) 64px repeat(7, minmax(0, 1fr)); gap: 6px; padding: 9px 0; border-bottom: 1px solid #F0F2F5; align-items: center">
+              <span style="color: #4A5468">10/06</span>
+              <span>기업 맞춤 · ○○전자</span>
+              <b style="text-align: right">61</b>
+              <span style="text-align: right; color: #1B2230">62</span><span style="text-align: right; color: #B54708">58</span><span style="text-align: right; color: #B54708">51</span><span style="text-align: right; color: #1B2230">72</span><span style="text-align: right; color: #1B2230">73</span><span style="text-align: right; color: #1B2230">60</span><span style="text-align: right; color: #1B2230">63</span>
+            </div>
+          
+            <div style="display: grid; grid-template-columns: 70px minmax(150px, 1.4fr) 64px repeat(7, minmax(0, 1fr)); gap: 6px; padding: 9px 0; border-bottom: 1px solid #F0F2F5; align-items: center">
+              <span style="color: #4A5468">10/20</span>
+              <span>공학 기술 면접</span>
+              <b style="text-align: right">65</b>
+              <span style="text-align: right; color: #1B2230">66</span><span style="text-align: right; color: #1B2230">63</span><span style="text-align: right; color: #B54708">55</span><span style="text-align: right; color: #1B2230">71</span><span style="text-align: right; color: #1B2230">75</span><span style="text-align: right; color: #1B2230">64</span><span style="text-align: right; color: #1B2230">66</span>
+            </div>
+          
+            <div style="display: grid; grid-template-columns: 70px minmax(150px, 1.4fr) 64px repeat(7, minmax(0, 1fr)); gap: 6px; padding: 9px 0; border-bottom: 1px solid #F0F2F5; align-items: center">
+              <span style="color: #4A5468">11/03</span>
+              <span>기업 맞춤 · ○○전자</span>
+              <b style="text-align: right">68</b>
+              <span style="text-align: right; color: #1B2230">68</span><span style="text-align: right; color: #1B2230">66</span><span style="text-align: right; color: #B54708">57</span><span style="text-align: right; color: #1B2230">74</span><span style="text-align: right; color: #1B2230">76</span><span style="text-align: right; color: #1B2230">66</span><span style="text-align: right; color: #626B7A">–</span>
+            </div>
+          
+            <div style="display: grid; grid-template-columns: 70px minmax(150px, 1.4fr) 64px repeat(7, minmax(0, 1fr)); gap: 6px; padding: 9px 0; border-bottom: 1px solid #F0F2F5; align-items: center">
+              <span style="color: #4A5468">11/17</span>
+              <span>인성 면접</span>
+              <b style="text-align: right">73</b>
+              <span style="text-align: right; color: #1B2230">71</span><span style="text-align: right; color: #1B2230">70</span><span style="text-align: right; color: #B54708">58</span><span style="text-align: right; color: #1B2230">76</span><span style="text-align: right; color: #1B2230">78</span><span style="text-align: right; color: #1B2230">70</span><span style="text-align: right; color: #1B2230">69</span>
+            </div>
+          
+            <div style="display: grid; grid-template-columns: 70px minmax(150px, 1.4fr) 64px repeat(7, minmax(0, 1fr)); gap: 6px; padding: 9px 0; border-bottom: 1px solid #F0F2F5; align-items: center">
+              <span style="color: #4A5468">12/01</span>
+              <span>기업 맞춤 · ○○전자</span>
+              <b style="text-align: right">78</b>
+              <span style="text-align: right; color: #1B2230">74</span><span style="text-align: right; color: #1B2230">72</span><span style="text-align: right; color: #1B2230">61</span><span style="text-align: right; color: #1B2230">77</span><span style="text-align: right; color: #1B2230">79</span><span style="text-align: right; color: #1B2230">73</span><span style="text-align: right; color: #1B2230">72</span>
+            </div>
+          
+        </div>
+      </div>
+      <p style="margin: 10px 0 0; font-size: 12.5px; color: #626B7A">– = 그 연습에서 재지 않음 (카메라를 끄면 표정·시선이 비어요). 줄을 누르면 문항별 답변이 보여요.</p>
+    </section>
+    <p style="margin: 0; font-size: 12.5px; color: #626B7A">이 화면의 숫자는 모두 예시예요.</p>
+  </main>
+</div>
+</div></section>
+<section class="board" id="report"><h2 class="board-title">③ 이용 보고서에 더할 '역량별 성장' 절</h2><div class="board-body">
+
+<div style="width: 980px; height: 1360px; box-sizing: border-box; padding: 28px; background: #F6F7F9; font-family: Pretendard, 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: #1F2329; font-size: 13.5px; line-height: 1.55">
+  <article style="background: #FFFFFF; border: 1px solid #E6E3DD; border-radius: 14px; padding: 32px 36px; display: flex; flex-direction: column; gap: 20px">
+    <header style="display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; border-bottom: 2px solid #1F2329; padding-bottom: 14px">
+      <div>
+        <p style="margin: 0 0 4px; font-size: 12px; font-weight: 700; color: #B23A14">ZAVAPASS · AI 모의면접</p>
+        <h1 style="margin: 0; font-size: 22px">이용 보고서 · 2026학년도 2학기 (9~2월)</h1>
+        <p style="margin: 6px 0 0; font-size: 12px; color: #5F646B">기간 2026.09.01 ~ 2026.12.03 · 비교 지난 학기 · 범위 전체 학과 · 테스트 계정 제외</p>
+      </div>
+      <p style="margin: 0; font-size: 11.5px; color: #5F646B; text-align: right; white-space: nowrap">만든 날 2026.12.03<br>만든 사람 [담당자 이름]</p>
+    </header>
+
+    <p style="margin: 0; background: #F3F2EF; color: #4A4F56; border-radius: 8px; padding: 8px 12px; font-size: 12.5px">… 앞 절: 한눈에 보기 · 학과별 이용 · 분야별 연습 · 점수 분포 · 많이 연습한 기업 (지금 보고서 그대로) …</p>
+
+    <section style="display: flex; flex-direction: column; gap: 12px; outline: 2px dashed #2F4B8A; outline-offset: 10px; border-radius: 4px">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <h2 style="margin: 0; font-size: 14.5px; padding-left: 9px; border-left: 3px solid #B23A14">역량별 성장</h2>
+        <span style="font-size: 11px; font-weight: 700; color: #FFFFFF; background: #2F4B8A; border-radius: 999px; padding: 1px 8px">새로 더하는 절</span>
+      </div>
+      <div style="background: #F7F6F3; border-radius: 10px; padding: 12px 16px">
+        <p style="margin: 3px 0">이 기간 두 번 이상 연습한 학생 <b>86명</b>의 종합 점수가 처음 연습 평균 62점에서 최근 연습 평균 <b>71점</b>으로 <b>9점</b> 올랐어요.</p>
+        <p style="margin: 3px 0"><b>64명(74%)</b>의 점수가 올랐고, 가장 많이 오른 역량은 <b>구조</b>(▲ 12점), 가장 덜 오른 역량은 <b>구체성</b>(▲ 3점)이에요.</p>
+        <p style="margin: 3px 0">지난 학기에 비교한 학생 52명은 평균 6점 올랐어요.</p>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+        <div style="border: 1px solid #E6E3DD; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11.5px; color: #5F646B">비교한 학생</span><b style="font-size: 21px">86명</b><small style="font-size: 11px; color: #5F646B">연습한 학생의 69%</small></div>
+        <div style="border: 1px solid #E6E3DD; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11.5px; color: #5F646B">종합 점수 변화</span><b style="font-size: 21px">62 → 71점</b><small style="font-size: 11.5px; font-weight: 700; color: #1F7A45">▲ 9점 (지난 학기 ▲ 6점)</small></div>
+        <div style="border: 1px solid #E6E3DD; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11.5px; color: #5F646B">점수가 오른 학생</span><b style="font-size: 21px">64명</b><small style="font-size: 11px; color: #5F646B">비교한 학생의 74%</small></div>
+        <div style="border: 1px solid #E6E3DD; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11.5px; color: #5F646B">60점 미만 → 70점 이상</span><b style="font-size: 21px">21명</b><small style="font-size: 11px; color: #5F646B">처음 60점 미만이던 학생 33명 중</small></div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px">
+        <div>
+          <h3 style="margin: 0 0 8px; font-size: 12.5px; color: #55555C">역량별 처음 → 최근 (100점)</h3>
+          <div style="display: flex; flex-direction: column; font-size: 12.5px; font-variant-numeric: tabular-nums">
+            <div style="display: grid; grid-template-columns: 74px 44px 44px 58px 52px; gap: 6px; background: #F3F2EF; font-weight: 600; color: #4A4F56; padding: 7px 8px"><span>역량</span><span style="text-align: right">처음</span><span style="text-align: right">최근</span><span style="text-align: right">변화</span><span style="text-align: right">학생</span></div>
+            
+              <div style="display: grid; grid-template-columns: 74px 44px 44px 58px 52px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><span>내용</span><span style="text-align: right">64</span><b style="text-align: right">72</b><span style="text-align: right; font-weight: 700; color: #1F7A45">▲ 8</span><span style="text-align: right; color: #4A4F56">86명</span></div>
+            
+              <div style="display: grid; grid-template-columns: 74px 44px 44px 58px 52px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><span>구조</span><span style="text-align: right">58</span><b style="text-align: right">70</b><span style="text-align: right; font-weight: 700; color: #1F7A45">▲ 12</span><span style="text-align: right; color: #4A4F56">86명</span></div>
+            
+              <div style="display: grid; grid-template-columns: 74px 44px 44px 58px 52px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><span>구체성</span><span style="text-align: right">55</span><b style="text-align: right">58</b><span style="text-align: right; font-weight: 700; color: #1F7A45">▲ 3</span><span style="text-align: right; color: #4A4F56">86명</span></div>
+            
+              <div style="display: grid; grid-template-columns: 74px 44px 44px 58px 52px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><span>분량</span><span style="text-align: right">70</span><b style="text-align: right">75</b><span style="text-align: right; font-weight: 700; color: #1F7A45">▲ 5</span><span style="text-align: right; color: #4A4F56">86명</span></div>
+            
+              <div style="display: grid; grid-template-columns: 74px 44px 44px 58px 52px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><span>태도·언어</span><span style="text-align: right">72</span><b style="text-align: right">77</b><span style="text-align: right; font-weight: 700; color: #1F7A45">▲ 5</span><span style="text-align: right; color: #4A4F56">86명</span></div>
+            
+              <div style="display: grid; grid-template-columns: 74px 44px 44px 58px 52px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><span>전달력</span><span style="text-align: right">61</span><b style="text-align: right">69</b><span style="text-align: right; font-weight: 700; color: #1F7A45">▲ 8</span><span style="text-align: right; color: #4A4F56">79명</span></div>
+            
+              <div style="display: grid; grid-template-columns: 74px 44px 44px 58px 52px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><span>표정·시선</span><span style="text-align: right">66</span><b style="text-align: right">71</b><span style="text-align: right; font-weight: 700; color: #1F7A45">▲ 5</span><span style="text-align: right; color: #4A4F56">61명</span></div>
+            
+          </div>
+        </div>
+        <div>
+          <h3 style="margin: 0 0 8px; font-size: 12.5px; color: #55555C">학과별 종합 점수 변화</h3>
+          <div style="display: flex; flex-direction: column; font-size: 12.5px; font-variant-numeric: tabular-nums">
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 74px 82px; gap: 6px; background: #F3F2EF; font-weight: 600; color: #4A4F56; padding: 7px 8px"><span>학과</span><span style="text-align: right">학생</span><span style="text-align: right">처음 → 최근</span><span>많이 오른 역량</span></div>
+            
+              <div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 74px 82px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><b>컴퓨터공학과</b><span style="text-align: right">20</span><span style="text-align: right">63 → <b>73</b></span><span>구조 ▲ 15</span></div>
+            
+              <div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 74px 82px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><b>경영학과</b><span style="text-align: right">18</span><span style="text-align: right">64 → <b>72</b></span><span>구조 ▲ 12</span></div>
+            
+              <div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 74px 82px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><b>간호학과</b><span style="text-align: right">15</span><span style="text-align: right">61 → <b>71</b></span><span>구조 ▲ 13</span></div>
+            
+              <div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 74px 82px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><b>심리학과</b><span style="text-align: right">14</span><span style="text-align: right">62 → <b>70</b></span><span>구조 ▲ 11</span></div>
+            
+              <div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 74px 82px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><b>행정학과</b><span style="text-align: right">12</span><span style="text-align: right">61 → <b>68</b></span><span>구조 ▲ 10</span></div>
+            
+              <div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 74px 82px; gap: 6px; padding: 7px 8px; border-bottom: 1px solid #EEECE8"><b>국어국문학과</b><span style="text-align: right">7</span><span style="text-align: right">63 → <b>68</b></span><span>구조 ▲ 8</span></div>
+            
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) 44px 74px 82px; gap: 6px; padding: 7px 8px; background: #FAF9F7; border-top: 1px solid #CFCCC6; font-weight: 700"><span>합계</span><span style="text-align: right">86</span><span style="text-align: right">62 → 71</span><span>구조</span></div>
+          </div>
+        </div>
+      </div>
+      <p style="margin: 0; font-size: 12.5px; background: #F2F8F4; color: #1F4D33; border-radius: 8px; padding: 8px 12px">다음 학기 지도 제안: 모든 학과에서 <b>구체성</b>이 가장 낮아요(54~61점). 답변에 숫자·기간·본인 역할을 넣는 연습 과제를 권해요.</p>
+    </section>
+
+    <footer style="padding-top: 10px; border-top: 1px solid #E6E3DD; font-size: 11px; color: #5F646B">역량별 성장: 기간 안에 두 번 이상 연습한 학생의 첫 연습과 마지막 연습을 비교했어요. 역량 점수는 답변마다 AI 채점이 남긴 항목 점수의 평균이고, 꼬리질문은 빼요. 전달력은 목소리를 잰 연습만, 표정·시선은 카메라를 켠 연습만 셌어요. 이 시안의 숫자는 모두 예시예요.</footer>
+  </article>
+</div>
+</div></section>
+</body>
+</html>
