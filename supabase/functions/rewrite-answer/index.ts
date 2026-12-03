@@ -1,4 +1,4 @@
-// 2026-11-04 클론(yiuraowvnadqdrnysdce) 전용 · rewrite-answer: 학생 답변을 "같은 학생이 그대로 말할 수 있는" 더 좋은 답변으로 고쳐 씀
+// 2026-11-04 클론 전용 (지금은 클론2 dofmvcvulvxzeclvvfoi에만 배포 · 2026-12-03 고침) · rewrite-answer: 학생 답변을 "같은 학생이 그대로 말할 수 있는" 더 좋은 답변으로 고쳐 씀
 // grade-answer와 같은 로그인·승인·AI 횟수 확인을 씀. 하루에 한 번만 횟수로 셈(interview_id = rewrite-날짜)
 // 요청: { question, answer, feedback?, field?, field_id?, qtype?, company_id?, company_seq?, purpose?, job_role?, major_dept? }
 // 응답: { rewrite: "고친 답변", points: ["무엇을 왜 고쳤는지", ...] }

@@ -49,14 +49,23 @@ console.log('[1] 인사 영상(s0) 끝 → 질문 말하는 영상(t0)');
   ok(!vids.s0.has('on') && !vids.s0.has('was'), '인사 영상은 바로 꺼짐 — 아래에 남지 않음 (두 얼굴이 비치지 않게)');
   ok(vids.idle.has('base'), '같은 자세의 듣는 영상은 맨 아래 그대로');
   timers.forEach(t => t.f());
-  ok(vids.s0.paused && !vids.s0.has('was'), '잠시 뒤 인사 영상은 멈춤 (계속 돌며 힘을 쓰지 않음)'); }
+  ok(vids.s0.paused && !vids.s0.has('was'), '잠시 뒤 인사 영상은 멈춤 (계속 돌며 힘을 쓰지 않음)');
+  ok(vids.s0.currentTime === 0, '인사 영상(대본 영상)은 자리를 옮기지 않음 (말하는 영상만)'); }
 
 console.log('[2] 말이 끝남 → 듣는 영상');
 { const { Lp, vids, ctx, timers } = mk({ sync: false });
   Lp.cur = 't0'; vids.s0.classList.remove('on'); vids.t0.classList.add('on'); vids.t0.paused = false;
   ctx.ImvLip.on = false; Lp.pick();
   ok(Lp.cur === 'idle' && !vids.t0.has('on') && !vids.t0.has('was'), '말하는 영상은 바로 꺼지고 듣는 영상만');
-  timers.forEach(t => t.f()); ok(vids.t0.paused, '말하는 영상은 멈춤'); }
+  vids.t0.currentTime = 7.3; timers.forEach(t => t.f()); ok(vids.t0.paused, '말하는 영상은 멈춤');
+  ok(vids.t0.currentTime === 0.6, '멈춘 말하는 영상은 다음에 틀 자리(0.6초)로 미리 옮겨 둠 — 다음 질문 때 지난 장면이 잠깐 보이지 않게'); }
+{ const { Lp, vids, ctx, timers } = mk({ sync: false });   // 2026-12-03 꺼진 지 0.45초 안에 같은 사람이 다시 말함 → 옮기지 않음
+  Lp.cur = 't0'; vids.s0.classList.remove('on'); vids.t0.classList.add('on'); vids.t0.paused = false; vids.t0.currentTime = 7.3;
+  ctx.ImvLip.on = false; Lp.pick(); ctx.ImvLip.on = true; Lp.pick(); timers.forEach(t => t.f());
+  ok(Lp.cur === 't0' && !vids.t0.paused, '곧바로 다시 말하면 멈추지 않음 (0.45초 뒤 처리는 지금 말하는 영상을 건드리지 않음)'); }
+{ const { Lp, vids, ctx, timers } = mk({ sync: false, t0: { dur: 2 } });
+  Lp.cur = 't0'; vids.s0.classList.remove('on'); vids.t0.classList.add('on'); vids.t0.paused = false; vids.t0.currentTime = 1.5;
+  ctx.ImvLip.on = false; Lp.pick(); timers.forEach(t => t.f()); ok(vids.t0.currentTime === 0, '아주 짧은 말하는 영상은 처음(0초)으로'); }
 
 console.log('[3] 안 좋은 상황');
 { const { Lp, vids } = mk({ t0: { ready: false } });

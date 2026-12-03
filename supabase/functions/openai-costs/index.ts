@@ -1,4 +1,4 @@
-// 운영 ZAVAPASS에서 읽어 온 원본 (2026-11-03, 읽기만). 클론(yiuraowvnadqdrnysdce)에만 배포
+// 운영 ZAVAPASS에서 읽어 온 원본 (2026-11-03, 읽기만). 클론2(dofmvcvulvxzeclvvfoi)에만 배포 (2026-12-03 예전 클론 주소를 클론2로 고침)
 // StenoTalk AI · openai-costs Edge Function (OpenAI 사용 금액 조회, 2026-10-07)
 // ------------------------------------------------------------
 // 관리자 화면 "AI·음성 설정 → AI 설정"의 "OpenAI 잔액·사용 금액" 카드가 부릅니다.

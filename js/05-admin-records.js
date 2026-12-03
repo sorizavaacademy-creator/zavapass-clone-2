@@ -959,7 +959,8 @@ const HistoryPage = {
     const sel = document.getElementById('hp-f'); if(sel) sel.onchange = ()=>{ this.f = sel.value; this.render(); }; },
   /* 2026-11-17 세션 삭제: 학생이 자기 면접 기록을 직접 지움 (답변은 기록과 함께 지워지고, 그 면접의 '다시 답하기' 기록도 지움) */
   async _wipe(ids){ const uid = state.currentUser && state.currentUser.id; if(!uid || !ids.length) return 0;
-    try{ await sb.from('answer_retries').delete().eq('user_id', uid).in('record_id', ids); }catch(e){ console.warn('[다시 답하기 기록 지우기]', e); }
+    // 2026-12-03 supabase-js 는 실패해도 오류를 던지지 않음 → 결과(error)를 봄
+    try{ const { error: re } = await sb.from('answer_retries').delete().eq('user_id', uid).in('record_id', ids); if(re) console.warn('[다시 답하기 기록 지우기]', re); }catch(e){ console.warn('[다시 답하기 기록 지우기]', e); }
     const { data, error } = await sb.from('interview_records').delete().eq('user_id', uid).in('id', ids).select('id');
     if(error) throw error;
     const gone = new Set((data || []).map(x=>String(x.id)));
@@ -979,9 +980,10 @@ const HistoryPage = {
     if(!confirm('정말 모두 지울까요? 이 작업은 취소할 수 없어요.')) return;
     try{ const { data, error, partial } = await sbAll(()=>sb.from('interview_records').select('id').eq('user_id', uid).order('id'), 20000); if(error) throw error;   // 2026-12-02 1,000건이 넘어도 끝까지
       const ids = (data || []).map(x=>x.id); let n = 0; for(let i = 0; i < ids.length; i += 100) n += await this._wipe(ids.slice(i, i + 100));
-      try{ await sb.from('answer_retries').delete().eq('user_id', uid); }catch(_){}
+      // 2026-12-03 다시 답한 기록을 못 지웠는데 '모두 지웠어요'로 보이던 것: 결과(error)를 보고 남았으면 알림
+      let reLeft = false; try{ const { error: re } = await sb.from('answer_retries').delete().eq('user_id', uid); if(re){ reLeft = true; console.warn('[다시 답하기 기록 모두 지우기]', re); } }catch(e){ reLeft = true; console.warn('[다시 답하기 기록 모두 지우기]', e); }
       state.historyRecords = [];
-      showToast(partial || n < ids.length ? `면접 기록 ${n}건을 지웠어요. 남은 기록이 있으니 잠시 뒤 다시 지워 주세요.` : n ? `면접 기록 ${n}건을 모두 지웠어요.` : '지울 기록이 없어요.', partial || n < ids.length ? 'warn' : 'ok'); this.f = ''; this.render(); try{ renderDashboard(); }catch(_){}
+      showToast(partial || n < ids.length ? `면접 기록 ${n}건을 지웠어요. 남은 기록이 있으니 잠시 뒤 다시 지워 주세요.` : reLeft ? `면접 기록 ${n}건을 지웠어요. 다시 답한 기록 일부를 지우지 못했으니 잠시 뒤 다시 지워 주세요.` : n ? `면접 기록 ${n}건을 모두 지웠어요.` : '지울 기록이 없어요.', partial || n < ids.length || reLeft ? 'warn' : 'ok'); this.f = ''; this.render(); try{ renderDashboard(); }catch(_){}
     }catch(e){ showToast('지우지 못했어요. ' + friendlyErr(e), 'warn'); } }
 };
 function openAllHistory(){

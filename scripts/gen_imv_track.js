@@ -37,7 +37,8 @@ for (const [k, o] of Object.entries(M)) {
   if (n < 2 || miss / n > 0.3) { warn.push(`${k}: 얼굴을 못 찾은 장면이 많음 (${miss}/${n}) → 뺌`); continue; }
   out.w = out.w || o.w; out.h = out.h || o.h;
   if (o.w !== out.w || o.h !== out.h) { warn.push(`${k}: 영상 크기가 다름 ${o.w}x${o.h} → 뺌`); continue; }
-  const st = n > 1 ? r2(o.s[1][0] - o.s[0][0]) : 0.1;
+  // 2026-12-03 간격을 소수 둘째 자리로 줄이면 1/30초가 0.03초가 돼 시각이 10% 밀림 → 잰 값의 간격(step)을 그대로 씀
+  const st = typeof o.step === 'number' && o.step > 0 ? +o.step.toFixed(6) : n > 1 ? +(o.s[1][0] - o.s[0][0]).toFixed(4) : 0.1;
   const x = med3(fill(o.s.map(r => r[1] == null ? null : r[1] * o.w))).map(r1);
   const y = med3(fill(o.s.map(r => r[1] == null ? null : r[2] * o.h))).map(r1);
   const row = { d: o.dur, st, x, y };

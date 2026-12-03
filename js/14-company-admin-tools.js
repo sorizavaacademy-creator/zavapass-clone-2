@@ -642,7 +642,7 @@ const TcLive = {
     try{ localStorage.setItem(this.KEY, at); }catch(_){}
     this.remoteSeen = at; this.setBadge(0);
     try{ const tb = document.getElementById('tts-tab-badge'); if(tb){ tb.textContent = ''; tb.style.display = 'none'; } }catch(_){}
-    try{ if(state.currentUser && state.currentUser.isAdmin) sb.from('app_settings').upsert({ key: this.remoteKey(), value: { at }, updated_at: at }).then(()=>{}, ()=>{}); }catch(_){}
+    try{ if(state.currentUser && state.currentUser.isAdmin) sb.from('app_settings').upsert({ key: this.remoteKey(), value: { at }, updated_at: at }).then(r=>{ if(r && r.error) console.warn('[목소리 사용 내역 읽음 표시 저장]', r.error); }, e=>console.warn('[목소리 사용 내역 읽음 표시 저장]', e)); }catch(_){}   // 2026-12-03 결과(error)를 봄
   },
   setBadge(n){ ['tts-nav-badge','tcl-new-badge'].forEach(id=>{ const b = document.getElementById(id); if(b){ b.textContent = n > 99 ? '99+' : String(n); b.style.display = n ? '' : 'none'; } }); },
   /** 관리자 화면을 열 때: 새로 즉석으로 읽은 문장 수만 가볍게 세어 '설정' 메뉴에 배지 */

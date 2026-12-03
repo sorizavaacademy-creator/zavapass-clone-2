@@ -398,7 +398,9 @@ const ImvLoop = {
     if(want){ const v = this.vids[want]; if(sk) this.follow(v, true); else { if(want !== 'idle' && !resume){ try{ v.currentTime = this.isTalk(want) ? this.talkStart(v) : 0; }catch(_){} } if(this.isTalk(want)) this.watchSeam(v); try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } }
     if(prev && this.vids[prev]) this.alClear(this.vids[prev]);
     if(want && want !== 'idle' && this.alCan()){ try{ this.alIn(prev, want); }catch(_){} }   // 2026-12-03 앞 영상 얼굴 자리에서 나타나 제자리로
-    if(prev && this.vids[prev]) setTimeout(()=>{ const v = this.vids && this.vids[prev]; if(!v) return; v.classList.remove('was'); if(this.cur !== prev && prev !== 'idle'){ try{ v.pause(); }catch(_){} } }, 450);
+    // 2026-12-03 꺼진 말하는 영상은 다음에 틀 자리(0.6초)로 미리 옮겨 둠: 두 번째 질문부터 영상이 켜지는 순간 지난번에 멈춘 장면(다른 자세)이
+    //   잠깐(장면 이동이 끝날 때까지) 보이고, 얼굴 자리 맞추기도 0.6초 장면 기준이라 어긋났음
+    if(prev && this.vids[prev]) setTimeout(()=>{ const v = this.vids && this.vids[prev]; if(!v) return; v.classList.remove('was'); if(this.cur !== prev && prev !== 'idle'){ try{ v.pause(); }catch(_){} if(this.isTalk(prev)){ try{ v.currentTime = this.talkStart(v); }catch(_){} } } }, 450);
   },
   /* 2026-11-24c 대본 영상(한 사람이 가운데 나오는 영상)과 두 사람이 앉은 듣는 영상을 바꿀 때 카메라가 옮겨 가듯 이어지게 함.
      예전에는 0.16초 동안 두 화면을 겹쳐 바꿔서, 자리에 앉은 사람과 가운데 크게 나온 사람이 잠깐 겹쳐 보였음.

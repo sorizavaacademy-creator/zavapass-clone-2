@@ -1,4 +1,4 @@
-// 운영 ZAVAPASS에서 읽어 온 원본 (2026-11-03, 읽기만). 클론(yiuraowvnadqdrnysdce)에만 배포
+// 운영 ZAVAPASS에서 읽어 온 원본 (2026-11-03, 읽기만). 클론2(dofmvcvulvxzeclvvfoi)에만 배포 (2026-12-03 예전 클론 주소를 클론2로 고침)
 // 2026-10-21g: { action: "subscription" } → 타입캐스트 요금제·이번 달 사용 크레딧 (회사 전체), 미리 듣기 글자 수는 tts_usage에 남김
 // ZAVAPASS · typecast-tts Edge Function (2026-10-20p) — 타입캐스트 목소리 비교용 (관리자 전용)
 // ------------------------------------------------------------

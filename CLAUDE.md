@@ -79,4 +79,5 @@
 - **운영 DB 보안 꾸러미**: `supabase/prod_security_2026-12-02/`. 사용자가 운영에서 `00_precheck`·`01_dry_run`을 실행해 결과를 주면 다음 단계 진행(운영 SQL은 직접 실행하지 않음).
 - **클론2에 서버 함수 일부 없음**: `speak-text`(목소리)·`grade-answer`(AI 채점) 등은 코드는 있으나 클론2에 배포·키 설정 전. 타입캐스트 키는 사용자가 나중에 등록함(먼저 권하지 않음). OpenAI 관련 작업은 보류.
 - **서버 쪽 허점**(고치기 전 반드시 먼저 물어봄): AI 횟수·승인 확인이 실패하거나 `interview_id`가 없으면 통과시킴(`grade-answer`·`followup-question`·`rewrite-answer` 등), AI 켜고 끄기(`AiSwitch`)는 화면에서만 적용, 가입하면 바로 모든 분야가 열림(`DEMO_AUTO_APPROVE`).
-- **정리 안 된 곳**: 결과를 안 보고 감싸기만 한 DB 쓰기(`05`·`13`·`14` 몇 곳), 코드가 안내하는 `supabase/sql/step*.sql` 파일이 없음, `docs/ai-voice-setup.md`·함수 첫 줄 주석이 예전 클론(`yiuraowvnadqdrnysdce`)을 가리킴, 날짜 기준(기기 시간·한국 시간·UTC)이 섞임, 꾸밈(CSS)이 js 안에 글로 들어간 곳(`IMV_CSS` 등), `00-core.js` 안의 큰 예시 데이터.
+- **정리 안 된 곳**: 코드가 안내하는 `supabase/sql/step*.sql` 파일이 없음, 날짜 기준(기기 시간·한국 시간·UTC)이 섞임, 꾸밈(CSS)이 js 안에 글로 들어간 곳(`IMV_CSS` 등), `00-core.js` 안의 큰 예시 데이터.
+- **정리한 것 (2026-12-03)**: 결과를 안 보던 DB 쓰기 6곳(`05`·`13`·`14`)이 이제 `{ error }`를 봄(시험 `test_db_write_errors.js`). `docs/ai-voice-setup.md`·서버 함수 첫 줄이 클론2를 가리킴. `supabase/clone/0xx.sql` 첫 줄의 예전 클론 주소는 만든 때 기록(`supabase/clone/README.md`).

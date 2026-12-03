@@ -194,7 +194,9 @@ const PracticeKit = {
     btn.disabled = false; btn.textContent = '다시 채점하기';
     this._last = { answer: ans, score, feedback: fb, axes };
     if(o.daily){ try{ DailyQ.done(score); }catch(_){} }   // 2026-11-10 오늘의 질문 완료 기록
-    try{ await sb.from('answer_retries').insert({ record_id: o.recordId || null, question: this.qn(o.q), prev_answer: o.answer || null, prev_score: o.score != null ? o.score : null, answer: ans.slice(0, 4000), score, feedback: fb.slice(0, 4000), axes, graded_by: ai ? 'ai' : 'local' }); }catch(_){}
+    // 2026-12-03 저장 실패를 몰랐음(supabase-js 는 오류를 던지지 않음) → 결과(error)를 보고, 못 남겼으면 알림 (채점 결과는 이 화면에 그대로)
+    let rErr = null; try{ const { error } = await sb.from('answer_retries').insert({ record_id: o.recordId || null, question: this.qn(o.q), prev_answer: o.answer || null, prev_score: o.score != null ? o.score : null, answer: ans.slice(0, 4000), score, feedback: fb.slice(0, 4000), axes, graded_by: ai ? 'ai' : 'local' }); rErr = error || null; }catch(e){ rErr = e; }
+    if(rErr){ console.warn('[다시 답한 기록 저장]', rErr); try{ showToast('다시 답한 기록을 저장하지 못했어요. 결과는 이 화면에서 볼 수 있어요.', 'warn'); }catch(_){} }
     res.scrollIntoView({ block:'nearest', behavior:'smooth' });
   },
   /** ⑥ 무엇이 달라졌는지 한눈에: 항목 점수 차이 + 답변 글에서 새로 생긴 점(숫자·본인 행동·결과·결론 먼저) */
@@ -396,7 +398,8 @@ const PracticeKit = {
       if(error){ let msg = error.message || String(error); try{ const b = await error.context.json(); if(b && b.error === 'limit') msg = '오늘 쓸 수 있는 AI 횟수를 다 썼어요'; else if(b && b.error) msg = b.error; }catch(_){} throw new Error(msg); }
       if(!data || !data.rewrite) throw new Error('고친 답변을 받지 못했어요');
       r = { rewrite: data.rewrite, points: data.points || [] };
-      try{ await sb.from('answer_rewrites').upsert({ akey, question: this.qn(o.q), answer: ans.slice(0, 4000), rewrite: r.rewrite, points: r.points }, { onConflict:'user_id,akey' }); }catch(_){}
+      // 2026-12-03 저장 결과(error)를 봄 — 못 남겨도 고친 답변은 그대로 보여 줌(다음에 다시 만들 뿐)
+      try{ const { error } = await sb.from('answer_rewrites').upsert({ akey, question: this.qn(o.q), answer: ans.slice(0, 4000), rewrite: r.rewrite, points: r.points }, { onConflict:'user_id,akey' }); if(error) console.warn('[고친 답변 저장]', error); }catch(e){ console.warn('[고친 답변 저장]', e); }
     }
     this.rwCache.set(akey, r); return r;
   },
@@ -418,7 +421,7 @@ const PracticeKit = {
         if(error){ let msg = error.message || String(error); try{ const b = await error.context.json(); if(b && b.error === 'limit') msg = '오늘 쓸 수 있는 AI 횟수를 다 썼어요. 내일 다시 해 주세요.'; else if(b && b.error) msg = b.error; }catch(_){} return this.rwErr(msg); }
         if(!data || !data.rewrite) return this.rwErr('고친 답변을 받지 못했어요');
         r = { rewrite: data.rewrite, points: data.points || [] };
-        try{ await sb.from('answer_rewrites').upsert({ akey, question: this.qn(o.q), answer: ans.slice(0, 4000), rewrite: r.rewrite, points: r.points }, { onConflict:'user_id,akey' }); }catch(_){}
+        try{ const { error } = await sb.from('answer_rewrites').upsert({ akey, question: this.qn(o.q), answer: ans.slice(0, 4000), rewrite: r.rewrite, points: r.points }, { onConflict:'user_id,akey' }); if(error) console.warn('[고친 답변 저장]', error); }catch(e){ console.warn('[고친 답변 저장]', e); }   // 2026-12-03 결과(error)를 봄
       }catch(e){ return this.rwErr(e.message || String(e)); }
     }
     this.rwCache.set(akey, r);
@@ -861,7 +864,9 @@ const DailyQ = {
     PracticeKit.openRetry({ q: this.q.q, fresh: true, daily: true, title: `오늘의 질문${this.org ? ' · ' + this.org : ''}`, companyName: this.org || undefined, qbType: this.q.qtype || undefined });
   },
   async done(score){
-    try{ await sb.from('daily_q').upsert({ user_id: PracticeKit.uid(), day: this.day(), question: (this.q && this.q.q) || '', score: score == null ? null : score }); }catch(_){}
+    // 2026-12-03 저장 결과(error)를 봄 — 못 남기면 오늘 한 것으로 표시되지 않으니 알림
+    let dErr = null; try{ const { error } = await sb.from('daily_q').upsert({ user_id: PracticeKit.uid(), day: this.day(), question: (this.q && this.q.q) || '', score: score == null ? null : score }); dErr = error || null; }catch(e){ dErr = e; }
+    if(dErr){ console.warn('[오늘의 질문 완료 저장]', dErr); try{ showToast('오늘의 질문 완료를 저장하지 못했어요. 잠시 뒤 다시 해 주세요.', 'warn'); }catch(_){} }
     this.render();
   },
 };

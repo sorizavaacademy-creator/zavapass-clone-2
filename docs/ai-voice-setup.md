@@ -1,7 +1,9 @@
 # AI 면접관·타입캐스트 목소리 연결 안내 (클론 전용)
 
-이 문서는 **클론 Supabase 프로젝트 ZAVAPASS-clone (`yiuraowvnadqdrnysdce`)** 에 AI 면접관(꼬리질문·채점·종합 의견)과
+이 문서는 **클론2 Supabase 프로젝트 ZAVAPASS-clone-2 (`dofmvcvulvxzeclvvfoi`)** 에 AI 면접관(꼬리질문·채점·종합 의견)과
 타입캐스트 면접관 목소리를 붙이는 순서입니다. 운영 프로젝트 ZAVAPASS(`aqkukxcjcbfxqfesmuva`)에는 아무것도 배포하거나 바꾸지 않습니다.
+
+> 2026-12-03 고침: 이 문서는 예전 클론(`yiuraowvnadqdrnysdce`)을 가리키고 있었음. 이 레포는 클론2만 쓰므로 아래 명령의 프로젝트도 클론2로 바꿈. 예전 클론에는 배포·키 설정을 하지 않습니다.
 
 ## 지금 준비된 것
 
@@ -28,13 +30,13 @@
 
 ## 순서
 
-1. **DB 준비** — 클론 DB에 `supabase/clone/012_ai_voice.sql` 적용 (이미 적용했으면 건너뜀).
-2. **키 넣기** — Supabase 대시보드 → 프로젝트 **ZAVAPASS-clone** → Edge Functions → Secrets 에서 위 표의 키를 추가.
-   (명령줄로 할 때: `supabase secrets set --project-ref yiuraowvnadqdrnysdce OPENAI_API_KEY=… TYPECAST_API_KEY=…`)
-3. **함수 배포** — 저장소 최상위에서, 반드시 클론 프로젝트로:
+1. **DB 준비** — 클론2 DB에 `supabase/clone/012_ai_voice.sql` 적용 (이미 적용했으면 건너뜀).
+2. **키 넣기** — Supabase 대시보드 → 프로젝트 **ZAVAPASS-clone-2** (주소에 `dofmvcvulvxzeclvvfoi`) → Edge Functions → Secrets 에서 위 표의 키를 추가.
+   (명령줄로 할 때: `supabase secrets set --project-ref dofmvcvulvxzeclvvfoi OPENAI_API_KEY=… TYPECAST_API_KEY=…`)
+3. **함수 배포** — 저장소 최상위에서, 반드시 클론2 프로젝트로:
    ```
    for f in followup-question grade-answer set-review intro-coach speak-text typecast-tts generate-audio openai-costs admin-set-password; do
-     supabase functions deploy "$f" --project-ref yiuraowvnadqdrnysdce --no-verify-jwt
+     supabase functions deploy "$f" --project-ref dofmvcvulvxzeclvvfoi --no-verify-jwt
    done
    ```
    운영과 같이 JWT 확인은 함수 안에서 직접 하므로 `--no-verify-jwt`로 배포합니다. `--project-ref`를 빼거나 다른 값을 넣지 마세요.

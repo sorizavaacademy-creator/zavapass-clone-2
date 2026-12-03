@@ -72,6 +72,12 @@ function gen(M) {
   ok(x && x.x.every(v => typeof v === 'number') && x.x[3] === 384, '몇 장면만 놓치면 앞뒤 값으로 채움'); }
 { const r = gen({ '2a/talk0': row(), '2a/idle@0': row({ w: 1920 }) });
   ok(r.file && !r.file.f['y2a-idle-720#0'] && /영상 크기가 다름/.test(r.out), '영상 크기가 다른 줄은 뺌'); }
+{ const n = 400, st = 1 / 30, M = { dur: 13.333, step: st, w: 1280, h: 720, s: Array.from({ length: n }, (_, i) => [+(i * st).toFixed(4), 0.3, 0.4, 88, 0.05]) };   // 2026-12-03 장면마다(30장/초) 잰 값
+  const r = gen({ '2a/talk0': M }), x = r.file && r.file.f['y2a-talk0-720#0'];
+  ok(x && Math.abs(x.st - 1 / 30) < 1e-5 && Math.abs(x.x.length * x.st - 13.333) < 0.05, '장면 간격 1/30초를 줄이지 않고 그대로 씀 (0.03초로 줄이면 시각이 10% 밀림): ' + (x && x.st)); }
+{ const M = row(); M.s = M.s.map(s => [s[0] / 3, ...s.slice(1)]); delete M.step; M.dur = 1.33;   // 간격(step)이 없는 예전 잰 값
+  const r = gen({ '2a/talk0': M }), x = r.file && r.file.f['y2a-talk0-720#0'];
+  ok(x && Math.abs(x.st - 0.0333) < 1e-4, '간격이 없는 예전 잰 값은 시각 차이로 구함 (소수 넷째 자리)'); }
 { const r = gen({ 'zz/talk0': row(), '2a/talk0': row() });
   ok(r.file && Object.keys(r.file.f).length === 1 && /zz\/talk0: imv-media.json 에 구성 없음/.test(r.out), '없는 구성 이름은 빼고 알려 줌'); }
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (_) {}
