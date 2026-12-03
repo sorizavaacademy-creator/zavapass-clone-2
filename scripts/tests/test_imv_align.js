@@ -10,7 +10,7 @@ const L = APP.split('\n');
 const { at } = finders(L);
 const P0 = at(l => l.startsWith('const ImvLoop = {'));
 const F2 = finders(L.slice(P0));
-const HEADS = ['  pick(){', '  off(){', '  SEAM:', '  isTalk(k){', '  talkStart(v){', '  talkWrap(v){', '  talkLoop(v){', '  watchSeam(v){', '  AL:', '  trackLoad(){', '  trackOk(j){', '  alCan(){', '  alBase(u){',
+const HEADS = ['  pick(){', '  off(){', '  SEAM:', '  isTalk(k){', '  talkStart(v){', '  talkWrap(v){', '  talkLoop(v){', '  talkCalm(v){', '  watchSeam(v){', '  AL:', '  trackLoad(){', '  trackOk(j){', '  alCan(){', '  alBase(u){',
   '  alRow(k, seat){', '  alSeat(k){', '  alAt(r, arr, t){', '  alFace(k, seat, t){', '  alMouth(k, t){', '  alShift(a, ta, b, tb, seat){', '  alClear(v){', '  alIn(prev, want){', '  alSettle(k){', '  alSlide(st){', '  alStop(resume){',
   '  alLive(st){', '  alCanLeave(k, want){', '  alLeave(st, want){', '  alLeft(st){'];
 const SRC = HEADS.map(h => F2.fnSrc(h).trim().replace(/,\s*$/, '')).join(',\n');
@@ -162,7 +162,7 @@ async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx
     clk.tick(420); ok(vids.t0.has('on') && vids.t0.currentTime === 1.05, '옮기는 중에는 "꺼진 영상 미리 옮겨 두기"(0.45초)가 건드리지 않음');
     a.onfinish();
     ok(!vids.t0.has('on') && vids.t0.paused && !Lp._lv && a.cancelled, '옮기기가 끝나면 앞사람 영상을 내림 (그 자리는 듣는 영상)');
-    ok(vids.t0.currentTime === 0.6, '내린 영상은 다음에 틀 자리(0.6초)로');
+    ok(vids.t0.currentTime === Lp.talkStart(vids.t0) && vids.t0.currentTime >= 0.6, '내린 영상은 다음에 틀 자리(talkStart, 0.6초 이후)로: ' + vids.t0.currentTime);
     ok(Lp.cur === 't1' && vids.t1.has('on') && !vids.t1.paused, '다음 사람 영상은 그대로'); }
   { const m = await ready({ two: true }); const { Lp, vids, ctx } = m; Lp.pick(); ok(Lp.cur === 't0', '(준비) 앞사람이 말하는 중'); vids.t0.currentTime = 0.65;
     m.clk.tick(400); ctx.L.imv.cur = 1; ctx.talkAt = 0; Lp.pick();
@@ -208,6 +208,31 @@ async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx
     ok(!threw && lp && lp.in >= 0.6 && lp.out <= 12.84, '기록 일부가 빈칸 → 오류 없이 빈칸이 아닌 장면에서 고름'); }
   { const m = await ready({ track: loopTrack() }); const { Lp, vids } = m; const lp0 = Lp.talkLoop(vids.t0); Lp._trk = null; const lp1 = Lp.talkLoop(vids.t0);
     ok(lp1 !== lp0 && lp1.in === 0.6, '기록이 바뀌면(없어짐) 다시 계산'); }
+
+  console.log('[7b] 말하는 영상 시작 자리 — 0.6초 뒤 가장 차분한 곳 (질문 시작 때마다 고개를 크게 끄덕이던 것)');
+  // 2026-12-03 0.6~1.0초에 고개를 30 숙였다 드는 영상: 첫 1초 동안 덜 움직이고 입을 다문 곳에서 시작
+  const nodTrack = (o = {}) => { const st = 1 / 30, n = Math.round(13.333 / st); const tr = JSON.parse(JSON.stringify(TRACK));
+    tr.f['y2a-talk0-720#0'] = { d: 13.333, st, x: Array.from({ length: n }, (_, i) => o.bad && i % 5 === 0 ? null : 640),
+      y: Array.from({ length: n }, (_, i) => { const t = i * st; return 300 + (t > 0.55 && t < 1.6 ? 30 * Math.sin((t - 0.55) / 1.05 * Math.PI) : 0) + (t >= 2.4 ? 6 * Math.sin(t * 9) : 0); }),
+      m: Array.from({ length: n }, (_, i) => o.open ? 0.3 : (i * st >= 1.9 && i * st < 2.0 ? 0.25 : 0.01)) }; return tr; };
+  const yIn = (tr, t, s) => { const r = tr.f['y2a-talk0-720#0']; let m = 0; const i0 = Math.round(t / r.st); for (let i = i0; i <= i0 + Math.round(s / r.st); i++) m = Math.max(m, Math.abs(r.y[i] - r.y[i0])); return m; };
+  { const tr = nodTrack(), m = await ready({ track: tr }); const { Lp, vids } = m; const t = Lp.talkStart(vids.t0);
+    ok(t >= 1.6 && t <= 2.4 && !(t >= 1.9 && t < 2.0), '고개를 끄덕이는 0.6~1.6초·입을 벌린 1.9초·움직이는 2.4초 뒤를 피해 차분한 곳에서 시작: ' + t);
+    ok(yIn(tr, t, 1) < yIn(tr, 0.6, 1) / 3 && yIn(tr, 0.6, 1) > 25, '첫 1초 동안 얼굴 오르내림 ' + yIn(tr, 0.6, 1).toFixed(1) + ' → ' + yIn(tr, t, 1).toFixed(1));
+    ok(Lp.talkStart(vids.t0) === t && vids.t0._ts && vids.t0._ts.t === t, '한 번 고르면 다시 계산하지 않음');
+    Lp.cur = 'idle'; Lp.pick(); ok(Lp.cur === 't0' && vids.t0.currentTime === t, '말 시작 → 고른 자리에서 틂');
+    ok(vids.t0.anims.length === 0, '얼굴 자리 맞추기(alIn)도 고른 장면 기준 (이 장면은 듣는 얼굴 자리와 같아 옮길 필요 없음)');
+    vids.t0.currentTime = 7; Lp.cur = 'idle'; Lp.alLeft({ k: 't0', v: vids.t0, stage: 'slide' }); ok(vids.t0.currentTime === t, '내린 뒤 다음 질문을 위해 옮겨 두는 자리도 같은 곳'); }
+  { const m = await ready({ track: null }); const { Lp, vids } = m; ok(Lp.talkStart(vids.t0) === 0.6, '기록 없음 → 예전처럼 0.6초'); }
+  { const m = await ready({ track: nodTrack() }); const { Lp, vids } = m; vids.t0.duration = 20; ok(Lp.talkStart(vids.t0) === 0.6, '영상 길이가 기록과 다름(영상만 바뀜) → 0.6초'); }
+  { const m = await ready({ track: nodTrack() }); const { Lp, vids } = m; vids.t0.duration = 2.5; ok(Lp.talkStart(vids.t0) === 0, '아주 짧은 영상 → 예전처럼 처음부터'); vids.t0.duration = NaN; ok(Lp.talkStart(vids.t0) === 0, '길이를 아직 모름 → 처음부터'); }
+  { const m = await ready({ track: nodTrack({ bad: true }) }); const { Lp, vids } = m; let threw = false, t = null; try { t = Lp.talkStart(vids.t0); } catch (_) { threw = true; }
+    ok(!threw && t >= 0.6 && t <= 2.6, '기록 일부가 빈칸 → 오류 없이 빈칸이 아닌 곳에서 고름: ' + t); }
+  { const m = await ready({ track: nodTrack() }); const { Lp, vids } = m; const t0 = Lp.talkStart(vids.t0); Lp._trk = null; ok(t0 > 0.6 && Lp.talkStart(vids.t0) === 0.6, '기록이 바뀌면(없어짐) 다시 계산 → 0.6초'); }
+  { const m = await ready({ track: nodTrack() }); const { Lp, vids } = m; Lp.alRow = () => { throw new Error('boom'); }; let threw = false, t = null; try { t = Lp.talkStart(vids.t0); } catch (_) { threw = true; }
+    ok(!threw && t === 0.6, '고르다 오류 → 0.6초로 그대로 진행'); }
+  { const m = await ready({ track: loopTrack() }); const { Lp, vids } = m; const t = Lp.talkStart(vids.t0), lp = Lp.talkLoop(vids.t0);
+    ok(t >= 0.6 && t <= 2.6 && lp.out > t + 6, '반복 자리(talkLoop)보다 앞에서 시작해 반복 전에 6초 넘게 말할 수 있음: ' + t + ' / 돌림 ' + lp.out.toFixed(2)); }
 
   console.log('[8] 화면 꾸밈 (IMV_CSS) — 툭 바뀌지 않게');
   // 2026-12-03 말하는 사람이 바뀌면 화면 전체가 23~86화소 밀렸음(확대 기준점 --sx 순간이동) · 사진 → 듣는 영상 때 회색 바탕이 비쳤음

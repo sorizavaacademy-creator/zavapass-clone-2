@@ -288,7 +288,7 @@ const ImvLoop = {
      → 말하는 영상은 0.6초부터 틀고, 끝나기 0.5초 전에 다시 0.6초로 돌림(이음새를 지나지 않음). 이음새가 없는 파일도 앞뒤 조금만 덜 쓰는 것이라 차이 없음 */
   SEAM: [0.6, 0.5],
   isTalk(k){ return /^t\d+$/.test(k || ''); },
-  talkStart(v){ const d = v && v.duration; return d > 3 ? this.SEAM[0] : 0; },   // 짧거나 길이를 아직 모르는 영상은 처음부터
+  talkStart(v){ const d = v && v.duration; if(!(d > 3)) return 0; let t = this.SEAM[0]; try{ const c = this.talkCalm(v); if(c != null && c >= t) t = c; }catch(_){} return t; },   // 짧거나 길이를 아직 모르는 영상은 처음부터 · 2026-12-03 0.6초 뒤 가장 차분한 곳(talkCalm)
   talkWrap(v){ const d = v && v.duration; if(!v || !(d > 3) || v.seeking) return false; const t = v.currentTime, lp = this.talkLoop(v);
     if(t >= lp.out || t < this.SEAM[0] - 0.05){ try{ v.currentTime = lp.adv && t >= lp.out ? lp.in + Math.min(0.2, t - lp.out) + lp.adv : lp.in; }catch(_){} return true; } return false; },   // 끝 이음새 직전 · 브라우저 반복으로 이미 처음에 돌아온 경우 둘 다
   /* 2026-12-03 질문이 12초보다 길면 말하는 도중 머리가 툭 튐: 끝 0.5초 전 → 0.6초로 돌리는 순간 두 장면의 얼굴 자리가 달랐음(영상 화소로 2~21, 평소 한 장면 사이 2~6)
@@ -303,6 +303,20 @@ const ImvLoop = {
         for(let i = i0; i <= i1; i++) for(let j = j1; j >= j0; j--){ if(!ok(i) || !ok(j) || (j - i) * st < 6) continue; const s = sc(j, i); if(!best || s < best.s) best = { s, i, j }; }
         if(best){ lp.out = best.j * st; lp.in = best.i * st; lp.adv = st; } } }catch(_){}
     v._lp = lp; return lp; },
+  /* 2026-12-03 질문을 시작할 때마다 면접관이 고개를 크게 끄덕이던 것: 말하는 영상을 늘 0.6초부터 틀었는데 그 자리가 영상마다 고개를 숙였다 드는 장면이라
+     첫 1초 동안 얼굴이 크게 오르내렸음(얼굴 자리 기록 최대 28, 큰 화면에서 약 40화소). 얼굴 자리 기록에서 0.6~2.6초 사이에 시작해
+     첫 1초 동안 얼굴이 시작 자리에서 가장 덜 벗어나고(움직인 길이도 적게), 입을 다물고 있고, 듣는 얼굴 자리와 가까운 곳을 골라 거기서 틂(영상마다 한 번만 계산). 기록이 없거나 영상 길이가 맞지 않으면 예전처럼 0.6초 */
+  talkCalm(v){ const d = v && v.duration; if(!(d > 3)) return null; if(v._ts && v._ts.d === d && v._ts.trk === this._trk) return v._ts.t; let t = null;
+    try{ const k = Object.keys(this.vids || {}).find(x=>this.vids[x] === v), r = k && this._trk ? this.alRow(k) : null, ir = r ? this.alRow('idle', this.alSeat(k)) : null;
+      if(r && ir && Math.abs(r.d - d) < 0.3){ const st = r.st, S = this.SEAM, w = Math.max(1, Math.round(1 / st)), num = x=>typeof x === 'number' && isFinite(x);
+        const med = a=>{ const s = a.filter(num).sort((p, q)=>p - q); return s.length ? s[s.length >> 1] : null; }, ix = med(ir.x), iy = med(ir.y);
+        const lo = Math.ceil(S[0] / st - 1e-9), hi = Math.min(Math.floor(Math.min(2.6, d - S[1] - 7) / st + 1e-9), r.x.length - 1 - w); let best = null;
+        if(ix != null && iy != null) for(let i = lo; i <= hi; i++){ let p = 0, far = 0, good = num(r.x[i]) && num(r.y[i]);
+          for(let j = i + 1; good && j <= i + w; j++){ if(!num(r.x[j]) || !num(r.y[j])){ good = false; break; } p += Math.hypot(r.x[j] - r.x[j - 1], r.y[j] - r.y[j - 1]); far = Math.max(far, Math.hypot(r.x[j] - r.x[i], r.y[j] - r.y[i])); }
+          if(!good) continue; const mo = Array.isArray(r.m) && num(r.m[i]) ? r.m[i] : 0, sc = far + 0.5 * p + 0.5 * Math.hypot(r.x[i] - ix, r.y[i] - iy) + 40 * mo;
+          if(!best || sc < best.sc - 1e-9) best = { i, sc }; }
+        if(best) t = +(best.i * st).toFixed(3); } }catch(_){ t = null; }
+    v._ts = { d, trk: this._trk, t }; return t; },
   /** 장면이 그려질 때마다 이음새 확인 (0.16초 간격 확인보다 정확). 멈춘 영상은 불리지 않아 힘을 쓰지 않음 */
   watchSeam(v){ if(!v || v._seamW || typeof v.requestVideoFrameCallback !== 'function') return; v._seamW = true;
     const f = ()=>{ if(!this.vids || !v.isConnected){ v._seamW = false; return; } try{ this.talkWrap(v); }catch(_){} v.requestVideoFrameCallback(f); };
@@ -867,9 +881,18 @@ const Imv = {
   caption(t){ this.capText = t || ''; const c = this.el.querySelector('#imv-cap'); c.textContent = this.capText; c.hidden = !(this.capOn && this.capText); },
   voiceFail(){ if(this.capForced) return; this.capForced = true; this.capOn = true; this.el.querySelector('#imv-tg-cap').setAttribute('aria-pressed', 'true'); this.caption(this.capText); showToast('면접관 음성을 재생할 수 없어 질문을 자막으로 보여 드려요.', 'info'); },
   mine(t){ if(!this.el) return; this.mineText = String(t || '').trim(); const b = this.el.querySelector('#imv-mine'), p = this.el.querySelector('#imv-mine-t');
-    p.textContent = this.mineText || '말하면 여기에 글자로 나와요'; p.classList.toggle('ph', !this.mineText); p.scrollTop = p.scrollHeight;
+    p.textContent = this.mineText || '말하면 여기에 글자로 나와요'; p.classList.toggle('ph', !this.mineText);
     b.hidden = !(this.mineOn && (this.mineText || this.phaseCls === 'listening')) || !!StenoLoop.typedWait;
-    const st = this.el.querySelector('#imv-stage'); if(st) st.style.setProperty('--mineH', b.hidden ? '0px' : (b.offsetHeight + 12) + 'px'); },
+    this.mineFit(); },
+  /* 2026-12-03 답변 중 글자가 들어올 때마다 화면이 잠깐 버벅이던 것: 글자가 바뀔 때마다 바로 칸 높이·스크롤을 재고(화면 배치를 그 자리에서 다시 계산)
+     면접 화면 전체(#imv-stage)에 --mineH 를 다시 써서 영상까지 모두 다시 계산했음(CPU 기록에서 답변 시작 2.5초에 약 80ms).
+     → 한 장면에 한 번만 재고, 높이가 실제로 바뀔 때만 씀. requestAnimationFrame 이 없으면 예전처럼 바로 */
+  mineFit(){ if(this._mineRaf) return;
+    const go = ()=>{ this._mineRaf = 0; if(!this.el) return; const b = this.el.querySelector('#imv-mine'), p = this.el.querySelector('#imv-mine-t'), st = this.el.querySelector('#imv-stage'); if(!b || !p) return;
+      if(!b.hidden) p.scrollTop = p.scrollHeight;
+      if(st){ const h = b.hidden ? '0px' : (b.offsetHeight + 12) + 'px'; if(st._mineH !== h){ st._mineH = h; st.style.setProperty('--mineH', h); } } };
+    let id = 0; try{ if(typeof requestAnimationFrame === 'function') id = requestAnimationFrame(go); }catch(_){ id = 0; }
+    if(id) this._mineRaf = id; else go(); },
   toggleMine(){ this.mineOn = !this.mineOn; this.el.querySelector('#imv-tg-mine').setAttribute('aria-pressed', String(this.mineOn)); this.mine(this.mineText); },
   toggleCap(){ this.capOn = !this.capOn; this.el.querySelector('#imv-tg-cap').setAttribute('aria-pressed', String(this.capOn)); this.caption(this.capText); },
   togglePip(){
