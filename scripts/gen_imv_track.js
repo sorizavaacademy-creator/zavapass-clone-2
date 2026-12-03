@@ -31,6 +31,8 @@ for (const [k, o] of Object.entries(M)) {
   else if (m[2] === 'idle@') file = base(C.idle);
   else { const x = (C.sync || [])[+seat]; if (!x || x.full) continue; file = base(x.video); seat = String(x.seat); }
   if (!file) continue;
+  // 2026-12-03 영상 길이가 빈 잰 값(예전 측정 도구)이 그대로 들어가 앱이 모든 줄을 버렸음 → 여기서 미리 빼고 알림
+  if (!(typeof o.dur === 'number' && o.dur > 0)) { warn.push(`${k}: 영상 길이(dur)가 없음 → 뺌 (측정 도구로 다시 재기)`); continue; }
   const n = o.s.length, miss = o.s.filter(r => r[1] == null).length;
   if (n < 2 || miss / n > 0.3) { warn.push(`${k}: 얼굴을 못 찾은 장면이 많음 (${miss}/${n}) → 뺌`); continue; }
   out.w = out.w || o.w; out.h = out.h || o.h;
@@ -42,6 +44,8 @@ for (const [k, o] of Object.entries(M)) {
   if (m[2] !== 'idle@') row.m = fill(o.s.map(r => r[1] == null ? null : r[4])).map(r2);   // 듣는 영상은 입을 다물고 있어 필요 없음
   out.f[file + '#' + seat] = row;
 }
+// 2026-12-03 쓸 줄이 하나도 없으면 파일을 만들지 않음 (빈 기록으로 예전 파일을 덮지 않게)
+if (!Object.keys(out.f).length) { warn.forEach(w => console.log('  경고', w)); console.error('만들 기록이 없음 — imv-track.json 을 쓰지 않음'); process.exit(1); }
 fs.writeFileSync(OUT, JSON.stringify(out));
 console.log(`${path.basename(OUT)}: ${Object.keys(out.f).length}개 · ${(fs.statSync(OUT).size / 1024).toFixed(1)}KB`);
 warn.forEach(w => console.log('  경고', w));
