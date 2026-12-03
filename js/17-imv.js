@@ -1120,6 +1120,11 @@ body.imv-on #fb-fab, body.imv-on #help-fab, body.imv-on .help-fab, body.imv-on .
 #imv .imv-stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#d9d6cf;container-type:size}
 /* 면접관 3명: 면접장 사진 */
 #imv .imv-photo{position:absolute;inset:0;--c:1}
+/* 2026-12-03 말하는 사람이 바뀌면 면접관 화면 전체가 툭 밀리던 것(작은 화면 23~46화소, 큰 화면 43~86화소): 화면을 조금 키워 보여 주는데 그 기준점(--sx)이 순간이동했음.
+   그늘(말하는 사람 쪽만 밝게)도 함께 순간이동 → --sx 를 부드럽게 바뀌는 값으로 등록해 1.1초에 걸쳐 옮김(기준점·그늘·이름표가 함께, 카메라가 옮겨 가듯). 등록을 모르는 브라우저는 예전처럼 바로 바뀜 */
+@property --sx{syntax:'<percentage>';inherits:true;initial-value:50%}
+#imv .imv-photo{transition:--sx 1.1s cubic-bezier(.2,.7,.2,1)}
+@media (prefers-reduced-motion:reduce){#imv .imv-photo{transition:none}}
 #imv .imv-photo-img{position:absolute;inset:0;background-size:cover;background-position:50% 42%;transform-origin:50% 60%;transition:transform 1.1s cubic-bezier(.2,.7,.2,1),background-position .9s cubic-bezier(.2,.7,.2,1);animation:imvBreathP 9s ease-in-out infinite}
 #imv .imv-photo:not([data-n="1"]) .imv-photo-img{transform:scale(1.035);transform-origin:var(--sx,50%) 55%}
 #imv .imv-shade{position:absolute;inset:0;opacity:1;transition:opacity .9s ease,background-position .8s;pointer-events:none;background:radial-gradient(ellipse var(--sw,24%) 85% at var(--sx,50%) 60%,rgba(28,28,30,0) 55%,rgba(28,28,30,.34) 100%)}
@@ -1153,6 +1158,7 @@ body.imv-on #fb-fab, body.imv-on #help-fab, body.imv-on .help-fab, body.imv-on .
 #imv .imv-lv video.was{opacity:1;z-index:1;transition:object-position .9s cubic-bezier(.2,.7,.2,1)}
 #imv .imv-lv video.on{opacity:1;z-index:2}
 #imv .imv-lv.quick video{transition:opacity .25s ease,object-position .9s cubic-bezier(.2,.7,.2,1)}   /* 말소리가 쉴 때 입 다물기·다시 열기는 빠르게 */
+#imv .imv-lv video.base{transition:object-position .9s cubic-bezier(.2,.7,.2,1)}   /* 2026-12-03 면접관 사진 → 듣는 영상으로 바뀔 때 사진은 바로 사라지고 영상은 0.25초에 걸쳐 나타나 그 사이 회색 바탕이 비쳤음. 사진과 듣는 영상 첫 장면은 구도·밝기가 같아(크롬에서 비교) 바로 바꿈 */
 #imv .imv-photo-img.lv-on{animation:none}
 #imv .imv-photo-img.lv-on .imv-mp{display:none}
 /* 2026-11-24i 끊김 방지: 면접 화면 안에서는 영상 위 흐림(backdrop-filter)·필터 효과를 쓰지 않음. 큰 화면(4K·175%)에서 영상 프레임마다 흐림을 다시 그려 끊김의 큰 원인이었음 (재현 시험 19% → 10%). 글씨 뒤 배경은 원래 어두운 반투명이라 그대로 읽힘 */

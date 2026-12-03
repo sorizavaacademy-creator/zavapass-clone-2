@@ -195,5 +195,15 @@ async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx
   { const m = await ready({ track: loopTrack() }); const { Lp, vids } = m; const lp0 = Lp.talkLoop(vids.t0); Lp._trk = null; const lp1 = Lp.talkLoop(vids.t0);
     ok(lp1 !== lp0 && lp1.in === 0.6, '기록이 바뀌면(없어짐) 다시 계산'); }
 
+  console.log('[8] 화면 꾸밈 (IMV_CSS) — 툭 바뀌지 않게');
+  // 2026-12-03 말하는 사람이 바뀌면 화면 전체가 23~86화소 밀렸음(확대 기준점 --sx 순간이동) · 사진 → 듣는 영상 때 회색 바탕이 비쳤음
+  { const a = APP.indexOf('const IMV_CSS = `'), css = a < 0 ? '' : APP.slice(a, APP.indexOf('`;', a));
+    ok(css.includes("@property --sx{syntax:'<percentage>';inherits:true;initial-value:50%}"), '확대 기준점(--sx)을 부드럽게 바뀌는 값으로 등록');
+    ok(css.includes('#imv .imv-photo{transition:--sx 1.1s'), '말하는 사람이 바뀌면 1.1초에 걸쳐 옮김 (기준점·그늘·이름표가 함께)');
+    ok(css.includes('@media (prefers-reduced-motion:reduce){#imv .imv-photo{transition:none}}'), '움직임 줄이기 설정이면 옮기지 않음');
+    ok(css.includes('#imv .imv-photo:not([data-n="1"]) .imv-photo-img{transform:scale(1.035);transform-origin:var(--sx,50%) 55%}'), '확대 기준점은 --sx 를 씀 (등록한 값과 이어져 있음)');
+    const bs = '#imv .imv-lv video.base{transition:', bi = css.indexOf(bs), bv = bi < 0 ? '' : css.slice(bi + bs.length, css.indexOf('}', bi)), quick = css.indexOf('#imv .imv-lv.quick video{');
+    ok(bi > 0 && !bv.includes('opacity') && bi > quick, '듣는 영상은 투명도 바뀜 없이 바로 나타남 (사진이 사라진 사이 회색 바탕이 비치지 않게) · 앞 규칙보다 뒤에 있어 이김'); }
+
   done();
 })();
