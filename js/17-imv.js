@@ -223,8 +223,17 @@ const ImvLoop = {
   smallScreen(){ try{ const d = window.devicePixelRatio || 1; return innerWidth * d * innerHeight * d <= 3.0e6; }catch(_){ return true; } },
   oneLayer(want){ const iv = this.vids && this.vids.idle; if(!iv) return; clearTimeout(this._olT);
     if(want && want !== 'idle'){ const v = this.vids[want]; if(v && v.classList.contains('lv-mask')){ if(iv.style.visibility) iv.style.visibility = ''; if(iv.paused){ try{ const p = iv.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } return; }   // 가림막 영상은 말하는 사람 자리만 덮으므로 듣는 영상이 계속 보여야 함
-      this._olT = setTimeout(()=>{ if(this.cur === want && v && !v.paused && v.readyState >= 2){ iv.style.visibility = 'hidden'; try{ iv.pause(); }catch(_){} } }, 650); }
+      // 2026-12-03 말 시작 0.65초 뒤가 듣는 영상의 고개 끄덕임과 겹치면 고개 숙인 채로 멈춰서, 말이 끝나 돌아올 때 얼굴이 60화소 툭 튐(맞추기 한도를 넘어 바로 바꿈)
+      //   → 얼굴이 제자리 근처이고 다음 0.6초도 조용한 때까지 0.1초마다 다시 봄(최대 2초). 그동안 듣는 영상은 말하는 영상 아래에 가려져 있음. 기록이 없으면 예전처럼 바로
+      let n = 0; const hide = ()=>{ if(this.cur === want && v && !v.paused && v.readyState >= 2){ let calm = true; try{ calm = n >= 20 || this.idleCalm(this.alSeat(want), iv.currentTime) !== false; }catch(_){ calm = true; }
+        if(!calm){ n++; this._olT = setTimeout(hide, 100); return; } iv.style.visibility = 'hidden'; try{ iv.pause(); }catch(_){} } };
+      this._olT = setTimeout(hide, 650); }
     else { if(iv.style.visibility) iv.style.visibility = ''; if(iv.paused && want === 'idle'){ try{ const p = iv.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } } },
+  /** 2026-12-03 듣는 영상의 이 자리 얼굴이 시각 t에 제자리(기록 가운데값)에서 10화소(원본 1280×720 기준) 안이고 다음 0.6초도 그 안인가. 기록이 없으면 null */
+  idleCalm(seat, t){ const r = this.alRow('idle', seat); if(!r || !Array.isArray(r.x) || !Array.isArray(r.y) || !(r.st > 0) || !isFinite(t)) return null;
+    if(!r._rest){ const md = a=>{ const s = a.filter(x=>typeof x === 'number' && isFinite(x)).sort((p, q)=>p - q); return s.length ? s[s.length >> 1] : null; }; r._rest = { x: md(r.x), y: md(r.y) }; }
+    const R = r._rest; if(R.x == null || R.y == null) return null;
+    for(let s = 0; s <= 0.6 + 1e-9; s += Math.max(r.st, 0.02)){ const f = this.alFace('idle', seat, t + s); if(!f) return null; if(Math.hypot(f.x - R.x, f.y - R.y) > 10) return false; } return true; },
   sync(imv){
     this.imv = imv; const host = imv.el && imv.el.querySelector('#imv-photo-img'); if(!host) return;
     this.liteInit();
@@ -364,7 +373,14 @@ const ImvLoop = {
     //   나타나는 동안은 앞 얼굴 자리에 그대로 두었다가 다 나타난 뒤 제자리로 옮김. 가림막 영상은 겹침 없이 바로 나타나므로(0초) 예전 그대로
     let hold = 0; try{ if(!v.classList.contains('lv-mask')) hold = Math.min(400, Math.max(0, (parseFloat(getComputedStyle(v).transitionDuration) || 0) * 1000)); }catch(_){ hold = 0; }
     const at = 'translate(' + d.x + 'px,' + d.y + 'px)', ez = 'cubic-bezier(.3,.6,.3,1)', all = hold + this.AL.inMs;
-    try{ v._al = v.animate(hold ? [{ transform: at, offset: 0 }, { transform: at, offset: hold / all, easing: ez }, { transform: 'translate(0px,0px)', offset: 1 }] : [{ transform: at }, { transform: 'translate(0px,0px)' }], hold ? { duration: all } : { duration: this.AL.inMs, easing: ez }); }catch(_){ v._al = null; return false; }
+    // 2026-12-03 1명 면접 끝인사 때 얼굴이 18화소 어긋나 겹쳐 보임: 나타나는 0.25초 동안 듣는 영상은 계속 움직이는데(고개 끄덕임, 0.25초에 32화소)
+    //   말하는 영상은 처음 자리에 멈춰 있었음 → 머무는 동안에도 한 장면(0.04초)마다 듣는 얼굴 자리를 따라감. 기록을 못 읽은 장면은 앞 장면 자리 그대로,
+    //   듣는 얼굴이 거의 안 움직이면(0.5화소 미만) 예전 그대로
+    let hk = null; if(hold){ let moved = false; hk = [{ transform: at, offset: 0 }];
+      try{ const tr = p=>'translate(' + p.x + 'px,' + p.y + 'px)', rf = fv.paused ? 0 : (fv.playbackRate || 1), rv = v.playbackRate || 1, n = Math.max(1, Math.ceil(hold / 40)), t0 = v.currentTime, f0 = fv.currentTime; let p = d;
+        for(let j = 1; j <= n; j++){ const s = hold * j / n / 1000, q = this.alShift(want, t0 + s * rv, from, f0 + s * rf, seat); if(q) p = q; if(Math.hypot(p.x - d.x, p.y - d.y) >= 0.5) moved = true; hk.push({ transform: tr(p), offset: hold * j / n / all }); } }catch(_){ moved = false; }
+      if(!moved) hk = [{ transform: at, offset: 0 }, { transform: at, offset: hold / all }]; hk[hk.length - 1].easing = ez; hk.push({ transform: 'translate(0px,0px)', offset: 1 }); }
+    try{ v._al = v.animate(hold ? hk : [{ transform: at }, { transform: 'translate(0px,0px)' }], hold ? { duration: all } : { duration: this.AL.inMs, easing: ez }); }catch(_){ v._al = null; return false; }
     return true; },
   /** 말 끝: 입이 다물어지면 멈추고 듣는 영상 얼굴 자리로 옮긴 뒤 바꿈. 바꿀 준비가 되면 pick()을 다시 부름 */
   alSettle(k){ const v = this.vids && this.vids[k], iv = this.vids && this.vids.idle, seat = this.alSeat(k);

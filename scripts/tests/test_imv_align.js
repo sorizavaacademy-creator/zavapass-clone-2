@@ -142,6 +142,20 @@ async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx
     const a = vids.t0.anims[0]; ok(a && a.opt.duration === want, why + ' → ' + (a && a.opt.duration) + 'ms'); }
   { const m = await ready({ noMask: true }); const { Lp } = m; m.ctx.getComputedStyle = () => { throw new Error('boom'); }; Lp.cur = 'idle'; let threw = false; try { Lp.pick(); } catch (_) { threw = true; }
     ok(!threw && Lp.cur === 't0', '화면 값 읽기 실패 → 오류 없이 나타남'); }
+  // 2026-12-03 1명 면접 끝인사: 나타나는 0.25초 동안 듣는 영상이 고개를 숙이는데 말하는 영상은 처음 자리에 멈춰 있어 18화소 어긋나 겹쳐 보이던 것
+  const nodT = (ys) => { const t = JSON.parse(JSON.stringify(TRACK)); t.f['y2a-idle-720#0'] = { d: 14.9, st: 0.02, x: Array(745).fill(640), y: Array.from({ length: 745 }, (_, i) => ys(i * 0.02)) }; return t; };
+  const tv = s => { const m = /translate\((-?[\d.]+)px,(-?[\d.]+)px\)/.exec(s); return m ? [+m[1], +m[2]] : null; };
+  { const m = await ready({ noMask: true, track: nodT(t => 300 + 40 * t) }); const { Lp, vids } = m; m.ctx.getComputedStyle = cs(v => v.has('lv-mask') ? '0s' : '0.25s'); Lp.cur = 'idle'; Lp.pick();
+    const k = vids.t0.anims[0] && vids.t0.anims[0].kf, ys = k ? k.map(x => tv(x.transform)[1]) : [];
+    ok(k && k.length === 9 && ys[0] === 20 && Math.abs(ys[7] - 40) < 0.2 && ys.slice(0, 8).every((y, i) => !i || y > ys[i - 1]) && ys[8] === 0, '듣는 얼굴이 내려가면(0.25초에 10화소) 나타나는 동안 한 장면마다 따라 내려감: ' + ys.map(y => y.toFixed(1)).join(' → '));
+    ok(k && Math.abs(k[7].offset - 250 / 610) < 1e-9 && !!k[7].easing && !k[3].easing && vids.t0.anims[0].opt.duration === 610, '따라간 뒤 0.36초 동안 제자리로 (모두 0.61초 그대로)'); }
+  { const m = await ready({ noMask: true, track: nodT(t => 300 + 40 * t) }); const { Lp, vids } = m; m.ctx.getComputedStyle = cs(v => v.has('lv-mask') ? '0s' : '0.25s'); vids.idle.paused = true; Lp.cur = 'idle'; Lp.pick();
+    const k = vids.t0.anims[0] && vids.t0.anims[0].kf; ok(k && k.length === 3 && k[1].transform === k[0].transform, '듣는 영상이 멈춰 있으면 따라가지 않음 (예전 그대로 3단계)'); }
+  { const m = await ready({ noMask: true, track: nodT(t => t < 0.1 ? 300 + 40 * t : 900) }); const { Lp, vids } = m; m.ctx.getComputedStyle = cs(v => v.has('lv-mask') ? '0s' : '0.25s'); Lp.cur = 'idle'; let threw = false; try { Lp.pick(); } catch (_) { threw = true; }
+    const k = vids.t0.anims[0] && vids.t0.anims[0].kf, ys = k ? k.map(x => tv(x.transform)[1]) : [];
+    ok(!threw && k && ys.every(y => isFinite(y) && y < 30), '중간 기록이 크게 어긋남(맞지 않는 기록) → 그 장면은 앞 장면 자리 그대로: ' + ys.map(y => y.toFixed(1)).join(' → ')); }
+  { const m = await ready({ track: nodT(t => 300 + 40 * t) }); const { Lp, vids } = m; m.ctx.getComputedStyle = cs(v => v.has('lv-mask') ? '0s' : '0.25s'); Lp.cur = 'idle'; Lp.pick();
+    const a = vids.t0.anims[0]; ok(a && a.kf.length === 2 && a.opt.duration === 360, '가림막 영상(바로 나타남)은 예전 그대로'); }
 
   console.log('[5] 기록 파일 읽기');
   { const m = mk(); const p1 = m.Lp.trackLoad(), p2 = m.Lp.trackLoad(); ok(p1 === p2, '한 번만 받음 (면접관 영상이 바뀔 때마다 다시 받지 않음)'); }
