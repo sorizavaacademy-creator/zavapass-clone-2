@@ -289,8 +289,20 @@ const ImvLoop = {
   SEAM: [0.6, 0.5],
   isTalk(k){ return /^t\d+$/.test(k || ''); },
   talkStart(v){ const d = v && v.duration; return d > 3 ? this.SEAM[0] : 0; },   // 짧거나 길이를 아직 모르는 영상은 처음부터
-  talkWrap(v){ const d = v && v.duration; if(!v || !(d > 3) || v.seeking) return false; const t = v.currentTime;
-    if(t >= d - this.SEAM[1] || t < this.SEAM[0] - 0.05){ try{ v.currentTime = this.SEAM[0]; }catch(_){} return true; } return false; },   // 끝 이음새 직전 · 브라우저 반복으로 이미 처음에 돌아온 경우 둘 다
+  talkWrap(v){ const d = v && v.duration; if(!v || !(d > 3) || v.seeking) return false; const t = v.currentTime, lp = this.talkLoop(v);
+    if(t >= lp.out || t < this.SEAM[0] - 0.05){ try{ v.currentTime = lp.adv && t >= lp.out ? lp.in + Math.min(0.2, t - lp.out) + lp.adv : lp.in; }catch(_){} return true; } return false; },   // 끝 이음새 직전 · 브라우저 반복으로 이미 처음에 돌아온 경우 둘 다
+  /* 2026-12-03 질문이 12초보다 길면 말하는 도중 머리가 툭 튐: 끝 0.5초 전 → 0.6초로 돌리는 순간 두 장면의 얼굴 자리가 달랐음(영상 화소로 2~21, 평소 한 장면 사이 2~6)
+     → 얼굴 자리 기록(imv-track.json)에서 얼굴 자리·움직임 방향·입 벌림이 가장 비슷한 두 장면을 골라 거기서 돌림 (크롬에서 장면을 뽑아 보니 평소 한 장면 넘어가는 정도)
+     이음새 구간(처음 0.6초·끝 0.5초)은 그대로 피함. 기록이 없거나 영상 길이가 기록과 다르면 예전처럼 끝 0.5초 전 → 0.6초 */
+  talkLoop(v){ const d = v.duration, S = this.SEAM; if(v._lp && v._lp.d === d && v._lp.trk === this._trk) return v._lp;
+    const lp = { d, trk: this._trk, out: d - S[1], in: S[0], adv: 0 };
+    try{ const k = Object.keys(this.vids || {}).find(x=>this.vids[x] === v), r = k && this._trk ? this.alRow(k) : null;
+      if(r && Math.abs(r.d - d) < 0.3){ const st = r.st, n = r.x.length, X = r.x, Y = r.y, M = Array.isArray(r.m) ? r.m : null, ok = i=>i >= 0 && i + 1 < n && typeof X[i] === 'number' && typeof X[i + 1] === 'number';
+        const sc = (j, i)=>Math.hypot(X[j] - X[i], Y[j] - Y[i]) + 2 * Math.hypot((X[j + 1] - X[j]) - (X[i + 1] - X[i]), (Y[j + 1] - Y[j]) - (Y[i + 1] - Y[i])) + (M ? 20 * Math.abs((M[j] || 0) - (M[i] || 0)) : 0);
+        const i0 = Math.ceil(S[0] / st), i1 = Math.floor((S[0] + 2.4) / st), j1 = Math.floor((d - S[1]) / st), j0 = Math.ceil((d - S[1] - 3.5) / st); let best = null;
+        for(let i = i0; i <= i1; i++) for(let j = j1; j >= j0; j--){ if(!ok(i) || !ok(j) || (j - i) * st < 6) continue; const s = sc(j, i); if(!best || s < best.s) best = { s, i, j }; }
+        if(best){ lp.out = best.j * st; lp.in = best.i * st; lp.adv = st; } } }catch(_){}
+    v._lp = lp; return lp; },
   /** 장면이 그려질 때마다 이음새 확인 (0.16초 간격 확인보다 정확). 멈춘 영상은 불리지 않아 힘을 쓰지 않음 */
   watchSeam(v){ if(!v || v._seamW || typeof v.requestVideoFrameCallback !== 'function') return; v._seamW = true;
     const f = ()=>{ if(!this.vids || !v.isConnected){ v._seamW = false; return; } try{ this.talkWrap(v); }catch(_){} v.requestVideoFrameCallback(f); };

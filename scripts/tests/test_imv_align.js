@@ -10,7 +10,7 @@ const L = APP.split('\n');
 const { at } = finders(L);
 const P0 = at(l => l.startsWith('const ImvLoop = {'));
 const F2 = finders(L.slice(P0));
-const HEADS = ['  pick(){', '  off(){', '  SEAM:', '  isTalk(k){', '  talkStart(v){', '  talkWrap(v){', '  watchSeam(v){', '  AL:', '  trackLoad(){', '  trackOk(j){', '  alCan(){', '  alBase(u){',
+const HEADS = ['  pick(){', '  off(){', '  SEAM:', '  isTalk(k){', '  talkStart(v){', '  talkWrap(v){', '  talkLoop(v){', '  watchSeam(v){', '  AL:', '  trackLoad(){', '  trackOk(j){', '  alCan(){', '  alBase(u){',
   '  alRow(k, seat){', '  alSeat(k){', '  alAt(r, arr, t){', '  alFace(k, seat, t){', '  alMouth(k, t){', '  alShift(a, ta, b, tb, seat){', '  alClear(v){', '  alIn(prev, want){', '  alSettle(k){', '  alSlide(st){', '  alStop(resume){',
   '  alLive(st){', '  alCanLeave(k, want){', '  alLeave(st, want){', '  alLeft(st){'];
 const SRC = HEADS.map(h => F2.fnSrc(h).trim().replace(/,\s*$/, '')).join(',\n');
@@ -171,6 +171,29 @@ async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx
     ok(!threw && Lp.cur === 't1' && !vids.t0.has('on'), '움직임 기능이 없는 브라우저 → 오류 없이 바꿈'); }
   { const m = await talking({ two: true, tt: 0.65, track: null }); const { Lp, vids } = m; Lp.pick(); next(m);
     ok(Lp.cur === 't1' && !vids.t0.has('on') && !Lp._lv, '기록 없음 → 예전처럼 바로 바꿈'); }
+
+  console.log('[7] 말하는 영상 반복 — 얼굴이 가장 비슷한 두 장면에서 돌림 (질문이 길 때 말하는 도중 머리가 튀던 것)');
+  // 2026-12-03 얼굴이 8초마다 같은 자리로 돌아오는 영상 (예전 돌림 자리 12.83초 → 0.6초는 얼굴이 다름)
+  const loopTrack = (o = {}) => { const st = 1 / 30, n = Math.round(13.333 / st), P = 8.0; const tr = JSON.parse(JSON.stringify(TRACK));
+    tr.f['y2a-talk0-720#0'] = { d: 13.333, st, x: Array.from({ length: n }, (_, i) => o.bad && i % 7 === 0 ? null : 640 + 12 * Math.sin(i * st * 2 * Math.PI / P)), y: Array.from({ length: n }, (_, i) => 290 + 8 * Math.cos(i * st * 2 * Math.PI / P)), m: Array.from({ length: n }, (_, i) => 0.1 + 0.08 * Math.sin(i * st * 2 * Math.PI / P)) }; return tr; };
+  const faceAt = (tr, t) => { const r = tr.f['y2a-talk0-720#0'], i = Math.round(t / r.st); return [r.x[i], r.y[i]]; };
+  { const tr = loopTrack(), m = await ready({ track: tr }); const { Lp, vids } = m; const lp = Lp.talkLoop(vids.t0);
+    ok(lp.in >= 0.6 && lp.out <= 13.333 - 0.5 && lp.out - lp.in >= 6, '이음새 구간(처음 0.6초·끝 0.5초)은 피함: ' + lp.in.toFixed(2) + ' ← ' + lp.out.toFixed(2));
+    const a = faceAt(tr, lp.out), b = faceAt(tr, lp.in), d0 = Math.hypot(...[0, 1].map(k => faceAt(tr, 13.333 - 0.5)[k] - faceAt(tr, 0.6)[k]));
+    ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.6 && d0 > 5, '얼굴 자리가 같은 두 장면을 고름 (차이 ' + Math.hypot(a[0] - b[0], a[1] - b[1]).toFixed(2) + ' · 예전 자리 ' + d0.toFixed(1) + ')');
+    vids.t0.currentTime = lp.out + 0.02; ok(Lp.talkWrap(vids.t0) && Math.abs(vids.t0.currentTime - (lp.in + 0.02 + 1 / 30)) < 1e-6, '그 장면을 지나면 고른 자리 다음 장면으로 (지난 만큼 더해서 이어짐)');
+    vids.t0.currentTime = lp.out + 1.5; Lp.talkWrap(vids.t0); ok(vids.t0.currentTime <= lp.in + 0.2 + 1 / 30 + 1e-6, '화면이 가려져 많이 지나쳐도 최대 0.2초만 더함');
+    vids.t0.currentTime = 0.1; Lp.talkWrap(vids.t0); ok(vids.t0.currentTime === lp.in, '브라우저 반복으로 처음(이음새)에 돌아오면 고른 자리로');
+    vids.t0.currentTime = 5; ok(!Lp.talkWrap(vids.t0) && vids.t0.currentTime === 5, '중간에는 건드리지 않음');
+    ok(Lp.talkLoop(vids.t0) === lp, '한 번 고르면 다시 계산하지 않음'); }
+  { const m = await ready({ track: loopTrack() }); const { Lp, vids } = m; vids.t0.duration = 20; const lp = Lp.talkLoop(vids.t0);
+    ok(lp.out === 19.5 && lp.in === 0.6, '영상 길이가 기록과 다름(영상만 바뀜) → 예전처럼 끝 0.5초 전 → 0.6초'); }
+  { const m = await ready({ track: null }); const { Lp, vids } = m; const lp = Lp.talkLoop(vids.t0); vids.t0.currentTime = 13.0; Lp.talkWrap(vids.t0);
+    ok(lp.in === 0.6 && Math.abs(lp.out - 12.833) < 1e-3 && vids.t0.currentTime === 0.6, '기록 없음 → 예전 그대로 (0.6초로)'); }
+  { const m = await ready({ track: loopTrack({ bad: true }) }); const { Lp, vids } = m; let threw = false, lp = null; try { lp = Lp.talkLoop(vids.t0); } catch (_) { threw = true; }
+    ok(!threw && lp && lp.in >= 0.6 && lp.out <= 12.84, '기록 일부가 빈칸 → 오류 없이 빈칸이 아닌 장면에서 고름'); }
+  { const m = await ready({ track: loopTrack() }); const { Lp, vids } = m; const lp0 = Lp.talkLoop(vids.t0); Lp._trk = null; const lp1 = Lp.talkLoop(vids.t0);
+    ok(lp1 !== lp0 && lp1.in === 0.6, '기록이 바뀌면(없어짐) 다시 계산'); }
 
   done();
 })();
