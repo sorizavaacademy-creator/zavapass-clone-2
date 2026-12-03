@@ -14,7 +14,8 @@ const { at } = finders(L);
 const P0 = at(l => l.startsWith('const ImvLoop = {'));
 const F2 = finders(L.slice(P0));
 const fnSrc = () => F2.fnSrc('  pick(){');
-const SEAM = ['  SEAM:', '  isTalk(k){', '  talkStart(v){', '  talkWrap(v){', '  watchSeam(v){'].map(h => F2.fnSrc(h).trim().replace(/,\s*$/, '')).join(',\n');
+// 얼굴 자리 맞추기(al*)도 함께 — 여기서는 기록 파일이 없는 경우(_trk 없음 = 예전처럼 바로 바꿈). 맞추기 자체는 test_imv_align.js
+const SEAM = ['  SEAM:', '  isTalk(k){', '  talkStart(v){', '  talkWrap(v){', '  watchSeam(v){', '  AL:', '  alCan(){', '  alClear(v){', '  alStop(resume){', '  alSettle(k){', '  alIn(prev, want){'].map(h => F2.fnSrc(h).trim().replace(/,\s*$/, '')).join(',\n');
 const { ok, done } = checker();
 
 function vid(name, o = {}) {

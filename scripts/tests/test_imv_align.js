@@ -1,0 +1,134 @@
+// 실행: node scripts/tests/test_imv_align.js index.html
+// 면접관 말하는 영상 ↔ 듣는 영상 얼굴 자리 맞추기 (ImvLoop.alSettle·alSlide·alIn·alStop, imv-track.json)
+// 2026-12-03 질문이 끝날 때 입 모양이 '깨져' 보임: 말하는 영상 얼굴이 듣는 영상보다 6~15화소 위 → 바꾸는 순간 머리가 툭 튐
+//   → 말 끝: 입이 다물어질 때까지(최대 0.32초) 기다려 멈추고, 듣는 영상 얼굴 자리로 0.2초 옮긴 뒤 바꿈 · 말 시작: 앞 얼굴 자리에서 나타나 제자리로
+// 여기서는 기록 파일이 없거나 깨졌을 때, 다시 말할 때, 일시정지·화면 닫힘, 화면이 가려져 장면 알림이 멈출 때 면접이 멈추지 않는지 봄
+const vm = require('vm');
+const { readApp, finders, checker, mkClock } = require('./lib/app');
+const APP = readApp(process.argv[2]);
+const L = APP.split('\n');
+const { at } = finders(L);
+const P0 = at(l => l.startsWith('const ImvLoop = {'));
+const F2 = finders(L.slice(P0));
+const HEADS = ['  pick(){', '  off(){', '  SEAM:', '  isTalk(k){', '  talkStart(v){', '  talkWrap(v){', '  watchSeam(v){', '  AL:', '  trackLoad(){', '  trackOk(j){', '  alCan(){', '  alBase(u){',
+  '  alRow(k, seat){', '  alSeat(k){', '  alAt(r, arr, t){', '  alFace(k, seat, t){', '  alMouth(k, t){', '  alShift(a, ta, b, tb, seat){', '  alClear(v){', '  alIn(prev, want){', '  alSettle(k){', '  alSlide(st){', '  alStop(resume){'];
+const SRC = HEADS.map(h => F2.fnSrc(h).trim().replace(/,\s*$/, '')).join(',\n');
+const { ok, done } = checker();
+
+// 기록: 듣는 영상 얼굴 (640, 300) 고정 · 말하는 영상 얼굴 (640, 290) (10화소 위) · 입: 0~1초 벌림 0.2, 1~2초 다묾 0.02 (0.1초 간격, 13.3초)
+const N = 134, TRACK = { v: 1, w: 1280, h: 720, f: {
+  'y2a-idle-720#0': { d: 14.9, st: 0.2, x: Array(75).fill(640), y: Array(75).fill(300) },
+  'y2a-talk0-720#0': { d: 13.333, st: 0.1, x: Array(N).fill(640), y: Array(N).fill(290), m: Array.from({ length: N }, (_, i) => Math.floor(i / 10) % 2 ? 0.02 : 0.2) },
+  'x2a-open-720#0': { d: 7.58, st: 0.1, x: Array(76).fill(650), y: Array(76).fill(295), m: Array(76).fill(0.02) } } };
+
+function vid(name, o = {}) {
+  const cls = new Set(o.mask ? ['lv-mask'] : []);
+  const v = { name, isConnected: true, duration: o.dur || 13.333, seeking: false, ended: false, readyState: 4, dataset: {}, paused: true, currentTime: o.t || 0, plays: 0, style: { visibility: o.hidden ? 'hidden' : '' }, anims: [], transform: 'none',
+    classList: { toggle(c, on) { if (on === undefined) on = !cls.has(c); on ? cls.add(c) : cls.delete(c); return on; }, add(...c) { c.forEach(x => cls.add(x)); }, remove(...c) { c.forEach(x => cls.delete(x)); }, contains: c => cls.has(c) },
+    has: c => cls.has(c), requestVideoFrameCallback() {},
+    play() { this.paused = false; this.plays++; return Promise.resolve(); }, pause() { this.paused = true; },
+    animate(kf, opt) { if (o.noAnimate) throw new Error('no WAAPI'); const a = { kf, opt, cancelled: false, onfinish: null, cancel() { this.cancelled = true; if (v.transform === kf[kf.length - 1].transform) v.transform = 'none'; } };
+      if (opt.fill === 'forwards') v.transform = kf[kf.length - 1].transform; v.anims.push(a); return a; } };
+  return v;
+}
+
+function mk(o = {}) {
+  const clk = mkClock(1000); let rafQ = [];
+  const ctx = vm.createContext({ console: { warn() {} }, Date: clk.Date, Promise, Math, JSON, isFinite, String, Array, Object, Error,
+    performance: { now: () => clk.now() }, setTimeout: clk.setTimeout, clearTimeout: clk.clearTimeout,
+    requestAnimationFrame: f => { if (o.noRaf) return 0; rafQ.push(f); return rafQ.length; }, cancelAnimationFrame: () => {},
+    getComputedStyle: v => ({ transform: v.transform }),
+    fetch: () => o.fetchFail ? Promise.reject(new Error('Failed to fetch')) : Promise.resolve({ ok: !o.http404, json: async () => { if (o.badJson) throw new SyntaxError('Unexpected token'); return o.track === undefined ? TRACK : o.track; } }),
+    state: { dialogPaused: false }, ImvLip: { on: true, el: { paused: false, currentTime: 1 } }, Persona: {}, IvTrace: { vid() {} } });
+  vm.runInContext('this.L = {\n  TRACK_URL: "imv-track.json",\n' + SRC + '\n};', ctx);
+  const Lp = ctx.L;
+  const na = !!o.noAnimate, vids = { idle: vid('idle', { dur: 14.9, hidden: o.idleHidden, noAnimate: na }), t0: vid('t0', { mask: true, noAnimate: na }), s0: vid('s0', { mask: true, dur: 7.58, noAnimate: na }) };
+  Object.assign(Lp, { imv: { active: true, phaseCls: 'speaking', col: [0], cur: 0 }, vids, cur: '', _c: 0, talkAt: 0, lite: !!o.lite,
+    C: Object.assign({ idle: ['y2a-idle-720.mp4'], talk: { 0: ['y2a-talk0-720.mp4'] }, sync: [{ seat: 0, video: ['x2a-open-720.mp4'] }], cut: [0.47] }, o.face ? { face: { 0: [0.3, 0.4, 0.2] } } : {}),
+    host: vid('host'), box: Object.assign(vid('box'), { clientWidth: 2560, clientHeight: 1440 }), guard() {}, note() {}, fxSwitch() {}, fxStop() {}, oneLayer() {}, follow() {}, _sync: null });
+  vids.idle.classList.add('base'); vids.idle.paused = false;
+  const raf = (n = 1) => { for (let i = 0; i < n; i++) { const q = rafQ; rafQ = []; q.forEach(f => f()); } };
+  return { Lp, vids, ctx, clk, raf };
+}
+const flush = () => new Promise(r => setImmediate(r));
+async function ready(o) { const m = mk(o); await m.Lp.trackLoad(); await flush(); return m; }
+// 말하는 중(t0 재생) → 목소리 끝남
+async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx } = m; Lp.pick(); if (!o.lite) ok(Lp.cur === 't0', '(준비) 말하는 영상'); m.clk.tick(400); vids.t0.currentTime = o.tt != null ? o.tt : 0.65; ctx.ImvLip.on = false; ctx.L.imv.phaseCls = 'ready'; return m; }
+
+(async () => {
+  console.log('[1] 말이 끝남 — 입이 벌어져 있으면 다물 때까지 기다렸다가 듣는 영상 얼굴 자리로 옮긴 뒤 바꿈');
+  { const m = await talking({ tt: 0.65 }); const { Lp, vids, clk, raf } = m;
+    Lp.pick();
+    ok(Lp.cur === 't0' && Lp._st && Lp._st.stage === 'mouth', '입 벌린 장면(0.65초) → 바로 바꾸지 않고 기다림');
+    ok(!vids.t0.paused, '기다리는 동안 말하는 영상은 계속 (입을 다무는 중)');
+    Lp.pick(); ok(Lp.cur === 't0', '0.16초마다 불려도 기다리는 중에는 안 바꿈');
+    vids.t0.currentTime = 1.05; clk.tick(50); raf();
+    ok(Lp._st && Lp._st.stage === 'slide' && vids.t0.paused, '입이 다물어짐(1.05초) → 그 장면에서 멈추고 옮기기 시작');
+    const a = vids.t0.anims[vids.t0.anims.length - 1];
+    ok(a && a.kf[1].transform === 'translate(0px,20px)', '듣는 영상 얼굴 자리로 옮김 (10화소 × 화면 배율 2 = 20화소 아래): ' + (a && a.kf[1].transform));
+    ok(a && a.opt.duration === 200 && a.opt.fill === 'forwards', '0.2초에 걸쳐 · 끝난 자리 유지');
+    a.onfinish();
+    ok(Lp.cur === 'idle' && !vids.t0.has('on') && !Lp._st, '옮기기가 끝나면 듣는 영상으로 바꿈');
+    ok(a.cancelled, '옮긴 자리 표시는 바꾸는 순간 지움 (다음에 말할 때 제자리)'); }
+  { const m = await talking({ tt: 0.65 }); const { Lp, raf, clk } = m; Lp.pick();
+    clk.tick(330); raf();
+    ok(Lp._st && Lp._st.stage === 'slide', '입이 계속 벌어져 있어도 0.32초가 지나면 그대로 옮김 (오래 붙잡지 않음)'); }
+  { const m = await talking({ tt: 1.25 }); const { Lp, vids } = m; Lp.pick();
+    ok(Lp._st && Lp._st.stage === 'slide' && vids.t0.paused, '이미 입을 다문 장면이면 기다리지 않고 바로 옮김'); }
+
+  console.log('[2] 같은 사람이 다시 말함 (문장 사이 쉼)');
+  { const m = await talking({ tt: 0.65 }); const { Lp, vids, ctx, clk, raf } = m; Lp.pick();
+    vids.t0.currentTime = 1.05; clk.tick(50); raf(); ok(Lp._st.stage === 'slide', '(준비) 옮기는 중');
+    ctx.ImvLip.on = true; ctx.L.imv.phaseCls = 'speaking'; Lp.pick();
+    ok(!Lp._st && Lp.cur === 't0' && !vids.t0.paused, '다시 말하면 그만두고 말하는 영상 이어서');
+    const back = vids.t0.anims[vids.t0.anims.length - 1];
+    ok(back && back.kf[1].transform === 'translate(0px,0px)' && back.opt.duration === 200, '옮기던 얼굴은 0.2초에 걸쳐 제자리로 (툭 튀지 않게)'); }
+
+  console.log('[3] 안 좋은 상황 — 면접은 그대로 넘어감');
+  for (const [why, o] of [['기록 파일 없음(404)', { http404: true }], ['인터넷 끊김', { fetchFail: true }], ['파일이 깨짐(JSON 아님)', { badJson: true }], ['형식이 다름(v 없음)', { track: { f: {} } }], ['빈 파일', { track: null }]]) {
+    const m = await talking(o); const { Lp } = m; Lp.pick();
+    ok(Lp.cur === 'idle' && !Lp._st, why + ' → 예전처럼 바로 바꿈'); }
+  { const m = await talking({ track: { v: 1, w: 1280, h: 720, f: { 'y2a-idle-720#0': TRACK.f['y2a-idle-720#0'] } } }); m.Lp.pick();
+    ok(m.Lp.cur === 'idle', '이 영상 기록만 없음 → 바로 바꿈'); }
+  { const far = JSON.parse(JSON.stringify(TRACK)); far.f['y2a-talk0-720#0'].y = Array(N).fill(200);   // 100화소 차이 = 기록이 영상과 맞지 않음
+    const m = await talking({ track: far, tt: 1.25 }); const { Lp, clk } = m; Lp.pick(); clk.tick(10);
+    ok(Lp.cur === 'idle' && m.vids.t0.anims.length === 0, '얼굴 차이가 너무 큼(기록이 맞지 않음) → 옮기지 않고 바로 바꿈'); }
+  { const m = await talking({ tt: 0.65 }); const { Lp, ctx } = m; Lp.pick(); ok(Lp._st, '(준비) 기다리는 중');
+    ctx.state.dialogPaused = true; Lp.pick();
+    ok(Lp.cur === 'idle' && !Lp._st, '일시정지 → 기다리지 않고 바로 듣는 영상'); }
+  { const m = await talking({ tt: 0.65 }); const { Lp, vids } = m; Lp.pick(); vids.t0.anims = [];
+    Lp.off(); ok(!Lp._st && Lp.cur === '', '면접 화면을 닫음 → 맞추기도 멈춤'); }
+  { const m = await talking({ tt: 0.65, noRaf: true }); const { Lp, clk } = m; Lp.pick();
+    clk.tick(450); ok(Lp._st && Lp._st.stage === 'slide', '화면이 가려져 장면 알림이 멈춤 → 시간으로 넘어감');
+    clk.tick(500); ok(Lp.cur === 'idle', '옮기기 끝 알림이 없어도 0.45초 안에 바꿈'); }
+  { const m = await talking({ tt: 1.25, noAnimate: true }); const { Lp, clk } = m; let threw = false;
+    try { Lp.pick(); clk.tick(10); } catch (_) { threw = true; }
+    ok(!threw && Lp.cur === 'idle', '움직임 기능이 없는 브라우저 → 오류 없이 바로 바꿈'); }
+  { const m = await talking({ tt: 0.65, lite: true }); m.Lp.pick(); ok(m.Lp.cur === 'idle' && !m.Lp._st, '가벼운 모드 → 맞추지 않음'); }
+  { const m = await talking({ tt: 0.65, face: true }); m.Lp.pick(); ok(m.Lp.cur === 'idle' && !m.Lp._st, '전체 화면 대본 영상 구성(face) → 그쪽 방식 그대로, 맞추지 않음'); }
+  { const m = await talking({ tt: 1.25, idleHidden: true }); const { Lp, vids } = m; vids.idle.paused = true; Lp.pick();
+    ok(vids.idle.style.visibility === '' && !vids.idle.paused, '큰 화면에서 숨겨 둔 듣는 영상 → 옮기는 동안 다시 깔아 둠 (가장자리가 비지 않게)'); }
+  { const m = await talking({ tt: 0.65 }); const { Lp, vids, raf, clk } = m; Lp.pick(); vids.t0.dataset.bad = '1';
+    vids.t0.currentTime = 1.05; clk.tick(50); raf(); clk.tick(500);
+    ok(Lp.cur === 'idle', '기다리는 중 영상이 깨져도 결국 듣는 영상으로'); }
+
+  console.log('[4] 말 시작 — 앞 얼굴 자리에서 나타나 제자리로');
+  { const m = await ready(); const { Lp, vids } = m; Lp.cur = 'idle'; Lp.pick();
+    const a = vids.t0.anims[0];
+    ok(Lp.cur === 't0' && a && a.kf[0].transform === 'translate(0px,20px)' && a.kf[1].transform === 'translate(0px,0px)', '듣는 영상 얼굴 자리(20화소 아래)에서 시작해 제자리로: ' + (a && a.kf[0].transform));
+    ok(a && a.opt.duration === 360 && !a.opt.fill, '0.36초 · 끝나면 제자리 그대로'); }
+  { const m = await ready(); const { Lp, vids } = m; Lp.cur = 's0'; vids.s0.classList.add('on'); vids.s0.currentTime = 7.4; Lp.pick();
+    const a = vids.t0.anims[0];
+    ok(a && a.kf[0].transform === 'translate(20px,10px)', '인사 영상 → 질문: 인사 영상 얼굴 자리에서 시작 (듣는 영상이 아니라): ' + (a && a.kf[0].transform)); }
+  { const m = await ready({ track: null }); const { Lp, vids } = m; Lp.cur = 'idle'; Lp.pick();
+    ok(Lp.cur === 't0' && vids.t0.anims.length === 0, '기록 없음 → 예전처럼 바로 나타남'); }
+  { const m = await ready({ noAnimate: true }); const { Lp } = m; Lp.cur = 'idle'; let threw = false; try { Lp.pick(); } catch (_) { threw = true; }
+    ok(!threw && Lp.cur === 't0', '움직임 기능이 없는 브라우저 → 오류 없이 나타남'); }
+
+  console.log('[5] 기록 파일 읽기');
+  { const m = mk(); const p1 = m.Lp.trackLoad(), p2 = m.Lp.trackLoad(); ok(p1 === p2, '한 번만 받음 (면접관 영상이 바뀔 때마다 다시 받지 않음)'); }
+  { ok(/try\{ this\.alStop\(false\); \}catch\(_\)\{\} this\.key = key; this\.cur = ''/.test(APP), '면접관 구성이 바뀌어 영상을 새로 만들면 맞추던 것은 버림'); }
+  { ok(/this\.C = C; try\{ this\.trackLoad\(\); \}catch\(_\)\{\}/.test(APP), '면접관 영상을 준비할 때 기록 파일을 받기 시작함 (실패해도 영상은 그대로)'); }
+
+  done();
+})();

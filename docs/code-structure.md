@@ -30,7 +30,7 @@ js/00~17          앱 코드 (예전 큰 <script> 하나)
 | `14-company-admin-tools.js` | 기업·직무 맞춤 면접, 관리자: 질문 음성·크레딧·AI 스위치·테스트 화면·CSV·수강생 상세·관리자 지정 |
 | `15-signup.js` | 회원가입 |
 | `16-home-v3.js` | 처음 들어올 때(세션 복원), 홈 화면에 추가, 페이지 안내, 홈·메뉴 시안 |
-| `17-imv.js` | 몰입형 면접 화면, 영상 면접관(Imv), 면접 녹화 |
+| `17-imv.js` | 몰입형 면접 화면, 영상 면접관(Imv), 면접 녹화. 면접관 영상 얼굴 자리 기록 `imv-track.json`을 읽음 — 영상을 바꾸면 `scripts/imv_track_measure.js` → `scripts/gen_imv_track.js`로 다시 만듦 |
 
 모든 파일은 **같은 전역**을 씁니다(예전 한 파일과 같음). `const`·`function` 이름이 파일끼리 겹치면 화면이 멈추므로 `syntax_check`가 막습니다.
 

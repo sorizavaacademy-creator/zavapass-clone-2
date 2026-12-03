@@ -231,12 +231,12 @@ const ImvLoop = {
     let C = null; try{ C = this.cfg(imv); }catch(_){}
     // 2026-11-17k 기기의 '애니메이션 줄이기' 설정이어도 면접관 영상은 재생함 (윈도우에서 애니메이션 효과를 끈 PC·원격 접속 PC에서 영상이 통째로 꺼지던 것). 면접관 영상은 장식이 아니라 면접 내용임
     if(!C){ this.off(); return; }
-    this.host = host; this.C = C;
+    this.host = host; this.C = C; try{ this.trackLoad(); }catch(_){}
     if(!this.box){ this.box = document.createElement('div'); this.box.className = 'imv-lv'; this.box.setAttribute('aria-hidden', 'true'); }
     if(this.box.parentNode !== host) host.insertBefore(this.box, host.firstChild);
     const key = imv.layout + '|' + JSON.stringify(C);
     if(this.key !== key){
-      this.key = key; this.cur = ''; this.box.innerHTML = ''; this.vids = {};
+      try{ this.alStop(false); }catch(_){} this.key = key; this.cur = ''; this.box.innerHTML = ''; this.vids = {};   // 2026-12-03 맞추던 영상은 버림
       const add = (k, url, once, seat, full)=>{ if(!url) return; const v = document.createElement('video');
         if(full){ v.classList.add('lv-full'); v.style.objectPosition = '50% 40%'; }   // 2026-11-23h 말하는 사람 전체 화면 영상 (가림막 없음 · 사람이 가운데)
         if(seat != null && this.smallScreen()){ const mk = this.maskFor(C, seat); if(mk){   // 2026-11-24k 보통 화면만 가림막
@@ -295,6 +295,73 @@ const ImvLoop = {
   watchSeam(v){ if(!v || v._seamW || typeof v.requestVideoFrameCallback !== 'function') return; v._seamW = true;
     const f = ()=>{ if(!this.vids || !v.isConnected){ v._seamW = false; return; } try{ this.talkWrap(v); }catch(_){} v.requestVideoFrameCallback(f); };
     try{ v.requestVideoFrameCallback(f); }catch(_){ v._seamW = false; } },
+  /* 2026-12-03 말하는 영상과 듣는 영상의 얼굴 자리 맞추기 — 질문이 끝날 때 입 모양이 '깨져' 보이던 것
+     말하는 영상은 듣는 영상보다 얼굴이 평균 6~15화소(720p) 위에 있고, 말하는 동안 머리가 움직임 → 바꾸는 순간 머리가 툭 튀거나(바로 바꿈) 두 겹(겹쳐 바꿈)
+     imv-track.json = 영상마다 그 자리 얼굴 위치(0.1초 간격)·입 벌림 (scripts/imv_track_measure.js 로 재고 scripts/gen_imv_track.js 로 만듦). 없거나 깨졌으면 예전 그대로
+     · 말 시작: 말하는 영상을 바로 앞 영상(듣는 영상·인사 영상)의 얼굴 자리에 맞춰 띄운 뒤 0.36초에 걸쳐 제자리로
+     · 말 끝: 입이 다물어질 때까지(최대 0.32초) 기다려 그 장면에서 멈추고, 얼굴을 듣는 영상 얼굴 자리로 0.2초 옮긴 뒤 바꿈
+     전체 화면 대본 영상(C.face)·가벼운 모드는 건드리지 않음 */
+  TRACK_URL: 'imv-track.json',
+  AL: { wait: 320, slide: 200, inMs: 360, closed: 0.06, max: 0.08 },
+  trackLoad(){ if(this._trkP) return this._trkP;
+    this._trkP = Promise.resolve().then(()=>fetch(this.TRACK_URL, { cache: 'no-cache' })).then(r=>r && r.ok ? r.json() : null).catch(()=>null)
+      .then(j=>{ this._trk = this.trackOk(j) ? j : null; return this._trk; });
+    return this._trkP; },
+  trackOk(j){ return !!j && j.v === 1 && j.w > 0 && j.h > 0 && !!j.f && typeof j.f === 'object'; },
+  alCan(){ return !!this._trk && !this.lite && !(this.C && this.C.face); },
+  alBase(u){ return String(Array.isArray(u) ? u[0] : u || '').split('?')[0].split('/').pop().replace(/\.(mp4|webm)$/i, ''); },
+  /** 영상 이름(k: idle·t0·s0…)과 자리 → 기록 한 줄 */
+  alRow(k, seat){ const C = this.C, T = this._trk && this._trk.f; if(!C || !T) return null; let f = '', s = seat, m;
+    if(k === 'idle') f = this.alBase(C.idle);
+    else if((m = /^t(\d+)$/.exec(k || '')) && C.talk && C.talk[m[1]]){ f = this.alBase(C.talk[m[1]]); s = m[1]; }
+    else if((m = /^s(\d+)$/.exec(k || '')) && Array.isArray(C.sync)){ const x = C.sync[+m[1]]; if(!x || x.full || x.seat == null) return null; f = this.alBase(x.video); s = x.seat; }
+    if(!f || s == null) return null; const r = T[f + '#' + s];
+    return r && r.st > 0 && r.d > 0 && Array.isArray(r.x) && r.x.length > 1 && Array.isArray(r.y) && r.y.length === r.x.length ? r : null; },
+  /** 말하는 쪽 영상의 자리 (t1 → '1', s0 → 그 대본의 자리) */
+  alSeat(k){ const C = this.C, m = /^([ts])(\d+)$/.exec(k || ''); if(!C || !m) return null; if(m[1] === 't') return m[2];
+    const x = Array.isArray(C.sync) ? C.sync[+m[2]] : null; return x && !x.full && x.seat != null ? String(x.seat) : null; },
+  alAt(r, arr, t){ if(!r || !Array.isArray(arr) || !arr.length || !isFinite(t)) return null; const u = (((t % r.d) + r.d) % r.d) / r.st, i = Math.min(arr.length - 1, Math.floor(u)), j = Math.min(arr.length - 1, i + 1);
+    const a = arr[i], c = arr[j]; if(typeof a !== 'number') return typeof c === 'number' ? c : null; if(typeof c !== 'number') return a; return a + (c - a) * (u - i); },
+  alFace(k, seat, t){ const r = this.alRow(k, seat); if(!r) return null; const x = this.alAt(r, r.x, t), y = this.alAt(r, r.y, t); return x == null || y == null ? null : { x, y }; },
+  alMouth(k, t){ const r = this.alRow(k); return r && Array.isArray(r.m) ? this.alAt(r, r.m, t) : null; },
+  /** a 영상(시각 ta)의 얼굴을 b 영상(시각 tb)의 얼굴 자리로 옮기는 거리 (화면 화소). 너무 멀면(기록이 맞지 않음) null */
+  alShift(a, ta, b, tb, seat){ const A = this.alFace(a, seat, ta), B = this.alFace(b, seat, tb); if(!A || !B || !this.box) return null;
+    const W = this.box.clientWidth, H = this.box.clientHeight, T = this._trk; if(!W || !H) return null; const k = Math.max(W / T.w, H / T.h);
+    const x = (B.x - A.x) * k, y = (B.y - A.y) * k; if(!isFinite(x) || !isFinite(y) || Math.hypot(x, y) > this.AL.max * H) return null;
+    return Math.hypot(x, y) < 1 ? { x: 0, y: 0 } : { x: +x.toFixed(1), y: +y.toFixed(1) }; },
+  alClear(v){ if(v && v._al){ try{ v._al.cancel(); }catch(_){} v._al = null; } },
+  /** 말 시작: 앞 영상의 얼굴 자리에서 나타나 제자리로 */
+  alIn(prev, want){ const v = this.vids && this.vids[want], seat = this.alSeat(want); this.alClear(v); if(!v || seat == null) return false;
+    const pv = prev && this.vids[prev], from = prev && prev !== 'idle' && pv && this.alSeat(prev) === seat ? prev : 'idle', fv = this.vids[from];
+    if(!fv) return false; const d = this.alShift(want, v.currentTime, from, fv.currentTime, seat); if(!d || (!d.x && !d.y)) return false;
+    try{ v._al = v.animate([{ transform: 'translate(' + d.x + 'px,' + d.y + 'px)' }, { transform: 'translate(0px,0px)' }], { duration: this.AL.inMs, easing: 'cubic-bezier(.3,.6,.3,1)' }); }catch(_){ v._al = null; return false; }
+    return true; },
+  /** 말 끝: 입이 다물어지면 멈추고 듣는 영상 얼굴 자리로 옮긴 뒤 바꿈. 바꿀 준비가 되면 pick()을 다시 부름 */
+  alSettle(k){ const v = this.vids && this.vids[k], iv = this.vids && this.vids.idle, seat = this.alSeat(k);
+    if(!v || !iv || seat == null || v.dataset.bad || !this.alRow(k) || !this.alRow('idle', seat)) return false;
+    const st = this._st = { k, v, seat, at: performance.now(), stage: 'mouth' };
+    if(iv.style.visibility) iv.style.visibility = '';   // 큰 화면에서 숨겨 둔 듣는 영상을 다시 깔아 둠 (옮기는 동안 가장자리에 비침)
+    if(iv.paused){ try{ const p = iv.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} }
+    const tick = ()=>{ st.raf = 0; if(this._st !== st || st.stage !== 'mouth') return;
+      const mo = this.alMouth(k, v.currentTime);
+      if(performance.now() - st.at >= this.AL.wait || v.ended || v.paused || mo == null || mo <= this.AL.closed) return this.alSlide(st);
+      st.raf = requestAnimationFrame(tick); };
+    st.to = setTimeout(()=>{ if(this._st === st && st.stage === 'mouth') this.alSlide(st); }, this.AL.wait + 80);   // 화면이 가려져 장면 알림이 멈춰도
+    tick(); return true; },
+  alSlide(st){ if(this._st !== st || st.stage !== 'mouth') return; st.stage = 'slide'; if(st.raf){ cancelAnimationFrame(st.raf); st.raf = 0; } clearTimeout(st.to);
+    const v = st.v, iv = this.vids && this.vids.idle, ms = this.AL.slide; try{ v.pause(); }catch(_){}   // 입 다문 장면에서 멈춤
+    const fin = ()=>{ if(this._st !== st || st.stage !== 'slide') return; st.stage = 'done'; try{ this.pick(); }catch(_){} };
+    const d = iv ? this.alShift(st.k, v.currentTime, 'idle', (iv.currentTime || 0) + ms / 1000, st.seat) : null;
+    let from = 'none'; try{ from = getComputedStyle(v).transform || 'none'; }catch(_){} this.alClear(v);
+    if(!d || (!d.x && !d.y)){ st.to = setTimeout(fin, 0); return; }
+    try{ st.anim = v.animate([{ transform: from === 'none' ? 'translate(0px,0px)' : from }, { transform: 'translate(' + d.x + 'px,' + d.y + 'px)' }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }); st.anim.onfinish = fin; }catch(_){ st.anim = null; }
+    st.to = setTimeout(fin, st.anim ? ms + 250 : 0); },
+  /** 맞추기 그만: resume = 같은 사람이 다시 말함(제자리로 돌아가며 이어서) · 아니면 바로 지움(곧 다른 영상으로 바뀜) */
+  alStop(resume){ const st = this._st; if(!st) return; this._st = null; if(st.raf) cancelAnimationFrame(st.raf); clearTimeout(st.to);
+    const v = st.v; let from = 'none'; if(resume && st.anim){ try{ from = getComputedStyle(v).transform || 'none'; }catch(_){} }
+    if(st.anim){ try{ st.anim.cancel(); }catch(_){} st.anim = null; }
+    if(resume){ if(from && from !== 'none'){ try{ v._al = v.animate([{ transform: from }, { transform: 'translate(0px,0px)' }], { duration: 200, easing: 'ease-out' }); }catch(_){} }
+      if(v.paused && !v.ended){ try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } } },
   /** 지금 보여 줄 영상 고르기: 목소리가 나오는 중이면 그 자리의 말하는 영상(정해진 말이면 그 문장에 맞춘 영상), 아니면 듣는 영상. 준비 안 된 영상은 건너뜀 */
   pick(){
     const imv = this.imv; if(!imv || !this.vids) return; if(!imv.active){ this.off(); return; }
@@ -314,6 +381,10 @@ const ImvLoop = {
     if(this.lite && ok('idle')) want = 'idle';   // 2026-11-24j 가벼운 모드: 듣는 영상 하나만
     const resume = !!this._hush && !hush && want === this._tk;   // 쉬었다가 같은 사람이 이어서 말함
     if(this.box) this.box.classList.toggle('quick', hush || resume || !!(sk && sy.own)); this._hush = hush; if(want && want !== 'idle') this._tk = want; else if(!hush) this._tk = '';   // 2026-11-23e 대본 영상은 첫 소리부터 바로 보이게 빠르게 바꿈
+    // 2026-12-03 말이 끝남: 입을 다물고 듣는 영상 얼굴 자리로 옮기는 동안은 바꾸지 않음 (alSettle). 같은 사람이 다시 말하면 이어서
+    let paused = false; try{ paused = !!state.dialogPaused; }catch(_){}
+    if(this._st){ const st = this._st; if(want === st.k) this.alStop(true); else if(want === 'idle' && st.stage !== 'done' && !paused) return; else this.alStop(false); }
+    else if(want === 'idle' && this.cur && this.cur !== 'idle' && !paused && this.alCan()){ let go = false; try{ go = this.alSettle(this.cur); }catch(_){ this._st = null; } if(go) return; }
     if(want === this.cur){ const v = this.vids[want]; if(v && sk) this.follow(v); else if(v && this.isTalk(want)) this.talkWrap(v); if(v && !sk && v.paused){ try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } return; }
     const prev = this.cur; this.cur = want; try{ IvTrace.vid(want); }catch(_){}
     const base = ok('idle');   // 2026-11-20a 듣는 영상은 늘 맨 아래에 깔아 둠 (말하는 영상이 나타나고 사라질 때 사진이 비치거나 화면 전체가 겹쳐 보이지 않게)
@@ -325,6 +396,8 @@ const ImvLoop = {
     try{ this.fxSwitch(prev, want); }catch(e){ console.warn('[면접관 영상 전환]', e); }
     try{ this.oneLayer(want); }catch(_){}
     if(want){ const v = this.vids[want]; if(sk) this.follow(v, true); else { if(want !== 'idle' && !resume){ try{ v.currentTime = this.isTalk(want) ? this.talkStart(v) : 0; }catch(_){} } if(this.isTalk(want)) this.watchSeam(v); try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } }
+    if(prev && this.vids[prev]) this.alClear(this.vids[prev]);
+    if(want && want !== 'idle' && this.alCan()){ try{ this.alIn(prev, want); }catch(_){} }   // 2026-12-03 앞 영상 얼굴 자리에서 나타나 제자리로
     if(prev && this.vids[prev]) setTimeout(()=>{ const v = this.vids && this.vids[prev]; if(!v) return; v.classList.remove('was'); if(this.cur !== prev && prev !== 'idle'){ try{ v.pause(); }catch(_){} } }, 450);
   },
   /* 2026-11-24c 대본 영상(한 사람이 가운데 나오는 영상)과 두 사람이 앉은 듣는 영상을 바꿀 때 카메라가 옮겨 가듯 이어지게 함.
@@ -423,6 +496,7 @@ const ImvLoop = {
   note(on){ const n = this.imv && this.imv.el && this.imv.el.querySelector('#imv-opt-note'); if(!n) return; if(!this.note0) this.note0 = n.textContent; const t = on ? this.NOTE : this.note0; if(n.dataset.k !== (on ? '1' : '0')){ n.dataset.k = on ? '1' : '0'; n.textContent = t; } },
   off(){
     if(this.timer){ clearInterval(this.timer); this.timer = 0; }
+    try{ this.alStop(false); if(this.vids) Object.values(this.vids).forEach(v=>this.alClear(v)); }catch(_){}
     if(this.vids) Object.values(this.vids).forEach(v=>{ try{ this.fxStop(v, false); }catch(_){} v.classList.remove('on', 'was', 'base'); try{ v.pause(); }catch(_){} });
     if(this.host) this.host.classList.remove('lv-on'); if(this.cur) this.note(false); this.cur = '';
   },
