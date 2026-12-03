@@ -326,6 +326,7 @@ const School = {
     const G = ADMIN_GROUPS;
     if(!this._adapted){ this._adapted = true;
       G.today.label = '현황'; G.today.views = [['sch-overview','현황'],['sch-report','보고서'],['overview','할 일 · 요약'],['live','지금 접속 · 접속 기록']];
+      G.today.views.splice(1, 0, ['sch-growth','역량 성장']);   // 2026-12-03 DEV-03
       G.users.label = '학생'; G.users.views = [['sch-students','학생'],['users','계정 관리'],['beta','연습 진행표']];   // 2026-11-09c '기간 끝난 사람'도 뺌 (학교는 이용 기간 없음)   // 대학는 가입하면 바로 열려서 '서류 합격 승인' 없음
       G.questions.views = G.questions.views.filter(([v])=>v !== 'reportcall' && v !== 'sttfix');   // '후기 부탁할 사람' 빼고, '음성 인식 바로잡기'는 AI · 비용으로
       G.results.views = [['sch-records','연습 기록'],['records','면접 기록 (자세히)'],['realset','실전 세트 · 자기소개'],['hardq','점수 낮은 질문'],['export','엑셀로 내려받기 (전체)']];
@@ -341,7 +342,7 @@ const School = {
         const svg = b.querySelector('svg'); if(svg) svg.innerHTML = '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-2.5z"/>'; set.after(b);
         { const tb = set.querySelector('#tts-nav-badge'), nm = b.querySelector('.amb-name'); if(tb && nm) nm.appendChild(tb); } }   // 즉석 문장 숫자는 운영 도구로
     }
-    const TXT = !this.can('admin') ? { today:['현황','학과별 이용 · 보고서'], users:['학생','점수 추이 · 상담 메모 · 서류'], results:['연습 결과','기록 목록 · 엑셀 내려받기'], talk:['소통','학생 의견 답장 · 공지'] } : { today:['현황','학과별 이용 · 보고서 · 할 일'], users:['학생','학생 상세 · 계정<br>연습 진행표'], results:['연습 결과','연습 기록 · 실전 세트 · 엑셀'], questions:['질문','질문 · 녹음 · 실제 후기'], talk:['소통','의견 · 공지'], roles:['권한 관리','관리자 · 교직원 · 학과 담당'], settings:['AI 설정','AI 켜기 · 횟수<br>면접관 목소리 · 음성 인식'], ops:['운영 도구','크레딧 · 개발용<br>학교 담당자는 안 써도 돼요'] };
+    const TXT = !this.can('admin') ? { today:['현황','학과별 이용 · 역량 성장 · 보고서'], users:['학생','점수 추이 · 상담 메모 · 서류'], results:['연습 결과','기록 목록 · 엑셀 내려받기'], talk:['소통','학생 의견 답장 · 공지'] } : { today:['현황','학과별 이용 · 역량 성장<br>보고서 · 할 일'], users:['학생','학생 상세 · 계정<br>연습 진행표'], results:['연습 결과','연습 기록 · 실전 세트 · 엑셀'], questions:['질문','질문 · 녹음 · 실제 후기'], talk:['소통','의견 · 공지'], roles:['권한 관리','관리자 · 교직원 · 학과 담당'], settings:['AI 설정','AI 켜기 · 횟수<br>면접관 목소리 · 음성 인식'], ops:['운영 도구','크레딧 · 개발용<br>학교 담당자는 안 써도 돼요'] };
     document.querySelectorAll('#screen-admin .admin-menu-btn[data-group]').forEach(b=>{ const g = G[b.dataset.group], vs = g ? g.views.filter(([v])=>this.allowView(v)) : [];
       b.hidden = !vs.length; if(vs.length) b.onclick = ()=>showAdminView(vs[0][0]);
       const t = TXT[b.dataset.group], nm = b.querySelector('.amb-name'), ds = b.querySelector('.amb-desc'); if(t && nm && nm.firstChild && nm.firstChild.nodeType === 3) nm.firstChild.nodeValue = t[0] + ' '; if(t && ds) ds.innerHTML = t[1]; });
@@ -358,7 +359,7 @@ const School = {
     const av = state.adminView || ('sch-' + this.view);
     if(adm && AdminPg.isOps(av)){ const k = AdminPg.navOf(av);
       nv.innerHTML = `<a href="javascript:void(0)" class="tn-back" onclick="School.open('overview')">← 학교 관리</a>` + AdminPg.NAV.map(([v, t])=>`<a href="javascript:void(0)"${v === k ? ' aria-current="page"' : ''} onclick="showAdminView('${v === 'questions' ? 'qbank' : v}')">${t}</a>`).join(''); return; }
-    const L = [['overview','현황'],['students','학생'],['records','연습 기록'],['report','보고서']].concat(this.can('manage') ? [['talk','의견·공지']] : []).concat(adm ? [['roles','설정']] : []);
+    const L = [['overview','현황'],['students','학생'],['records','연습 기록'],['growth','역량 성장'],['report','보고서']].concat(this.can('manage') ? [['talk','의견·공지']] : []).concat(adm ? [['roles','설정']] : []);
     const cur = /^sch-/.test(av) ? av.slice(4) : ({ overview:'overview', live:'overview', records:'records', realset:'records', hardq:'records', export:'records', notices:'talk' })[av] || this.view;
     nv.innerHTML = L.map(([v, t])=>`<a href="javascript:void(0)"${v === cur ? ' aria-current="page"' : ''} onclick="School.open('${v}')">${t}</a>`).join(''); },
   ph(title, desc, prev){ return `<div class="schl-ph"><div><h2>${title}</h2><p>${desc}</p></div>${prev ? `<button type="button" class="btn btn-outline schl-prev" onclick="${prev}">이전으로</button>` : ''}</div>`; },
@@ -370,6 +371,7 @@ const School = {
   },
   views(){
     const v = [['overview','현황','학과별 이용 · 연습 추이 · 많이 고른 기업'],['report','보고서','기간별 이용 보고서 · 인쇄 · 엑셀'],['students','학생','점수 추이 · 상담 메모 · 서류·인바디'],['records','연습 기록','기록 목록 · 엑셀 내려받기']];
+    v.splice(4, 0, ['growth','역량 성장','역량 7가지 처음 → 최근 · 학과별 · 학생별']);   // 2026-12-03
     if(this.can('manage')) v.push(['talk','의견·공지','학생 의견 답장 · 공지 보내기']);
     if(this.can('admin')) v.push(['roles','권한 관리','관리자·교직원·학과 담당 지정'], ['voice','면접관 목소리','10명 목소리 · AI 설정 (관리 도구)']);
     return v;
@@ -439,7 +441,7 @@ const School = {
   render(){
     const main = this.G('schl-main'); if(!main || !this.d) return;
     try{ AdminPg.subHome(); }catch(_){}
-    const fn = this.view === 'roles' && this.edit ? 'vRoleEdit' : ({ overview:'vOverview', report:'vReport', students:'vStudents', records:'vRecords', talk:'vTalk', roles:'vRoles' }[this.view] || 'vOverview');
+    const fn = this.view === 'roles' && this.edit ? 'vRoleEdit' : ({ overview:'vOverview', report:'vReport', students:'vStudents', records:'vRecords', growth:'vGrowth', talk:'vTalk', roles:'vRoles' }[this.view] || 'vOverview');
     main.innerHTML = (this.d.errs.length ? `<p class="schl-warn">일부 자료를 읽지 못했어요 (${escapeHtml(this.d.errs.join(' · '))}). supabase/clone/007~010 적용을 확인해 주세요.</p>` : '') + this[fn]();
     this.bind(main);
     if(this.view === 'talk') this.loadTalk();
@@ -503,6 +505,7 @@ const School = {
       </div>
       </details>`;
   },
+  vGrowth(){ return SchoolGrowth.view(); },   // 2026-12-03 DEV-03 역량 성장 (아래 SchoolGrowth)
   /* ── 학생 ── */
   needHelp(p){ const now = Date.now(), D = 86400000; return (!p.n && now - new Date(p.created_at) > 7 * D) || (p.n && now - new Date(p.lastAt) > 14 * D) || (p.recent3 != null && p.recent3 < 60); },
   filtered(){
@@ -530,6 +533,7 @@ const School = {
     { const hp = main.querySelector('.schl-dr-h p'); if(hp) hp.insertAdjacentHTML('beforebegin', '<small class="schl-kick">학생 상세 · 소속과 담당 범위에 맞는 정보만 보여요</small>'); }
     this.bindDrawer(main, p); window.scrollTo(0, 0); try{ main.querySelector('.schl-dr-close').focus({ preventScroll:true }); }catch(_){}
     this.loadNotes(p);
+    try{ SchoolGrowth.paintStu(p); }catch(e){ console.warn('[역량 변화]', e); }   // 2026-12-03 DEV-03
     this._esc = e=>{ if(e.key === 'Escape') this.backFromStudent(); }; document.addEventListener('keydown', this._esc);
   },
   closeStudent(){ const dr = this.G('schl-drawer'), bg = this.G('schl-drawer-bg'); if(dr) dr.hidden = true; if(bg) bg.hidden = true; document.body.classList.remove('schl-noscroll'); if(this._esc) document.removeEventListener('keydown', this._esc); this.sel = null; },
@@ -551,6 +555,7 @@ const School = {
       <div class="schl-dr-body">
         <div class="schl-mini">${this.kpi('연습', `${p.n}회`)}${this.kpi('평균', p.avg != null ? `${p.avg}점` : '–')}${this.kpi('최근 3회', p.recent3 != null ? `${p.recent3}점` : '–')}${this.kpi('마지막 연습', this.ago(p.lastAt))}</div>
         <section><h3>점수 추이 <small>최근 15번</small></h3>${this.trendChart(p)}</section>
+        ${SchoolGrowth.stuHtml(p)}
         <section><h3>연습 기록 <small>${p.n}건 · 누르면 문항별 답변</small></h3>${p.recs.length ? `<ul class="schl-recs">${p.recs.slice(0, 12).map(r=>`<li><button type="button" class="schl-link" data-rec="${r.id}"><span>${formatDateShort(r.created_at)}</span><b>${escapeHtml(r.company_name || r.field_name || '')}</b><small>${r.question_count || 0}문항${r.mode === 'dialog' ? ' · 라이브' : ''}</small><em>${r.score != null ? r.score + '점' : '–'}</em></button></li>`).join('')}</ul>${p.recs.length > 12 ? `<p class="schl-dim">그 밖 ${p.recs.length - 12}건은 '연습 기록'에서 볼 수 있어요.</p>` : ''}` : '<p class="schl-empty">아직 연습 기록이 없어요.</p>'}</section>
         <section><h3>커리어 인바디 <small>학생이 마이페이지에 적은 값</small></h3>${ibRows.length ? `<dl class="schl-dl">${ibRows.map(([k, v])=>`<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>` : '<p class="schl-empty">아직 적지 않았어요.</p>'}</section>
         <section><h3>자기소개서·이력서</h3>${dv ? `<p class="schl-dim">${p.docs.share_staff ? `학생이 교직원 공유를 켰어요${p.docs.share_staff_at ? ` (${formatDateShort(p.docs.share_staff_at)})` : ''}.` : (adm ? '학생이 공유를 켜지 않았어요. 관리자라서 보여요 — 상담에는 학생 동의를 받고 쓰세요.' : '')}</p>
@@ -712,8 +717,8 @@ const School = {
      기간을 고르면 그 기간과 바로 앞 같은 길이 기간을 비교. 숫자는 학생 계정만 (관리자·교직원·학과 담당 연습 빠짐).
      학과 담당은 DB 권한 때문에 맡은 학과 학생만 들어옴 → 보고서도 그 학과만 */
   rp: 'm0',
-  rpPeriod(){
-    const k = this.rp || 'm0', now = new Date(), D = 86400000; let s, e, label, ps, pe, plabel;
+  rpPeriod(key){   // 2026-12-03 key를 주면 그 기간 (역량 성장 칸이 같이 씀)
+    const k = key || this.rp || 'm0', now = new Date(), D = 86400000; let s, e, label, ps, pe, plabel;
     if(k[0] === 'm'){ const i = +k.slice(1); s = new Date(now.getFullYear(), now.getMonth() - i, 1); e = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
       ps = new Date(s.getFullYear(), s.getMonth() - 1, 1); pe = s; label = `${s.getFullYear()}년 ${s.getMonth() + 1}월`; plabel = `${ps.getMonth() + 1}월`; }
     else if(k === 'sem'){ const y = now.getFullYear(), m = now.getMonth();
@@ -799,6 +804,7 @@ const School = {
           ${A.multi ? `<p class="rp-grow">두 번 이상 연습한 학생 <b>${A.multi}명</b> · 첫 연습 평균 ${A.first}점 → 마지막 연습 평균 <b>${A.lastS}점</b> (${A.lastS - A.first >= 0 ? '+' : ''}${A.lastS - A.first}점) · 점수 오른 학생 ${A.up}명</p>` : ''}</section>
       </div>
       <section class="rp-sec"><h2>많이 연습한 기업·기관 TOP 10</h2>${coRows.length ? `<table class="rp-t"><thead><tr><th class="r" style="width:36px">순위</th><th>기업·기관</th><th class="r">횟수</th><th class="r">학생</th><th class="r">평균 점수</th></tr></thead><tbody>${coRows.map(([k, o], i)=>`<tr><td class="r">${i + 1}</td><td>${esc(k)}</td><td class="r">${o.n}</td><td class="r">${o.u.size}</td><td class="r">${A.avgF(o.sc) != null ? A.avgF(o.sc) + '점' : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="rp-empty">기업·직무 맞춤 면접 기록이 없어요.</p>'}</section>
+      ${(()=>{ try{ return SchoolGrowth.rpSec(P, B); }catch(e){ console.warn('[역량별 성장]', e); return ''; } })()}
       ${this.rpDebate(A, B)}
       <footer class="rp-foot">학생 계정의 연습만 셌어요 (관리자·교직원·학과 담당 연습 제외). 위 숫자(연습 횟수·평균 점수 등)는 AI 모의면접 기준이고, 토론·토의·발표 연습은 따로 셌어요. 점수는 AI 채점 100점 기준이고, 점수가 나오지 않은 연습은 평균에서 빠져요. 이용률 = 연습한 학생 ÷ 기간 끝까지 가입한 학생.</footer>
     </article>`;
@@ -857,6 +863,7 @@ const School = {
       rows.push([], ['방식', '횟수', '학생', '평균 점수']); ['debate', 'group', 'pt'].forEach(k=>{ const o = D.kinds[k]; if(o) rows.push([this.DK[k], o.n, o.u.size, avg(o.sc) == null ? '' : avg(o.sc)]); });
       rows.push([], ['항목', '평균(5점 만점)']); this.DAX.forEach(([k, l])=>{ if(D.axes[k] != null) rows.push([l, D.axes[k]]); });
       rows.push([], ['기관 주제', '횟수', '학생']); Object.entries(D.orgs).sort((a, b)=>b[1].n - a[1].n).forEach(([k, o])=>rows.push([k, o.n, o.u.size])); }
+    try{ SchoolGrowth.csvRows(P).forEach(r=>rows.push(r)); }catch(e){ console.warn('[역량별 성장]', e); }   // 2026-12-03
     downloadCsv(`AI모의면접_보고서_${P.label.replace(/[^\w가-힣]+/g, '_')}.csv`, rows);
   },
   bind(main){
@@ -885,6 +892,7 @@ const School = {
     on('[data-ttab]', 'click', e=>{ this.ttab = e.currentTarget.dataset.ttab; const w = main.querySelector('.schl-talk'); if(w) w.dataset.tab = this.ttab; main.querySelectorAll('[data-ttab]').forEach(b=>b.setAttribute('aria-selected', String(b.dataset.ttab === this.ttab))); });
     on('input[name="schl-re-role"]', 'change', e=>{ const fs = main.querySelector('.schl-re-depts'); if(fs) fs.hidden = e.currentTarget.value !== 'dept'; });
     on('[data-rsave]', 'click', e=>this.saveRole(e.currentTarget.dataset.rsave));
+    if(this.view === 'growth'){ try{ SchoolGrowth.bind(main); }catch(e){ console.warn('[역량 성장]', e); } }   // 2026-12-03
   },
 };
 /* 2026-11-02v 대학 데모: 학생은 모든 면접을 면접 준비 흐름(목적 → 맞춤 준비 → 질문 연습 → 진행 방식 → 면접관·설정 → 확인)으로만 시작.
@@ -1679,3 +1687,195 @@ async function openGrowthView(field){
     : `<div class="gr-sec"><h4>같은 질문 다시 답한 기록</h4><p class="gr-note">같은 질문을 두 번 이상 답하면 처음 답변과 최근 답변을 나란히 비교해 드려요. "보완이 필요한 질문" 다시 연습을 활용해 보세요.</p></div>`;
   const more = document.getElementById('gr-more'); if(more) more.innerHTML = axisHtml + repHtml;
 }
+/* ── 2026-12-03 DEV-03 대학용 성과관리: 학교 관리 › 역량 성장 ──
+   고른 기간에 점수가 나온 연습이 두 번 이상인 학생의 첫 연습과 마지막 연습을 비교 (사용자 결정: 첫 1회 vs 마지막 1회, 따로 칸, 학생 이름 목록 보임).
+   역량 7가지(GW_AXES)는 역량마다 그 역량을 잰 첫 연습 → 마지막 연습. 역량 점수 = 본 질문 답변 피드백 끝 태그(axesFromFeedback) 평균, 표정·시선 = 기록의 nonverbal(nvScore).
+   DB는 바꾸지 않음. 읽는 범위는 DB 권한(supabase/clone/007_roles) 그대로 — 학과 담당은 맡은 학과 학생만 들어옴.
+   역량 점수를 못 읽어도(서버·권한·끊김) 종합 점수 비교는 그대로 보이고, '다시 불러오기'로 다시 받음 */
+const SchoolGrowth = {
+  per:'sem', f:{ college:'', dept:'', field:'' }, more:{}, ax:{}, err:'', partial:false, last:null, _fly:new Set(), _p:Promise.resolve(),
+  TIP:{ '내용':'질문이 묻는 것에 먼저 답하는 연습', '구조':'결론부터 말하고 이유·사례로 잇는 연습', '구체성':'숫자·기간·본인 역할을 넣어 답하는 연습', '분량':'답 길이를 1분 안팎으로 맞추는 연습', '태도·언어':'군말을 줄이고 바른 말씨로 답하는 연습', '전달력':'또렷한 목소리와 알맞은 빠르기로 말하는 연습', '표정·시선':'카메라를 보고 답하는 연습' },
+  WHO:{ '전달력':'목소리를 잰 연습', '표정·시선':'카메라를 켠 연습' },
+  NONE:'(학과 미입력)',
+  E(s){ return escapeHtml(s == null ? '' : String(s)); },
+  dl(d){ return d == null ? '' : d > 0 ? '▲ ' + d : d < 0 ? '▼ ' + Math.abs(d) : '같음'; },
+  dlp(d){ return d ? this.dl(d) + '점' : this.dl(d); },
+  dspan(d){ return d == null ? '' : `<span class="sgw-d ${d > 0 ? 'sgw-up' : d < 0 ? 'sgw-down' : 'sgw-same'}">${this.dlp(d)}</span>`; },
+  /** 받침이 있으면 '이에요', 없으면 '예요' */
+  ie(w){ const c = String(w || '').charCodeAt(String(w || '').length - 1); return c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 === 0 ? '예요' : '이에요'; },
+  /** 답변·기록 줄 → 기록마다 역량 점수 { 기록 id: { 내용: 72, … } }. 태그가 없는 기록도 {}로 남겨 '읽었음'을 표시 */
+  recAx(ans, recs, ids){
+    const by = {}, nv = {}, out = {};
+    (ans || []).forEach(a=>{ if(!a || a.kind === 'followup') return; const x = axesFromFeedback(a.feedback); if(x) (by[a.record_id] = by[a.record_id] || []).push(x); });
+    (recs || []).forEach(r=>{ if(r) nv[r.id] = r.nonverbal; });
+    ids.forEach(id=>{ const L = by[id] || [], o = {};
+      GW_AXES.forEach(k=>{ const v = L.map(x=>x[k]).filter(x=>x != null && isFinite(x)); if(v.length) o[k] = Math.round(v.reduce((s, x)=>s + x, 0) / v.length); });
+      let s = null; try{ s = nvScore(nv[id]); }catch(_){ s = null; } if(s != null) o['표정·시선'] = s; out[id] = o; });
+    return out;
+  },
+  /** 서버에서 답변 피드백과 표정·시선 기록을 100개씩 나눠 받음 (sbAllIn) */
+  fetchAx(ids){
+    return Promise.all([
+      sbAllIn(()=>sb.from('interview_answers').select('record_id,kind,feedback').order('record_id').order('question_index'), 'record_id', ids),
+      sbAllIn(()=>sb.from('interview_records').select('id,nonverbal').order('id'), 'id', ids) ]);
+  },
+  async loadNow(ids){
+    let a, r; try{ [a, r] = await this.fetchAx(ids); }catch(e){ this.err = String((e && e.message) || e || '알 수 없는 오류'); return false; }
+    if(!a || (a.error && !(a.data && a.data.length))){ this.err = String((a && a.error && (a.error.message || a.error)) || '알 수 없는 오류'); return false; }
+    if(a.partial || !r || r.error || r.partial) this.partial = true;   // 일부만 받음: 받은 만큼 쓰고 알림. 표정·시선만 못 받아도 같음
+    Object.assign(this.ax, this.recAx(a.data || [], (r && r.data) || [], ids));
+    return true;
+  },
+  /** 아직 안 읽은 기록이 있으면 읽기 시작하고 다 읽은 뒤 then(). 새로 시작한 게 없으면 false (이미 읽음·읽는 중·오류) */
+  kick(ids, then){
+    if(this.err) return false;
+    const need = [...new Set(ids)].filter(id=>!(id in this.ax) && !this._fly.has(id)); if(!need.length) return false;
+    need.forEach(id=>this._fly.add(id));
+    const run = ()=>this.loadNow(need).catch(e=>{ this.err = String((e && e.message) || e); }).then(()=>{ need.forEach(id=>this._fly.delete(id)); });
+    this._p = this._p.then(run, run);
+    this._p.then(()=>{ try{ if(then) then(); }catch(e){ console.warn('[역량 성장]', e); } });
+    return true;
+  },
+  repaint(){ try{ const S = School; if(!S.d || S.sel || !/^sch-(growth|report)$/.test(state.adminView || '')) return; if(S.view === 'growth' || S.view === 'report') S.render(); }catch(e){ console.warn('[역량 성장]', e); } },
+  /** 숫자 계산 (화면·보고서·엑셀이 같이 씀). o: { s, e, college, dept, field, ax } */
+  calc(students, o){
+    const t0 = +o.s, t1 = +o.e, AX = GW_AXES, ax = o.ax || this.ax, NONE = this.NONE, avg = a=>a.length ? Math.round(a.reduce((x, y)=>x + y, 0) / a.length) : null;
+    const L = [], one = []; let act = 0, wait = 0;
+    (students || []).forEach(p=>{ if((o.college && p.college !== o.college) || (o.dept && (p.dept || NONE) !== o.dept)) return;
+      const rr = (p.recs || []).filter(r=>{ const t = new Date(r.created_at).getTime(); return r.score != null && t >= t0 && t < t1 && (!o.field || r.field_id === o.field); }).sort((a, b)=>new Date(a.created_at) - new Date(b.created_at));
+      if(!rr.length) return; act++; if(rr.length < 2){ one.push(p); return; }
+      const axd = {}; rr.forEach(r=>{ if(!(r.id in ax)) wait++; });
+      AX.forEach(k=>{ const v = rr.map(r=>ax[r.id] ? ax[r.id][k] : null).filter(x=>x != null); if(v.length >= 2) axd[k] = [v[0], v[v.length - 1]]; });
+      const e = Object.entries(axd), first = rr[0].score, last = rr[rr.length - 1].score;
+      L.push({ p, n: rr.length, recs: rr, first, last, d: last - first, axd, best: e.map(([k, v])=>[k, v[1] - v[0]]).sort((a, b)=>b[1] - a[1])[0] || null, weak: e.map(([k, v])=>[k, v[1]]).sort((a, b)=>a[1] - b[1])[0] || null }); });
+    const axes = AX.map(k=>{ const S = L.filter(x=>x.axd[k]), f = avg(S.map(x=>x.axd[k][0])), l = avg(S.map(x=>x.axd[k][1])); return { k, n: S.length, f, l, d: S.length ? l - f : null }; });
+    const ok = axes.filter(a=>a.n), best = ok.slice().sort((a, b)=>b.d - a.d)[0] || null, least = ok.length > 1 ? ok.slice().sort((a, b)=>a.d - b.d)[0] : null, low = ok.slice().sort((a, b)=>a.l - b.l)[0] || null;
+    const dm = {}; L.forEach(x=>{ const k = x.p.dept || NONE; (dm[k] = dm[k] || { c: x.p.college || '', d: k, L: [] }).L.push(x); });
+    const depts = Object.values(dm).map(g=>{ const cells = AX.map(k=>{ const S = g.L.filter(x=>x.axd[k]); return S.length ? { n: S.length, f: avg(S.map(x=>x.axd[k][0])), l: avg(S.map(x=>x.axd[k][1])) } : null; });
+      const b = cells.map((c, i)=>c ? [AX[i], c.l - c.f] : null).filter(Boolean).sort((a, b2)=>b2[1] - a[1])[0];
+      return { c: g.c, d: g.d, n: g.L.length, f: avg(g.L.map(x=>x.first)), l: avg(g.L.map(x=>x.last)), cells, best: b && b[1] > 0 ? b : null }; }).sort((a, b)=>b.n - a.n || a.d.localeCompare(b.d, 'ko'));
+    const low0 = L.filter(x=>x.first < 60);
+    return { act, n: L.length, L, one, wait, f: avg(L.map(x=>x.first)), l: avg(L.map(x=>x.last)), up: L.filter(x=>x.d > 0).length, up5: L.filter(x=>x.d > 5).length, axes, best, least, low, depts,
+      ups: L.filter(x=>x.d > 0).sort((a, b)=>b.d - a.d || b.last - a.last), flats: L.filter(x=>x.n >= 3 && x.d <= 2).sort((a, b)=>a.d - b.d || a.last - b.last), low0: low0.length, lift: low0.filter(x=>x.last >= 70).length };
+  },
+  ids(R){ return [].concat(...R.L.map(x=>x.recs.map(r=>r.id))); },
+  /* ── 화면: 학교 관리 › 역량 성장 ── */
+  view(){
+    const S = School, E = s=>this.E(s), P = S.rpPeriod(this.per), f = this.f, ds = S.depts(), cols = [...new Set(ds.map(x=>x[0]))];
+    const R = this.calc(S.d.students, { s: P.s, e: P.e, college: f.college, dept: f.dept, field: f.field }); this.last = R;
+    if(R.wait && !this.err) this.kick(this.ids(R), ()=>this.repaint());
+    const busy = R.wait > 0 && !this.err, pct = (a, b)=>b ? Math.round(a / b * 100) : 0, ok = R.axes.filter(a=>a.n);
+    let h = S.ph('학생들의 역량이 얼마나 자랐는지 확인해요', '고른 기간에 두 번 이상 연습한 학생의 처음 연습과 최근 연습을 역량 7가지로 비교해요.', "School.open('overview')")
+      + `<div class="schl-head"><div><h2>역량 성장</h2></div><div class="schl-headr"><label class="schl-tog"><input type="checkbox" data-hidetest ${S.hideTest ? 'checked' : ''}> 테스트 계정 빼고 보기</label><button type="button" class="schl-btn" data-sgwrp>보고서에서 보기</button></div></div>
+      <div class="schl-tools sgw-tools"><select id="sgw-per" aria-label="집계 기간">${S.rpOptions().map(([k, l])=>`<option value="${k}"${k === this.per ? ' selected' : ''}>${E(l)}</option>`).join('')}</select>
+        <select id="sgw-col" aria-label="단과대학"><option value="">단과대학 전체</option>${cols.map(c=>`<option${f.college === c ? ' selected' : ''}>${E(c)}</option>`).join('')}</select>
+        <select id="sgw-dept" aria-label="학과"><option value="">학과 전체</option>${ds.filter(x=>!f.college || x[0] === f.college).map(x=>`<option${f.dept === x[1] ? ' selected' : ''}>${E(x[1])}</option>`).join('')}</select>
+        <select id="sgw-field" aria-label="면접 분야"><option value="">분야 전체</option>${FIELDS.map(x=>`<option value="${E(x.id)}"${f.field === x.id ? ' selected' : ''}>${E(x.name)}</option>`).join('')}</select></div>
+      <p class="schl-sum">${E(P.label)} · ${P.range}${S.inScope() ? ' · 맡은 학과 학생만' : ''}${f.dept ? ` · ${E(f.dept)}` : f.college ? ` · ${E(f.college)}` : ''}</p>`;
+    if(this.err) h += `<p class="schl-warn sgw-warn">역량 점수를 불러오지 못했어요 (${E(this.err)}). 종합 점수는 그대로 보여요. <button type="button" class="schl-btn ghost sm" data-sgwretry>다시 불러오기</button></p>`;
+    else if(this.partial && !busy) h += `<p class="schl-warn sgw-warn">일부 연습의 역량 점수를 읽지 못해 빠졌어요. <button type="button" class="schl-btn ghost sm" data-sgwretry>다시 불러오기</button></p>`;
+    if(!R.act) return h + '<section class="schl-card"><p class="schl-empty">이 기간·조건에 연습한 학생이 없어요. 기간이나 학과를 바꿔 보세요.</p></section>';
+    h += `<div class="schl-kpis sgw-kpis">${S.kpi('비교한 학생', `${R.n}명`, `연습한 학생 ${R.act}명 중 ${pct(R.n, R.act)}%${R.one.length ? ` · ${R.one.length}명은 1회만 연습` : ''}`)}${S.kpi('종합 점수 (처음 → 최근)', R.n ? `${R.f} → ${R.l}점` : '–', R.n ? this.dspan(R.l - R.f) : '')}${S.kpi('점수가 오른 학생', R.n ? `${R.up}명` : '–', R.n ? `비교한 학생의 ${pct(R.up, R.n)}% · 5점 넘게 오른 학생 ${R.up5}명` : '')}${S.kpi('가장 많이 오른 역량', busy ? '…' : R.best && R.best.d > 0 ? `${E(R.best.k)} ${this.dspan(R.best.d)}` : '–', !busy && R.least && R.least !== R.best ? `가장 덜 오른 역량: ${E(R.least.k)} ${this.dlp(R.least.d)}` : '')}</div>`;
+    const oneCard = R.one.length ? `<section class="schl-card"><h3 class="sgw-h">아직 비교할 수 없는 학생 <span class="schl-count">${R.one.length}</span></h3><p class="schl-dim">이 기간에 한 번만 연습했어요. 한 번 더 연습하면 변화가 보여요.</p><details class="sgw-one"><summary>이름 보기</summary><ul class="sgw-list">${R.one.map(p=>`<li><button type="button" class="schl-link" data-stu="${E(p.id)}"><b>${E(p.name || '(이름 없음)')}</b><small>${E(p.dept || '학과 미입력')}</small></button></li>`).join('')}</ul></details></section>` : '';
+    if(!R.n) return h + `<div class="sgw-row"><section class="schl-card"><p class="schl-empty">이 기간에 두 번 이상 연습한 학생이 없어요. 한 번 더 연습하면 처음과 최근을 비교할 수 있어요.</p></section><aside class="sgw-side">${oneCard}</aside></div>`;
+    // 역량별 처음 → 최근 (아령 모양)
+    const all = [].concat(...ok.map(a=>[a.f, a.l])), lo = Math.max(0, Math.floor(Math.min(40, ...all) / 10) * 10), hi = Math.min(100, Math.ceil(Math.max(90, ...all) / 10) * 10);
+    const pos = v=>(Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * 100, ticks = []; for(let t = lo; t <= hi; t += 10) ticks.push(t);
+    const db = busy ? `<p class="schl-empty">역량 점수를 불러오는 중… (연습 ${R.wait}회)</p>` : !ok.length ? `<p class="schl-empty">역량 점수가 남은 연습이 아직 없어요. AI 채점을 마친 연습부터 역량 점수가 쌓여요.</p>`
+      : `<div class="sgw-db"><span class="h">역량</span><span class="h ticks" aria-hidden="true">${ticks.map(t=>`<span>${t}</span>`).join('')}</span><span class="h r">처음 → 최근</span>${R.axes.map(a=>`<span class="nm"><b>${E(a.k)}</b><small>${a.n ? `${a.n}명${this.WHO[a.k] ? ' · ' + this.WHO[a.k] : ''}` : '비교할 기록 없음'}</small></span>`
+        + (a.n ? `<span class="tr" role="img" aria-label="${E(a.k)} 처음 ${a.f}점에서 최근 ${a.l}점"><i class="base"></i><i class="seg" style="left:${pos(Math.min(a.f, a.l)).toFixed(1)}%;width:${(pos(Math.max(a.f, a.l)) - pos(Math.min(a.f, a.l))).toFixed(1)}%"></i><i class="f" style="left:${pos(a.f).toFixed(1)}%"></i><i class="l" style="left:${pos(a.l).toFixed(1)}%"></i></span><span class="v"><span class="schl-dim">${a.f} →&nbsp;</span><b>${a.l}</b>${this.dspan(a.d)}</span>` : '<span class="tr"></span><span class="v schl-dim">–</span>')).join('')}</div>`;
+    const tip = !busy && ok.length ? `<section class="schl-card sgw-tipc"><h3 class="sgw-h">지도할 때 참고</h3>${R.low ? `<p>최근 연습에서 가장 낮은 역량은 <b>${E(R.low.k)}</b>${this.ie(R.low.k)} (${R.low.f} → ${R.low.l}점). ${E(this.TIP[R.low.k] || '')}을 권해 보세요.</p>` : ''}${R.best && R.best.d > 0 && R.best !== R.low ? `<p>가장 많이 오른 역량은 <b>${E(R.best.k)}</b>${this.ie(R.best.k)} (${R.best.f} → ${R.best.l}점).</p>` : ''}</section>` : '';
+    h += `<div class="sgw-row"><section class="schl-card"><div class="sgw-ch"><h3>역량별 처음 → 최근</h3><span class="sgw-key" aria-hidden="true"><span><i class="f"></i>처음 연습 평균</span><span><i class="l"></i>최근 연습 평균</span></span></div>${db}
+      <p class="schl-dim sgw-note">전달력은 목소리를 잰 연습만, 표정·시선은 카메라를 켠 연습만 셌어요. 역량 점수는 답변마다 AI 채점이 남긴 항목 점수(100점)의 평균이에요.</p></section><aside class="sgw-side">${tip}${oneCard}</aside></div>`;
+    // 학과 × 역량
+    const lv = v=>v >= 75 ? 4 : v >= 70 ? 3 : v >= 65 ? 2 : v >= 60 ? 1 : 0;
+    h += `<section class="schl-card sgw-heatc"><div class="sgw-ch"><div><h3>학과별 역량</h3><small>칸 숫자 = 최근 연습 평균 · 아래 작은 글씨 = 처음보다 바뀐 점수 · 줄을 누르면 그 학과만 보여요</small></div><span class="sgw-legend" aria-hidden="true"><span>낮음</span><i class="sgw-c lv0"></i><i class="sgw-c lv1"></i><i class="sgw-c lv2"></i><i class="sgw-c lv3"></i><i class="sgw-c lv4"></i><span>높음</span></span></div>`
+      + (busy ? '<p class="schl-empty">역량 점수를 불러오는 중…</p>' : `<div class="sgw-heat"><div class="sgw-heat-in"><div class="sgw-hr h"><span>학과</span><span class="r">비교 학생</span>${GW_AXES.map(k=>`<span>${E(GW_SHORT[k] || k)}</span>`).join('')}</div>${R.depts.map(g=>`<button type="button" class="sgw-hr" data-sgwdept="${E(g.d)}" data-sgwcol="${E(g.c)}" aria-label="${E(g.d)} ${g.n}명: ${E(GW_AXES.map((k, i)=>g.cells[i] ? `${k} ${g.cells[i].l}점 (${this.dlp(g.cells[i].l - g.cells[i].f)})` : `${k} 기록 없음`).join(', '))}"><span class="sgw-dn"><b>${E(g.d)}</b><small>${E(g.c)}</small></span><span class="sgw-hn">${g.n}명</span>${g.cells.map(c=>c ? `<span class="sgw-c lv${lv(c.l)}"><b>${c.l}</b><small class="${c.l > c.f ? 'u' : c.l < c.f ? 'dn' : ''}">${this.dl(c.l - c.f)}</small></span>` : '<span class="sgw-c na"><b>–</b></span>').join('')}</button>`).join('')}</div></div>`) + '</section>';
+    // 학생 이름 목록
+    const item = (x, sub)=>`<li><button type="button" class="schl-link" data-stu="${E(x.p.id)}"><b>${E(x.p.name || '(이름 없음)')}</b><small>${E((x.p.dept || '학과 미입력') + ' · 연습 ' + x.n + '회' + (sub ? ' · ' + sub : ''))}</small></button><span class="v"><span class="schl-dim">${x.first} →&nbsp;</span><b>${x.last}점</b>${this.dspan(x.d)}</span></li>`;
+    const list = (key, L, sub, empty)=>{ const on = !!this.more[key], show = on ? L : L.slice(0, 5); return L.length ? `<ul class="sgw-list">${show.map(x=>item(x, sub(x))).join('')}</ul>${L.length > 5 ? `<button type="button" class="schl-btn ghost sm sgw-more" data-sgwmore="${key}" aria-expanded="${on}">${on ? '5명만 보기' : `${L.length}명 모두 보기`}</button>` : ''}` : `<p class="schl-empty">${empty}</p>`; };
+    h += `<div class="sgw-two"><section class="schl-card"><h3 class="sgw-h">많이 자란 학생 <span class="schl-count">${R.ups.length}</span></h3><p class="schl-dim">종합 점수가 오른 학생 · 많이 오른 순서 · 칭찬·사례 공유에 참고</p>${list('up', R.ups, x=>!busy && x.best && x.best[1] > 0 ? `${x.best[0]} ${this.dl(x.best[1])} 가장 많이` : '', '이 기간에 종합 점수가 오른 학생이 없어요.')}</section>
+      <section class="schl-card"><h3 class="sgw-h">제자리인 학생 <span class="schl-count">${R.flats.length}</span></h3><p class="schl-dim">세 번 이상 연습했는데 종합 점수가 2점 넘게 오르지 않은 학생 · 상담에 참고</p>${list('flat', R.flats, x=>!busy && x.weak ? `${x.weak[0]} ${x.weak[1]}점이 가장 낮음` : '', '해당하는 학생이 없어요.')}</section></div>
+      <p class="sgw-foot">집계 기준: 학생 계정의 AI 모의면접 중 점수가 나온 연습만 셌어요(관리자·교직원·학과 담당 제외). 처음 = 기간 안 첫 연습, 최근 = 기간 안 마지막 연습. 역량은 역량마다 그 역량을 잰 첫 연습과 마지막 연습을 비교하고, 꼬리질문 답변은 빼고 본 질문 답변만 평균했어요.${S.inScope() ? ' 맡은 학과 학생만 보여요.' : ''}</p>`;
+    return h;
+  },
+  bind(main){
+    const g = id=>main.querySelector('#' + id);
+    { const el = g('sgw-per'); if(el) el.onchange = ()=>{ this.per = el.value; School.render(); }; }
+    { const el = g('sgw-col'); if(el) el.onchange = ()=>{ this.f.college = el.value; this.f.dept = ''; School.render(); }; }
+    { const el = g('sgw-dept'); if(el) el.onchange = ()=>{ this.f.dept = el.value; School.render(); }; }
+    { const el = g('sgw-field'); if(el) el.onchange = ()=>{ this.f.field = el.value; School.render(); }; }
+    main.querySelectorAll('[data-sgwdept]').forEach(b=>b.onclick = ()=>{ this.f.dept = b.dataset.sgwdept; this.f.college = b.dataset.sgwcol || ''; School.render(); window.scrollTo(0, 0); });
+    main.querySelectorAll('[data-sgwmore]').forEach(b=>b.onclick = ()=>{ const k = b.dataset.sgwmore; this.more[k] = !this.more[k]; School.render(); });
+    main.querySelectorAll('[data-sgwretry]').forEach(b=>b.onclick = ()=>{ this.err = ''; this.partial = false; this.ax = {}; School.render(); });
+    main.querySelectorAll('[data-sgwrp]').forEach(b=>b.onclick = ()=>{ School.rp = this.per; School.open('report'); });
+  },
+  /* ── 학생 상세 › 역량 변화 (학생의 모든 연습: 처음 → 최근) ── */
+  stuHtml(){ return '<section class="sgw-stu" id="sgw-stu"><h3>역량 변화 <small>처음 → 최근 · 역량 7가지</small></h3><div id="sgw-stu-b"><p class="schl-dim">역량 점수를 불러오는 중…</p></div></section>'; },
+  paintStu(p){
+    const rr = (p.recs || []).filter(r=>r.score != null).sort((a, b)=>new Date(a.created_at) - new Date(b.created_at)), box = ()=>document.getElementById('sgw-stu-b');
+    if(rr.length < 2){ const b = box(); if(b) b.innerHTML = '<p class="schl-empty">점수가 나온 연습이 2번 이상 쌓이면 역량별로 처음과 최근을 비교해 보여 줘요.</p>'; return; }
+    const draw = ()=>{ const b = box(); if(!b || School.sel !== p.id) return; try{ b.innerHTML = this.stuBody(p, rr); this.bindStu(b, p, rr); }catch(e){ console.warn('[역량 변화]', e); b.innerHTML = '<p class="schl-warn">역량 변화를 그리지 못했어요.</p>'; } };
+    const ids = rr.map(r=>r.id);
+    if(!this.kick(ids, draw)){ if(ids.some(id=>this._fly.has(id))) this._p.then(draw, draw); else draw(); }
+  },
+  stuSeries(rr){ const ax = this.ax; return GW_AXES.map(k=>{ const v = rr.map(r=>ax[r.id] && ax[r.id][k] != null ? ax[r.id][k] : null), real = v.filter(x=>x != null); return { k, v, n: real.length, f: real.length >= 2 ? real[0] : null, l: real.length ? real[real.length - 1] : null }; }); },
+  stuBody(p, rr){
+    const E = s=>this.E(s), ax = this.ax, ser = this.stuSeries(rr), cmp = ser.filter(s=>s.n >= 2), miss = rr.filter(r=>!(r.id in ax)).length;
+    const g = this.last && this.last.depts.find(d=>d.d === (p.dept || this.NONE)), dept = k=>{ const c = g && g.cells[GW_AXES.indexOf(k)]; return c ? c.l : null; };
+    const best = cmp.slice().sort((a, b)=>(b.l - b.f) - (a.l - a.f))[0], low = ser.filter(s=>s.l != null).sort((a, b)=>a.l - b.l)[0];
+    const lines = [];
+    if(best && best.l - best.f > 0) lines.push(`가장 많이 오른 역량은 <b>${E(best.k)}</b>${this.ie(best.k)} (${best.f} → ${best.l}점).`);
+    if(low) lines.push(`지금 가장 낮은 역량은 <b>${E(low.k)}</b>${this.ie(low.k)} (${low.l}점${dept(low.k) != null ? ` · 학과 평균 ${dept(low.k)}점` : ''}). ${E(this.TIP[low.k] || '')}을 권해 보세요.`);
+    const W = 240, H = 56, n = rr.length, y = v=>(H - 5 - (Math.max(30, Math.min(100, v)) - 30) / 70 * (H - 10)).toFixed(1), x = i=>(6 + (n > 1 ? i * (W - 12) / (n - 1) : 0)).toFixed(1);
+    const cards = ser.map(s=>{ const pts = s.v.map((v, i)=>v == null ? null : `${x(i)},${y(v)}`).filter(Boolean), li = s.v.map((v, i)=>v == null ? -1 : i).filter(i=>i >= 0).pop(), dv = dept(s.k), d = s.n >= 2 ? s.l - s.f : null;
+      return `<div class="sgw-ac"><div class="t"><b>${E(s.k)}</b><span>${s.n >= 2 ? `<span class="schl-dim">${s.f} →&nbsp;</span>` : ''}<b>${s.l != null ? s.l : '–'}</b>${this.dspan(d)}</span></div>`
+        + (s.n ? `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${E(s.k)} 점수 흐름 ${s.v.filter(v=>v != null).join(', ')}점${dv != null ? `, 학과 최근 평균 ${dv}점` : ''}">${dv != null ? `<line x1="0" x2="${W}" y1="${y(dv)}" y2="${y(dv)}" class="dp"/>` : ''}${pts.length > 1 ? `<polyline points="${pts.join(' ')}" class="ln"/>` : ''}<circle cx="${x(li)}" cy="${y(s.v[li])}" r="3.5" class="pt"/></svg>` : '')
+        + `<small>${s.n ? (dv != null ? `점선 = 학과 최근 평균 ${dv}점 · ${s.l > dv ? `학과보다 ${s.l - dv}점 높음` : s.l < dv ? `학과보다 ${dv - s.l}점 낮음` : '학과와 같음'}` : `연습 ${s.n}회에서 잼`) : (this.WHO[s.k] ? `아직 ${this.WHO[s.k]}이 없어요` : '아직 점수가 없어요')}</small></div>`; }).join('');
+    const rows = rr.slice(-12);
+    return (miss && this.err ? `<p class="schl-warn">역량 점수 일부를 불러오지 못했어요 (${E(this.err)}).</p>` : '')
+      + (lines.length ? `<div class="sgw-tip">${lines.map(t=>`<p>${t}</p>`).join('')}</div>` : '<p class="schl-dim">역량 점수가 남은 연습이 아직 2번이 안 돼요. AI 채점을 마친 연습부터 쌓여요.</p>')
+      + `<div class="sgw-cards">${cards}</div>`
+      + `<div class="sgw-rt"><table class="schl-table"><thead><tr><th>날짜</th><th>분야 · 기업</th><th class="r">종합</th>${GW_AXES.map(k=>`<th class="r">${E(GW_SHORT[k] || k)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr class="schl-click" data-sgwrec="${E(r.id)}" tabindex="0"><td>${formatDateShort(r.created_at)}</td><td>${E(r.company_name || r.field_name || School.fName(r.field_id))}</td><td class="r"><b>${r.score}</b></td>${GW_AXES.map(k=>{ const v = ax[r.id] ? ax[r.id][k] : null; return `<td class="r${v != null && v < 60 ? ' schl-low' : ''}">${v != null ? v : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`
+      + `<p class="schl-dim">– = 그 연습에서 재지 않음 (카메라를 끄면 표정·시선이 비어요).${rr.length > 12 ? ` 최근 12번만 보여요.` : ''} 줄을 누르면 문항별 답변이 보여요.</p>`
+      + `<div class="schl-acts"><button type="button" class="schl-btn ghost" data-sgwnote>상담 메모에 붙이기</button></div>`;
+  },
+  noteText(p, rr){
+    const ser = this.stuSeries(rr), cmp = ser.filter(s=>s.n >= 2), d = new Date(), f = rr[0].score, l = rr[rr.length - 1].score;
+    const best = cmp.slice().sort((a, b)=>(b.l - b.f) - (a.l - a.f))[0], low = ser.filter(s=>s.l != null).sort((a, b)=>a.l - b.l)[0];
+    return `[역량 변화 ${d.getMonth() + 1}/${d.getDate()}] 종합 ${f} → ${l}점 (연습 ${rr.length}회).` + (best && best.l - best.f > 0 ? ` 가장 많이 오른 역량: ${best.k} ${best.f} → ${best.l}점.` : '') + (low ? ` 가장 낮은 역량: ${low.k} ${low.l}점 — ${this.TIP[low.k] || ''} 권함.` : '');
+  },
+  bindStu(b, p, rr){
+    b.querySelectorAll('[data-sgwrec]').forEach(t=>{ t.onclick = ()=>School.openRecord(t.dataset.sgwrec, p.id); t.onkeydown = e=>{ if(e.key === 'Enter') t.click(); }; });
+    const nb = b.querySelector('[data-sgwnote]'); if(nb) nb.onclick = ()=>{ const t = document.getElementById('schl-note'); if(!t) return; const v = t.value.trim(); t.value = ((v ? v + '\n' : '') + this.noteText(p, rr)).slice(0, 2000); try{ t.focus(); }catch(_){} showToast("상담 메모 칸에 넣었어요. '메모 남기기'를 누르면 저장돼요", 'ok'); };
+  },
+  /* ── 이용 보고서의 '역량별 성장' 절 (보고서 기간 그대로, 거르기 없음) ── */
+  rpSec(P, B){
+    const S = School, E = s=>this.E(s), R = this.calc(S.d.students, { s: P.s, e: P.e });
+    if(R.wait && !this.err) this.kick(this.ids(R), ()=>this.repaint());
+    const busy = R.wait > 0 && !this.err, head = '<section class="rp-sec" id="rp-growth"><h2>역량별 성장</h2>';
+    if(!R.n) return head + '<p class="rp-empty">이 기간에 두 번 이상 연습한 학생이 없어 처음과 최근을 비교할 수 없어요.</p></section>';
+    const pct = (a, b)=>b ? Math.round(a / b * 100) : 0, ok = R.axes.filter(a=>a.n), pd = B && B.multi ? B.lastS - B.first : null;
+    const kpi = (l, v, d, s)=>`<div class="rp-kpi"><span>${l}</span><b>${v}</b>${d || ''}${s ? `<small>${s}</small>` : ''}</div>`;
+    const sum = [`이 기간 두 번 이상 연습한 학생 <b>${R.n}명</b>의 종합 점수가 처음 연습 평균 ${R.f}점에서 최근 연습 평균 <b>${R.l}점</b>으로 ${R.l === R.f ? '그대로예요' : `<b>${Math.abs(R.l - R.f)}점 ${R.l > R.f ? '올랐어요' : '내렸어요'}</b>`}.`, `<b>${R.up}명(${pct(R.up, R.n)}%)</b>의 점수가 올랐어요.`];
+    if(!busy && ok.length){ const a = []; if(R.best && R.best.d > 0) a.push(`가장 많이 오른 역량은 <b>${E(R.best.k)}</b>(${this.dlp(R.best.d)})`); if(R.least && R.least !== R.best) a.push(`가장 덜 오른 역량은 <b>${E(R.least.k)}</b>(${this.dlp(R.least.d)})`); if(a.length) sum.push(a.join(', ') + '이에요.'); }
+    if(pd != null) sum.push(`${E(P.plabel)}에 비교한 학생 ${B.multi}명은 평균 ${pd ? `${Math.abs(pd)}점 ${pd > 0 ? '올랐어요' : '내렸어요'}` : '그대로였어요'}.`);
+    const axT = busy ? '<p class="rp-empty">역량 점수를 불러오는 중…</p>' : ok.length ? `<table class="rp-t"><thead><tr><th>역량</th><th class="r">처음</th><th class="r">최근</th><th class="r">변화</th><th class="r">학생</th></tr></thead><tbody>${R.axes.map(a=>a.n ? `<tr><td>${E(a.k)}</td><td class="r">${a.f}</td><td class="r"><b>${a.l}</b></td><td class="r">${S.rpDelta(a.l, a.f, '점')}</td><td class="r">${a.n}명</td></tr>` : `<tr><td>${E(a.k)}</td><td class="r" colspan="4">기록 없음</td></tr>`).join('')}</tbody></table>` : `<p class="rp-empty">역량 점수가 남은 연습이 없어요${this.err ? ' (불러오지 못함)' : ''}.</p>`;
+    const dT = `<table class="rp-t"><thead><tr><th>학과</th><th class="r">학생</th><th class="r">처음 → 최근</th><th>많이 오른 역량</th></tr></thead><tbody>${R.depts.map(g=>`<tr><td><b>${E(g.d)}</b></td><td class="r">${g.n}</td><td class="r">${g.f} → <b>${g.l}</b></td><td>${!busy && g.best ? `${E(g.best[0])} ${this.dl(g.best[1])}` : '–'}</td></tr>`).join('')}<tr class="rp-total"><td>합계</td><td class="r">${R.n}</td><td class="r">${R.f} → ${R.l}</td><td>${!busy && R.best && R.best.d > 0 ? E(R.best.k) : '–'}</td></tr></tbody></table>`;
+    return head + (this.err ? '<p class="rp-note">역량 점수를 불러오지 못해 종합 점수만 실었어요. 학교 관리 › 역량 성장에서 다시 불러온 뒤 보고서를 다시 열어 주세요.</p>' : '')
+      + `<div class="rp-sum">${sum.map(x=>`<p>${x}</p>`).join('')}</div>
+      <div class="rp-kpis">${kpi('비교한 학생', `${R.n}명`, '', `연습한 학생의 ${pct(R.n, R.act)}%`)}${kpi('종합 점수 변화', `${R.f} → ${R.l}점`, S.rpDelta(R.l, R.f, '점'), pd != null ? `${E(P.plabel)} ${this.dlp(pd)}` : '')}${kpi('점수가 오른 학생', `${R.up}명`, '', `비교한 학생의 ${pct(R.up, R.n)}%`)}${kpi('60점 미만 → 70점 이상', R.low0 ? `${R.lift}명` : '–', '', R.low0 ? `처음 60점 미만이던 학생 ${R.low0}명 중` : '처음 60점 미만인 학생 없음')}</div>
+      <div class="rp-two"><div><h3 class="rp-h3">역량별 처음 → 최근 (100점)</h3>${axT}</div><div><h3 class="rp-h3">학과별 종합 점수 변화</h3>${dT}</div></div>`
+      + (!busy && R.low ? `<p class="rp-grow">다음 지도 제안: 최근 연습에서 가장 낮은 역량은 <b>${E(R.low.k)}</b>(평균 ${R.low.l}점)이에요. ${E(this.TIP[R.low.k] || '')}을 권해요.</p>` : '')
+      + '<p class="rp-empty">기준: 기간 안에서 두 번 이상 연습한 학생의 첫 연습과 마지막 연습을 비교했어요. 역량 점수는 본 질문 답변마다 AI 채점이 남긴 항목 점수의 평균이고, 전달력은 목소리를 잰 연습만, 표정·시선은 카메라를 켠 연습만 셌어요.</p></section>';
+  },
+  csvRows(P){
+    const R = this.calc(School.d.students, { s: P.s, e: P.e }), out = [[], ['역량별 성장 (기간 안 첫 연습 → 마지막 연습)'], ['비교한 학생', R.n], ['처음 평균', R.f == null ? '' : R.f], ['최근 평균', R.l == null ? '' : R.l], ['점수 오른 학생', R.up]];
+    if(R.wait || this.err){ out.push(['역량 점수', '아직 다 불러오지 못했어요. 화면에 역량별 성장이 다 보인 뒤 다시 내려받아 주세요.']); return out; }
+    out.push([], ['역량', '처음', '최근', '변화', '학생']); R.axes.forEach(a=>out.push([a.k, a.f == null ? '' : a.f, a.l == null ? '' : a.l, a.d == null ? '' : a.d, a.n]));
+    out.push([], ['단과대학', '학과', '학생', '처음', '최근'].concat(GW_AXES.map(k=>k + ' 최근'), GW_AXES.map(k=>k + ' 변화')));
+    R.depts.forEach(g=>out.push([g.c, g.d, g.n, g.f, g.l].concat(g.cells.map(c=>c ? c.l : ''), g.cells.map(c=>c ? c.l - c.f : ''))));
+    out.push([], ['학생별'], ['이름', '학과', '연습', '처음', '최근', '변화']); R.L.slice().sort((a, b)=>b.d - a.d).forEach(x=>out.push([x.p.name, x.p.dept, x.n, x.first, x.last, x.d]));
+    return out;
+  },
+};

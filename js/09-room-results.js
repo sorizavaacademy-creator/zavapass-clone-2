@@ -581,14 +581,15 @@ async function sbAll(make, max){
 }
 /** .in(칸, 목록)이 길면 주소가 너무 길어져 실패 → 100개씩 나눠 받아 합침 */
 async function sbAllIn(make, col, ids, max){
-  const CH = 100; let out = [];
+  const CH = 100; let out = [], partial = false;
   for(let i=0;i<ids.length;i+=CH){
     const part = ids.slice(i, i+CH);
     const r = await sbAll(()=>make().in(col, part), max);
     if(r.error) return out.length ? { data: out, error: null, partial: true } : r;
+    if(r.partial) partial = true;   // 2026-12-03 한 묶음 안에서 중간에 끊긴 것도 '일부만 받음'으로 알림 (예전엔 이 표시가 사라져 다 받은 것처럼 보였음)
     out = out.concat(r.data || []);
   }
-  return { data: out, error: null };
+  return partial ? { data: out, error: null, partial: true } : { data: out, error: null };
 }
 function ensureRubrics(){
   // 결과 화면·저장 전에 답변마다 6축 평가를 계산해 analysis.rubric에 붙이고, 종합 점수를 문항 점수로 사용

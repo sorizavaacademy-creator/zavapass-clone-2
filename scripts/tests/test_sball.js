@@ -33,5 +33,21 @@ const q = (rangeFn) => () => ({ range: (from, to) => rangeFn(from, to) });
   { const r = await sbAll(q(() => Promise.resolve({ data: null, error: null })));
     ok(Array.isArray(r.data) && r.data.length === 0 && !r.error, '행 없음(data=null) → 빈 목록'); }
 
+  // 2026-12-03 sbAllIn: id를 100개씩 나눠 받는 것 — 한 묶음 안에서 중간에 끊겨도 '일부만 받음'(partial)이 사라지지 않아야 함
+  console.log('[3] 긴 id 목록 (sbAllIn)');
+  vm.runInContext(fnSrc('async function sbAllIn(make, col, ids, max)') + '\nthis.sbAllIn = sbAllIn;', ctx);
+  const { sbAllIn } = ctx;
+  const qi = (rangeFn) => () => { const o = { ids: [] }; o.in = (c, ids) => { o.ids = ids; return o; }; o.range = (f, t) => rangeFn(o.ids, f, t); return o; };
+  const many = (ids, f, t) => Promise.resolve({ data: ids.flatMap(id => Array.from({ length: 12 }, () => ({ id }))).slice(f, t + 1), error: null });
+  const ids = Array.from({ length: 250 }, (_, i) => i);
+  { const r = await sbAllIn(qi(many), 'id', ids);
+    ok(r.data.length === 3000 && !r.error && !r.partial, `id 250개 · 행 3,000개 → 모두 받음, partial 없음 (${r.data.length})`); }
+  { let n = 0; const r = await sbAllIn(qi((x, f, t) => (++n === 2 ? fail.network() : many(x, f, t))), 'id', ids);
+    ok(r.partial === true && !r.error && r.data.length > 0, '첫 묶음 안 둘째 쪽에서 끊김 → 받은 만큼 + partial 표시 (예전엔 표시가 사라졌음)'); }
+  { let n = 0; const r = await sbAllIn(qi((x, f, t) => (++n === 3 ? fail.rls() : many(x, f, t))), 'id', ids);
+    ok(r.partial === true && !r.error && r.data.length === 1200, '둘째 묶음 첫 쪽부터 막힘 → 첫 묶음 1,200행 + partial'); }
+  { const r = await sbAllIn(qi(fail.rls), 'id', ids);
+    ok(r.data === null && r.error && r.error.code === '42501', '처음부터 권한 없음 → 오류 그대로'); }
+
   done();
 })();
