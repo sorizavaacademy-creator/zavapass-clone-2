@@ -236,7 +236,7 @@ const ImvLoop = {
     if(this.box.parentNode !== host) host.insertBefore(this.box, host.firstChild);
     const key = imv.layout + '|' + JSON.stringify(C);
     if(this.key !== key){
-      try{ this.alStop(false); }catch(_){} this.key = key; this.cur = ''; this.box.innerHTML = ''; this.vids = {};   // 2026-12-03 맞추던 영상은 버림
+      try{ this.alStop(false); if(this._lv) this.alLeft(this._lv); }catch(_){} this.key = key; this.cur = ''; this.box.innerHTML = ''; this.vids = {};   // 2026-12-03 맞추던 영상은 버림
       const add = (k, url, once, seat, full)=>{ if(!url) return; const v = document.createElement('video');
         if(full){ v.classList.add('lv-full'); v.style.objectPosition = '50% 40%'; }   // 2026-11-23h 말하는 사람 전체 화면 영상 (가림막 없음 · 사람이 가운데)
         if(seat != null && this.smallScreen()){ const mk = this.maskFor(C, seat); if(mk){   // 2026-11-24k 보통 화면만 가림막
@@ -342,15 +342,15 @@ const ImvLoop = {
     const st = this._st = { k, v, seat, at: performance.now(), stage: 'mouth' };
     if(iv.style.visibility) iv.style.visibility = '';   // 큰 화면에서 숨겨 둔 듣는 영상을 다시 깔아 둠 (옮기는 동안 가장자리에 비침)
     if(iv.paused){ try{ const p = iv.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} }
-    const tick = ()=>{ st.raf = 0; if(this._st !== st || st.stage !== 'mouth') return;
+    const tick = ()=>{ st.raf = 0; if(!this.alLive(st) || st.stage !== 'mouth') return;
       const mo = this.alMouth(k, v.currentTime);
       if(performance.now() - st.at >= this.AL.wait || v.ended || v.paused || mo == null || mo <= this.AL.closed) return this.alSlide(st);
       st.raf = requestAnimationFrame(tick); };
-    st.to = setTimeout(()=>{ if(this._st === st && st.stage === 'mouth') this.alSlide(st); }, this.AL.wait + 80);   // 화면이 가려져 장면 알림이 멈춰도
+    st.to = setTimeout(()=>{ if(this.alLive(st) && st.stage === 'mouth') this.alSlide(st); }, this.AL.wait + 80);   // 화면이 가려져 장면 알림이 멈춰도
     tick(); return true; },
-  alSlide(st){ if(this._st !== st || st.stage !== 'mouth') return; st.stage = 'slide'; if(st.raf){ cancelAnimationFrame(st.raf); st.raf = 0; } clearTimeout(st.to);
+  alSlide(st){ if(!this.alLive(st) || st.stage !== 'mouth') return; st.stage = 'slide'; if(st.raf){ cancelAnimationFrame(st.raf); st.raf = 0; } clearTimeout(st.to);
     const v = st.v, iv = this.vids && this.vids.idle, ms = this.AL.slide; try{ v.pause(); }catch(_){}   // 입 다문 장면에서 멈춤
-    const fin = ()=>{ if(this._st !== st || st.stage !== 'slide') return; st.stage = 'done'; try{ this.pick(); }catch(_){} };
+    const fin = ()=>{ if(!this.alLive(st) || st.stage !== 'slide') return; st.stage = 'done'; if(st.leave){ this.alLeft(st); return; } try{ this.pick(); }catch(_){} };
     const d = iv ? this.alShift(st.k, v.currentTime, 'idle', (iv.currentTime || 0) + ms / 1000, st.seat) : null;
     let from = 'none'; try{ from = getComputedStyle(v).transform || 'none'; }catch(_){} this.alClear(v);
     if(!d || (!d.x && !d.y)){ st.to = setTimeout(fin, 0); return; }
@@ -362,6 +362,18 @@ const ImvLoop = {
     if(st.anim){ try{ st.anim.cancel(); }catch(_){} st.anim = null; }
     if(resume){ if(from && from !== 'none'){ try{ v._al = v.animate([{ transform: from }, { transform: 'translate(0px,0px)' }], { duration: 200, easing: 'ease-out' }); }catch(_){} }
       if(v.paused && !v.ended){ try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } } },
+  // 2026-12-03 인사 끝 → 다른 자리 면접관의 첫 질문: 앞사람이 입을 다물고 제자리로 옮기던 것이 다음 사람 말 시작에 끊겨(alStop) 앞사람 머리가 툭 튐(약 15화소)
+  //   → 두 영상이 서로 다른 자리만 덮을 때(가림막)는 다음 사람은 바로 말하고, 앞사람은 남은 맞추기(최대 0.5초)를 마친 뒤 내림(_lv)
+  //   한 영상이 화면 전체를 덮는 큰 화면(가림막 없음)은 두 사람이 한 영상에 같이 나와 예전 그대로 바로 바꿈
+  alLive(st){ return !!st && (this._st === st || this._lv === st); },
+  alCanLeave(k, want){ const a = this.vids && this.vids[k], b = this.vids && this.vids[want], s = this.alSeat(k), t = this.alSeat(want);
+    return !!a && !!b && a !== b && a.classList.contains('lv-mask') && b.classList.contains('lv-mask') && s != null && t != null && s !== t; },
+  alLeave(st, want){ if(!st || this._st !== st || st.stage === 'done' || !this.alCanLeave(st.k, want)) return false;
+    if(this._lv) this.alLeft(this._lv); this._st = null; st.leave = true; this._lv = st; return true; },
+  /** 맞추기를 마친(또는 그만둔) 앞사람 영상을 내림. 그 영상이 지금 보여 줄 영상이면 그대로 둠 */
+  alLeft(st){ if(!st) return; if(this._lv === st) this._lv = null; if(st.raf){ cancelAnimationFrame(st.raf); st.raf = 0; } clearTimeout(st.to); st.stage = 'done';
+    const v = st.v; if(v && this.cur !== st.k){ v.classList.remove('on'); try{ v.pause(); }catch(_){} if(this.isTalk(st.k)){ try{ v.currentTime = this.talkStart(v); }catch(_){} } }
+    if(st.anim){ try{ st.anim.cancel(); }catch(_){} st.anim = null; } },
   /** 지금 보여 줄 영상 고르기: 목소리가 나오는 중이면 그 자리의 말하는 영상(정해진 말이면 그 문장에 맞춘 영상), 아니면 듣는 영상. 준비 안 된 영상은 건너뜀 */
   pick(){
     const imv = this.imv; if(!imv || !this.vids) return; if(!imv.active){ this.off(); return; }
@@ -383,12 +395,14 @@ const ImvLoop = {
     if(this.box) this.box.classList.toggle('quick', hush || resume || !!(sk && sy.own)); this._hush = hush; if(want && want !== 'idle') this._tk = want; else if(!hush) this._tk = '';   // 2026-11-23e 대본 영상은 첫 소리부터 바로 보이게 빠르게 바꿈
     // 2026-12-03 말이 끝남: 입을 다물고 듣는 영상 얼굴 자리로 옮기는 동안은 바꾸지 않음 (alSettle). 같은 사람이 다시 말하면 이어서
     let paused = false; try{ paused = !!state.dialogPaused; }catch(_){}
-    if(this._st){ const st = this._st; if(want === st.k) this.alStop(true); else if(want === 'idle' && st.stage !== 'done' && !paused) return; else this.alStop(false); }
+    if(this._lv && (this._lv.k === want || paused)){ try{ this.alLeft(this._lv); }catch(_){ this._lv = null; } }   // 2026-12-03 내리던 앞사람이 다시 말함 · 일시정지 → 맞추기 그만
+    if(this._st){ const st = this._st; if(want === st.k) this.alStop(true); else if(want === 'idle' && st.stage !== 'done' && !paused) return; else { let lv = false; try{ lv = !!want && want !== 'idle' && !paused && this.alLeave(st, want); }catch(_){} if(!lv) this.alStop(false); } }
     else if(want === 'idle' && this.cur && this.cur !== 'idle' && !paused && this.alCan()){ let go = false; try{ go = this.alSettle(this.cur); }catch(_){ this._st = null; } if(go) return; }
+    else if(want && want !== 'idle' && this.cur && this.cur !== 'idle' && want !== this.cur && !paused && this.alCan()){ try{ if(this.alCanLeave(this.cur, want) && this.alSettle(this.cur) && !this.alLeave(this._st, want)) this.alStop(false); }catch(_){ this._st = null; } }   // 2026-12-03 쉬는 틈 없이 다른 자리 사람이 바로 말함
     if(want === this.cur){ const v = this.vids[want]; if(v && sk) this.follow(v); else if(v && this.isTalk(want)) this.talkWrap(v); if(v && !sk && v.paused){ try{ const p = v.play(); if(p && p.catch) p.catch(()=>{}); }catch(_){} } return; }
     const prev = this.cur; this.cur = want; try{ IvTrace.vid(want); }catch(_){}
     const base = ok('idle');   // 2026-11-20a 듣는 영상은 늘 맨 아래에 깔아 둠 (말하는 영상이 나타나고 사라질 때 사진이 비치거나 화면 전체가 겹쳐 보이지 않게)
-    Object.keys(this.vids).forEach(k=>{ const v = this.vids[k]; v.classList.toggle('base', k === 'idle' && base); v.classList.toggle('on', k === want && k !== 'idle'); v.classList.toggle('was', false); });
+    Object.keys(this.vids).forEach(k=>{ const v = this.vids[k]; v.classList.toggle('base', k === 'idle' && base); v.classList.toggle('on', (k === want && k !== 'idle') || !!(this._lv && this._lv.k === k)); v.classList.toggle('was', false); });   // 2026-12-03 내리는 중인 앞사람 영상은 맞추기를 마칠 때까지 보임 (alLeft)
     // 2026-12-02 말하는 영상끼리 바꿀 때(인사 영상 → 질문 말하는 영상 등) 앞 영상을 아래에 남기지 않음: 새 영상은 얼굴 둘레가 흐리게 비치는(가림막) 영상이라
     //   아래에 자세가 다른 인사 영상이 남아 있으면 눈·입술이 두 겹으로 보임('입술이 깨짐'). 앞 영상은 바로 끄고(겹침 0초) 새 영상은 같은 자세의 듣는 영상 위에만 얹음
     this.host.classList.toggle('lv-on', !!want || base); this.note(!!want || base);
@@ -400,7 +414,7 @@ const ImvLoop = {
     if(want && want !== 'idle' && this.alCan()){ try{ this.alIn(prev, want); }catch(_){} }   // 2026-12-03 앞 영상 얼굴 자리에서 나타나 제자리로
     // 2026-12-03 꺼진 말하는 영상은 다음에 틀 자리(0.6초)로 미리 옮겨 둠: 두 번째 질문부터 영상이 켜지는 순간 지난번에 멈춘 장면(다른 자세)이
     //   잠깐(장면 이동이 끝날 때까지) 보이고, 얼굴 자리 맞추기도 0.6초 장면 기준이라 어긋났음
-    if(prev && this.vids[prev]) setTimeout(()=>{ const v = this.vids && this.vids[prev]; if(!v) return; v.classList.remove('was'); if(this.cur !== prev && prev !== 'idle'){ try{ v.pause(); }catch(_){} if(this.isTalk(prev)){ try{ v.currentTime = this.talkStart(v); }catch(_){} } } }, 450);
+    if(prev && this.vids[prev]) setTimeout(()=>{ const v = this.vids && this.vids[prev]; if(!v || (this._lv && this._lv.v === v)) return; v.classList.remove('was'); if(this.cur !== prev && prev !== 'idle'){ try{ v.pause(); }catch(_){} if(this.isTalk(prev)){ try{ v.currentTime = this.talkStart(v); }catch(_){} } } }, 450);
   },
   /* 2026-11-24c 대본 영상(한 사람이 가운데 나오는 영상)과 두 사람이 앉은 듣는 영상을 바꿀 때 카메라가 옮겨 가듯 이어지게 함.
      예전에는 0.16초 동안 두 화면을 겹쳐 바꿔서, 자리에 앉은 사람과 가운데 크게 나온 사람이 잠깐 겹쳐 보였음.
@@ -498,7 +512,7 @@ const ImvLoop = {
   note(on){ const n = this.imv && this.imv.el && this.imv.el.querySelector('#imv-opt-note'); if(!n) return; if(!this.note0) this.note0 = n.textContent; const t = on ? this.NOTE : this.note0; if(n.dataset.k !== (on ? '1' : '0')){ n.dataset.k = on ? '1' : '0'; n.textContent = t; } },
   off(){
     if(this.timer){ clearInterval(this.timer); this.timer = 0; }
-    try{ this.alStop(false); if(this.vids) Object.values(this.vids).forEach(v=>this.alClear(v)); }catch(_){}
+    try{ this.alStop(false); if(this._lv) this.alLeft(this._lv); if(this.vids) Object.values(this.vids).forEach(v=>this.alClear(v)); }catch(_){}
     if(this.vids) Object.values(this.vids).forEach(v=>{ try{ this.fxStop(v, false); }catch(_){} v.classList.remove('on', 'was', 'base'); try{ v.pause(); }catch(_){} });
     if(this.host) this.host.classList.remove('lv-on'); if(this.cur) this.note(false); this.cur = '';
   },

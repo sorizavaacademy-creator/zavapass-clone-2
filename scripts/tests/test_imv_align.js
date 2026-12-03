@@ -11,7 +11,8 @@ const { at } = finders(L);
 const P0 = at(l => l.startsWith('const ImvLoop = {'));
 const F2 = finders(L.slice(P0));
 const HEADS = ['  pick(){', '  off(){', '  SEAM:', '  isTalk(k){', '  talkStart(v){', '  talkWrap(v){', '  watchSeam(v){', '  AL:', '  trackLoad(){', '  trackOk(j){', '  alCan(){', '  alBase(u){',
-  '  alRow(k, seat){', '  alSeat(k){', '  alAt(r, arr, t){', '  alFace(k, seat, t){', '  alMouth(k, t){', '  alShift(a, ta, b, tb, seat){', '  alClear(v){', '  alIn(prev, want){', '  alSettle(k){', '  alSlide(st){', '  alStop(resume){'];
+  '  alRow(k, seat){', '  alSeat(k){', '  alAt(r, arr, t){', '  alFace(k, seat, t){', '  alMouth(k, t){', '  alShift(a, ta, b, tb, seat){', '  alClear(v){', '  alIn(prev, want){', '  alSettle(k){', '  alSlide(st){', '  alStop(resume){',
+  '  alLive(st){', '  alCanLeave(k, want){', '  alLeave(st, want){', '  alLeft(st){'];
 const SRC = HEADS.map(h => F2.fnSrc(h).trim().replace(/,\s*$/, '')).join(',\n');
 const { ok, done } = checker();
 
@@ -19,7 +20,9 @@ const { ok, done } = checker();
 const N = 134, TRACK = { v: 1, w: 1280, h: 720, f: {
   'y2a-idle-720#0': { d: 14.9, st: 0.2, x: Array(75).fill(640), y: Array(75).fill(300) },
   'y2a-talk0-720#0': { d: 13.333, st: 0.1, x: Array(N).fill(640), y: Array(N).fill(290), m: Array.from({ length: N }, (_, i) => Math.floor(i / 10) % 2 ? 0.02 : 0.2) },
-  'x2a-open-720#0': { d: 7.58, st: 0.1, x: Array(76).fill(650), y: Array(76).fill(295), m: Array(76).fill(0.02) } } };
+  'x2a-open-720#0': { d: 7.58, st: 0.1, x: Array(76).fill(650), y: Array(76).fill(295), m: Array(76).fill(0.02) },
+  'y2a-idle-720#1': { d: 14.9, st: 0.2, x: Array(75).fill(1000), y: Array(75).fill(300) },
+  'y2a-talk1-720#1': { d: 13.333, st: 0.1, x: Array(N).fill(1000), y: Array(N).fill(292), m: Array(N).fill(0.02) } } };
 
 function vid(name, o = {}) {
   const cls = new Set(o.mask ? ['lv-mask'] : []);
@@ -42,9 +45,10 @@ function mk(o = {}) {
     state: { dialogPaused: false }, ImvLip: { on: true, el: { paused: false, currentTime: 1 } }, Persona: {}, IvTrace: { vid() {} } });
   vm.runInContext('this.L = {\n  TRACK_URL: "imv-track.json",\n' + SRC + '\n};', ctx);
   const Lp = ctx.L;
-  const na = !!o.noAnimate, vids = { idle: vid('idle', { dur: 14.9, hidden: o.idleHidden, noAnimate: na }), t0: vid('t0', { mask: true, noAnimate: na }), s0: vid('s0', { mask: true, dur: 7.58, noAnimate: na }) };
-  Object.assign(Lp, { imv: { active: true, phaseCls: 'speaking', col: [0], cur: 0 }, vids, cur: '', _c: 0, talkAt: 0, lite: !!o.lite,
-    C: Object.assign({ idle: ['y2a-idle-720.mp4'], talk: { 0: ['y2a-talk0-720.mp4'] }, sync: [{ seat: 0, video: ['x2a-open-720.mp4'] }], cut: [0.47] }, o.face ? { face: { 0: [0.3, 0.4, 0.2] } } : {}),
+  const na = !!o.noAnimate, vids = { idle: vid('idle', { dur: 14.9, hidden: o.idleHidden, noAnimate: na }), t0: vid('t0', { mask: !o.noMask, noAnimate: na }), s0: vid('s0', { mask: !o.noMask, dur: 7.58, noAnimate: na }) };
+  if (o.two) vids.t1 = vid('t1', { mask: !o.noMask, noAnimate: na });   // 2026-12-03 두 자리 (앞사람 → 다른 자리 사람)
+  Object.assign(Lp, { imv: { active: true, phaseCls: 'speaking', col: o.two ? [0, 1] : [0], cur: 0 }, vids, cur: '', _c: 0, talkAt: 0, lite: !!o.lite,
+    C: Object.assign({ idle: ['y2a-idle-720.mp4'], talk: o.two ? { 0: ['y2a-talk0-720.mp4'], 1: ['y2a-talk1-720.mp4'] } : { 0: ['y2a-talk0-720.mp4'] }, sync: [{ seat: 0, video: ['x2a-open-720.mp4'] }], cut: [0.47] }, o.face ? { face: { 0: [0.3, 0.4, 0.2] } } : {}),
     host: vid('host'), box: Object.assign(vid('box'), { clientWidth: 2560, clientHeight: 1440 }), guard() {}, note() {}, fxSwitch() {}, fxStop() {}, oneLayer() {}, follow() {}, _sync: null });
   vids.idle.classList.add('base'); vids.idle.paused = false;
   const raf = (n = 1) => { for (let i = 0; i < n; i++) { const q = rafQ; rafQ = []; q.forEach(f => f()); } };
@@ -127,8 +131,46 @@ async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx
 
   console.log('[5] 기록 파일 읽기');
   { const m = mk(); const p1 = m.Lp.trackLoad(), p2 = m.Lp.trackLoad(); ok(p1 === p2, '한 번만 받음 (면접관 영상이 바뀔 때마다 다시 받지 않음)'); }
-  { ok(/try\{ this\.alStop\(false\); \}catch\(_\)\{\} this\.key = key; this\.cur = ''/.test(APP), '면접관 구성이 바뀌어 영상을 새로 만들면 맞추던 것은 버림'); }
+  { ok(/try\{ this\.alStop\(false\); if\(this\._lv\) this\.alLeft\(this\._lv\); \}catch\(_\)\{\} this\.key = key; this\.cur = ''/.test(APP), '면접관 구성이 바뀌어 영상을 새로 만들면 맞추던 것은 버림'); }
   { ok(/this\.C = C; try\{ this\.trackLoad\(\); \}catch\(_\)\{\}/.test(APP), '면접관 영상을 준비할 때 기록 파일을 받기 시작함 (실패해도 영상은 그대로)'); }
+
+  console.log('[6] 앞사람 말 끝 → 다른 자리 사람이 바로 말함 (인사 끝 → 첫 질문 등)');
+  // 2026-12-03 앞사람이 입을 다물고 제자리로 옮기던 것이 다음 사람 말 시작에 끊겨 앞사람 머리가 툭 튀던 것
+  const next = (m) => { m.ctx.ImvLip.on = true; m.ctx.L.imv.phaseCls = 'speaking'; m.ctx.L.imv.cur = 1; m.Lp.pick(); };
+  { const m = await talking({ two: true, tt: 0.65 }); const { Lp, vids, clk, raf } = m; Lp.pick(); ok(Lp._st && Lp._st.stage === 'mouth', '(준비) 앞사람 입 다물기를 기다리는 중');
+    next(m);
+    ok(Lp.cur === 't1' && vids.t1.has('on') && !vids.t1.paused, '다음 사람은 기다리지 않고 바로 말하는 영상');
+    ok(vids.t0.has('on') && !vids.t0.paused && Lp._lv && Lp._lv.k === 't0' && !Lp._st, '앞사람은 내리지 않고 입 다물기를 이어서');
+    Lp.pick(); ok(vids.t0.has('on') && Lp.cur === 't1', '0.16초마다 불려도 앞사람은 그대로');
+    vids.t0.currentTime = 1.05; clk.tick(50); raf();
+    const a = vids.t0.anims[vids.t0.anims.length - 1];
+    ok(Lp._lv && Lp._lv.stage === 'slide' && vids.t0.paused && a && a.kf[1].transform === 'translate(0px,20px)', '입이 다물어지면 멈추고 듣는 영상 얼굴 자리로 옮김: ' + (a && a.kf[1].transform));
+    clk.tick(420); ok(vids.t0.has('on') && vids.t0.currentTime === 1.05, '옮기는 중에는 "꺼진 영상 미리 옮겨 두기"(0.45초)가 건드리지 않음');
+    a.onfinish();
+    ok(!vids.t0.has('on') && vids.t0.paused && !Lp._lv && a.cancelled, '옮기기가 끝나면 앞사람 영상을 내림 (그 자리는 듣는 영상)');
+    ok(vids.t0.currentTime === 0.6, '내린 영상은 다음에 틀 자리(0.6초)로');
+    ok(Lp.cur === 't1' && vids.t1.has('on') && !vids.t1.paused, '다음 사람 영상은 그대로'); }
+  { const m = await ready({ two: true }); const { Lp, vids, ctx } = m; Lp.pick(); ok(Lp.cur === 't0', '(준비) 앞사람이 말하는 중'); vids.t0.currentTime = 0.65;
+    m.clk.tick(400); ctx.L.imv.cur = 1; ctx.talkAt = 0; Lp.pick();
+    ok(Lp.cur === 't1' && vids.t0.has('on') && Lp._lv && Lp._lv.k === 't0', '쉬는 틈 없이 바로 다음 사람 → 앞사람도 입을 다물고 옮긴 뒤 내림'); }
+  { const m = await talking({ two: true, tt: 0.65, noMask: true }); const { Lp, vids } = m; Lp.pick(); next(m);
+    ok(Lp.cur === 't1' && !vids.t0.has('on') && !Lp._lv && !Lp._st, '가림막 없는 큰 화면(한 영상이 화면 전체) → 예전처럼 바로 바꿈 (두 영상을 겹치지 않음)'); }
+  { const m = await talking({ two: true, tt: 0.65 }); const { Lp, vids, ctx } = m; Lp.pick(); next(m); ok(Lp._lv, '(준비) 앞사람 내리는 중');
+    ctx.L.imv.cur = 0; Lp.pick();
+    ok(Lp.cur === 't0' && vids.t0.has('on') && !vids.t0.paused && Lp._lv && Lp._lv.k === 't1', '앞사람이 다시 말함 → 앞사람 내리기 그만, 그 사람 영상으로 (방금 말한 사람은 같은 방식으로 내림): ' + JSON.stringify([Lp.cur, vids.t0.has('on'), vids.t0.paused, vids.t1.has('on'), !!Lp._lv])); }
+  { const m = await talking({ two: true, tt: 0.65 }); const { Lp, vids, ctx } = m; Lp.pick(); next(m);
+    ctx.state.dialogPaused = true; Lp.pick();
+    ok(!Lp._lv && !vids.t0.has('on'), '일시정지 → 앞사람은 바로 내림'); }
+  { const m = await talking({ two: true, tt: 0.65 }); const { Lp, vids } = m; Lp.pick(); next(m); let threw = false;
+    try { Lp.off(); } catch (_) { threw = true; } ok(!threw && !Lp._lv && !vids.t0.has('on'), '면접 화면을 닫음 → 앞사람 내리기도 멈춤'); }
+  { const m = await talking({ two: true, tt: 0.65, noRaf: true }); const { Lp, vids, clk } = m; Lp.pick(); next(m);
+    clk.tick(450); ok(Lp._lv && Lp._lv.stage === 'slide', '화면이 가려져 장면 알림이 멈춤 → 시간으로 넘어감');
+    clk.tick(500); ok(!Lp._lv && !vids.t0.has('on') && Lp.cur === 't1', '옮기기 끝 알림이 없어도 0.45초 안에 앞사람을 내림'); }
+  { const m = await talking({ two: true, tt: 1.25, noAnimate: true }); const { Lp, vids, clk } = m; let threw = false;
+    try { Lp.pick(); next(m); clk.tick(10); } catch (_) { threw = true; }
+    ok(!threw && Lp.cur === 't1' && !vids.t0.has('on'), '움직임 기능이 없는 브라우저 → 오류 없이 바꿈'); }
+  { const m = await talking({ two: true, tt: 0.65, track: null }); const { Lp, vids } = m; Lp.pick(); next(m);
+    ok(Lp.cur === 't1' && !vids.t0.has('on') && !Lp._lv, '기록 없음 → 예전처럼 바로 바꿈'); }
 
   done();
 })();
