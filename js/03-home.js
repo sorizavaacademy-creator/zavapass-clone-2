@@ -802,6 +802,9 @@ function openGrowthScreen(){
   setDashView('growth');
   window.scrollTo(0,0);
   renderGrowthPage();
+  // 2026-12-03 면접 결과 화면 등 다른 화면에서 '나의 기록'을 누르면 기록을 다시 불러옴: 예전에는 홈에서 미리 불러 둔 목록을 그대로 써서
+  //   방금 끝낸 면접이 빠진 채(예: 4회인데 '3회') 보였음. 다 불러오면 renderDashboard가 나의 기록 화면도 다시 그림. 실패해도 지금 화면은 그대로
+  if(!onDash){ try{ const p = renderDashboard(); if(p && p.catch) p.catch(e=>console.warn('[나의 기록 다시 불러오기 실패]', e && e.message || e)); }catch(e){ console.warn('[나의 기록 다시 불러오기 실패]', e && e.message || e); } }
 }
 /* 답변 피드백 글에 남긴 [리포트 …] · [전달력 N점] 태그를 읽어 항목 점수로 */
 function axesFromFeedback(fb){

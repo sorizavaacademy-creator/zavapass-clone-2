@@ -942,6 +942,9 @@ const AnsConfirm = {
     const key = String(StenoListener.startedAt || '');
     // 2026-12-02 '답변 시작하기'와 같은 자리 버튼이라 듣기 시작 1.2초 안에 글자 없이 또 눌린 것은 두 번 누름으로 보고 무시
     if(!this.text() && Date.now() - (StenoListener.startedAt || 0) < 1200) return true;
+    // 2026-12-03 말하는 도중·짧은 답에서 '이어서 말할까요?'를 묻던 것도 뺌 (사용자 요청 — 답변 완료를 눌렀으면 바로 넘어감).
+    //   방금까지 말하고 있었으면 finish()가 마지막 결과까지 받아 적은 뒤 끝내므로 말이 잘리지 않음. 아래 창 띄우는 코드는 다시 쓸 때를 위해 남겨 둠
+    return false;
     if(this._key === key) return false;   // 한 답변에 한 번만
     const w = this.why(this.text());
     if(!w) return false;

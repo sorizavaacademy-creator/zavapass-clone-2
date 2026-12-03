@@ -128,6 +128,20 @@ async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx
     ok(Lp.cur === 't0' && vids.t0.anims.length === 0, '기록 없음 → 예전처럼 바로 나타남'); }
   { const m = await ready({ noAnimate: true }); const { Lp } = m; Lp.cur = 'idle'; let threw = false; try { Lp.pick(); } catch (_) { threw = true; }
     ok(!threw && Lp.cur === 't0', '움직임 기능이 없는 브라우저 → 오류 없이 나타남'); }
+  // 2026-12-03 큰 화면(가림막 없음): 0.25초 겹쳐 나타나는 동안은 앞 얼굴 자리에 두었다가 그 뒤에 제자리로 (겹치는 동안 얼굴 두 개가 보이던 것)
+  const cs = td => v => ({ transform: v.transform, transitionDuration: typeof td === 'function' ? td(v) : td });
+  { const m = await ready({ noMask: true }); const { Lp, vids } = m; m.ctx.getComputedStyle = cs(v => v.has('lv-mask') ? '0s, 0.9s' : '0.25s, 0.9s, 0.9s, 0.9s'); Lp.cur = 'idle'; Lp.pick();
+    const a = vids.t0.anims[0], k = a && a.kf;
+    ok(k && k.length === 3 && k[0].transform === 'translate(0px,20px)' && k[1].transform === 'translate(0px,20px)' && k[2].transform === 'translate(0px,0px)', '가림막 없는 영상: 나타나는 동안 앞 얼굴 자리 그대로 → 제자리: ' + (k && k.map(x => x.transform).join(' → ')));
+    ok(a && a.opt.duration === 610 && Math.abs(k[1].offset - 250 / 610) < 1e-9 && !!k[1].easing && !a.opt.fill, '0.25초 머문 뒤 0.36초 옮김 (모두 0.61초) · 끝나면 제자리 그대로'); }
+  { const m = await ready(); const { Lp, vids } = m; m.ctx.getComputedStyle = cs(v => v.has('lv-mask') ? '0s, 0.9s' : '0.25s'); Lp.cur = 'idle'; Lp.pick();
+    const a = vids.t0.anims[0];
+    ok(a && a.kf.length === 2 && a.opt.duration === 360, '가림막 영상(겹침 0초)은 예전 그대로 바로 옮기기 시작'); }
+  for (const [td, want, why] of [['', 360, '전환 시간 없음'], ['abc', 360, '읽을 수 없는 값'], ['5s', 760, '너무 긺 → 0.4초까지만']]) {
+    const m = await ready({ noMask: true }); const { Lp, vids } = m; m.ctx.getComputedStyle = cs(td); Lp.cur = 'idle'; Lp.pick();
+    const a = vids.t0.anims[0]; ok(a && a.opt.duration === want, why + ' → ' + (a && a.opt.duration) + 'ms'); }
+  { const m = await ready({ noMask: true }); const { Lp } = m; m.ctx.getComputedStyle = () => { throw new Error('boom'); }; Lp.cur = 'idle'; let threw = false; try { Lp.pick(); } catch (_) { threw = true; }
+    ok(!threw && Lp.cur === 't0', '화면 값 읽기 실패 → 오류 없이 나타남'); }
 
   console.log('[5] 기록 파일 읽기');
   { const m = mk(); const p1 = m.Lp.trackLoad(), p2 = m.Lp.trackLoad(); ok(p1 === p2, '한 번만 받음 (면접관 영상이 바뀔 때마다 다시 받지 않음)'); }

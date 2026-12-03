@@ -110,6 +110,13 @@ function mkListener(opts = {}) {
     ok(A.need() === false && box.hidden, '목소리가 0.9초 들렸는데 글자가 아직 없음 → 묻지 않고 진행 (finish가 결과를 기다림)');
     SL.startedAt = c.now() - 8000; SL.transcript = '저는 꼼꼼한 성격으로 학생회 예산을 맡아 매주 정리했습니다'; SL.lastVoiceAt = c.now() - 3000; SL.spokeAt = c.now() - 3000;
     ok(A.need() === false, '끝맺은 충분한 답 → 바로 진행 (예전과 같음)');
+    // 2026-12-03 말하는 도중·끝맺지 않음·아주 짧은 답도 묻지 않고 바로 넘어감 (사용자 요청)
+    SL.transcript = '저는 팀 프로젝트에서 설문 분석을 맡아'; SL.interim = '일정을'; SL.lastVoiceAt = c.now() - 100; SL.spokeAt = c.now() - 100;
+    ok(A.need() === false && box.hidden, "말하는 도중에 누름 → '이어서 말할까요?' 없이 바로 진행 (finish가 마지막 말을 받아 적음)");
+    SL.interim = ''; SL.lastVoiceAt = c.now() - 3000; SL.spokeAt = c.now() - 3000; SL.startedAt = c.now() - 9000;
+    ok(A.need() === false && box.hidden, '문장을 끝맺지 않음 → 묻지 않음');
+    SL.transcript = '네 그렇습니다'; SL.startedAt = c.now() - 10000;
+    ok(A.need() === false && box.hidden, '아주 짧은 답 → 묻지 않음');
     A.done();
     ok(SL.finished === 1, "확인 창의 '답변 마치기'도 finish()로 끝냄 (결과를 기다림)"); }
 

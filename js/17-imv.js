@@ -346,7 +346,11 @@ const ImvLoop = {
   alIn(prev, want){ const v = this.vids && this.vids[want], seat = this.alSeat(want); this.alClear(v); if(!v || seat == null) return false;
     const pv = prev && this.vids[prev], from = prev && prev !== 'idle' && pv && this.alSeat(prev) === seat ? prev : 'idle', fv = this.vids[from];
     if(!fv) return false; const d = this.alShift(want, v.currentTime, from, fv.currentTime, seat); if(!d || (!d.x && !d.y)) return false;
-    try{ v._al = v.animate([{ transform: 'translate(' + d.x + 'px,' + d.y + 'px)' }, { transform: 'translate(0px,0px)' }], { duration: this.AL.inMs, easing: 'cubic-bezier(.3,.6,.3,1)' }); }catch(_){ v._al = null; return false; }
+    // 2026-12-03 큰 화면(가림막 없는 영상)은 말하는 영상이 0.25초 동안 겹쳐 나타나는데, 그동안 벌써 제자리로 움직여서 얼굴 두 개(10~16px 차이)가 겹쳐 보였음:
+    //   나타나는 동안은 앞 얼굴 자리에 그대로 두었다가 다 나타난 뒤 제자리로 옮김. 가림막 영상은 겹침 없이 바로 나타나므로(0초) 예전 그대로
+    let hold = 0; try{ if(!v.classList.contains('lv-mask')) hold = Math.min(400, Math.max(0, (parseFloat(getComputedStyle(v).transitionDuration) || 0) * 1000)); }catch(_){ hold = 0; }
+    const at = 'translate(' + d.x + 'px,' + d.y + 'px)', ez = 'cubic-bezier(.3,.6,.3,1)', all = hold + this.AL.inMs;
+    try{ v._al = v.animate(hold ? [{ transform: at, offset: 0 }, { transform: at, offset: hold / all, easing: ez }, { transform: 'translate(0px,0px)', offset: 1 }] : [{ transform: at }, { transform: 'translate(0px,0px)' }], hold ? { duration: all } : { duration: this.AL.inMs, easing: ez }); }catch(_){ v._al = null; return false; }
     return true; },
   /** 말 끝: 입이 다물어지면 멈추고 듣는 영상 얼굴 자리로 옮긴 뒤 바꿈. 바꿀 준비가 되면 pick()을 다시 부름 */
   alSettle(k){ const v = this.vids && this.vids[k], iv = this.vids && this.vids.idle, seat = this.alSeat(k);
