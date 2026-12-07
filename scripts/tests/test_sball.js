@@ -49,5 +49,27 @@ const q = (rangeFn) => () => ({ range: (from, to) => rangeFn(from, to) });
   { const r = await sbAllIn(qi(fail.rls), 'id', ids);
     ok(r.data === null && r.error && r.error.code === '42501', '처음부터 권한 없음 → 오류 그대로'); }
 
+  // 2026-12-07 관리자 '실전 세트·자기소개 코치'(loadRealSetView): 저장된 대본(user_resumes)을 한 번에 읽어 1,000명이 넘으면 나머지가 빠졌음
+  console.log('[4] 저장된 대본 모아보기 — 학생 1,000명 넘음 (loadRealSetView)');
+  async function rsv(plan) {
+    const c = vm.createContext({ Promise, console: { warn() {}, log() {} }, Date, state: { adminRecords: [] }, renderAdmin: async () => {}, renderRealSetView() {}, josa: (w) => w,
+      document: { getElementById: () => note } });
+    const note = { style: {}, textContent: '' };
+    c.sb = { from: t => { const b = { select: () => b, order: () => b, in: () => b, gte: () => b, range: (f, to) => plan(t, f, to), then: (res, rej) => plan(t, 0, 999).then(res, rej) }; return b; } };   // range 없이 읽으면 Supabase처럼 1,000행까지만
+    vm.runInContext(fnSrc('async function sbAll(make, max)') + '\n' + fnSrc('async function loadRealSetView(force)') + '\nthis.go = loadRealSetView;', c);
+    await c.go(); return { scripts: c.state.rsScripts, note }; }
+  const resumes = (n) => Array.from({ length: n }, (_, i) => ({ user_id: 'u' + i, intro_script_at: '2026-12-0' + (1 + i % 7) }));
+  { const all = resumes(2500); const r = await rsv((t, f, to) => Promise.resolve({ data: t === 'user_resumes' ? all.slice(f, to + 1) : [], error: null }));
+    ok(Object.keys(r.scripts).length === 2500 && r.note.style.display === 'none', `학생 2,500명 → 대본 2,500개 모두 (${Object.keys(r.scripts).length}, 예전엔 1,000)`); }
+  { const r = await rsv((t) => t === 'user_resumes' ? fail.rls() : Promise.resolve({ data: [], error: null }));
+    ok(Object.keys(r.scripts).length === 0 && /저장된 대본/.test(r.note.textContent), '권한 없음 → 빈 칸으로 숨기지 않고 \'저장된 대본을 읽지 못해\' 안내'); }
+
+  // 2026-12-07 사람마다 한 줄씩 돌려주는 관리자용 DB 함수는 끝까지 나눠 받아야 함 (1,000명 넘으면 잘림)
+  console.log('[5] 사람마다 한 줄인 관리자용 DB 함수');
+  for (const fn of ['admin_user_emails', 'school_user_emails', 'ai_usage_admin_summary']) {
+    const at = L.filter(l => l.includes(`sb.rpc('${fn}'`));
+    ok(at.length > 0 && at.every(l => l.includes(`sbAll(()=>sb.rpc('${fn}')`) && /\.order\(/.test(l.slice(l.indexOf(`'${fn}'`)))), `${fn}: sbAll로 차례대로 끝까지 받음 (${at.length}곳)`);
+  }
+
   done();
 })();

@@ -964,7 +964,7 @@ async function loadRealSetView(force){
   const since = new Date(Date.now() - 60*86400000).toISOString(); const miss = [];
   state.rsLogs = []; state.rsScripts = {};
   try{ const r = await sbAll(()=>sb.from('activity_log').select('user_id,event,created_at').in('event', ['intro_coach','intro_coach_practice']).gte('created_at', since).order('created_at', {ascending:false})); if(r.error) throw r.error; state.rsLogs = r.data || []; }catch(e){ miss.push('코치 사용 기록'); }
-  try{ const r = await sb.from('user_resumes').select('user_id,intro_script_at'); if(r.error) throw r.error; (r.data||[]).forEach(x=>{ if(x.intro_script_at) state.rsScripts[x.user_id] = x.intro_script_at; }); }catch(e){ miss.push('저장된 대본'); }
+  try{ const r = await sbAll(()=>sb.from('user_resumes').select('user_id,intro_script_at').order('user_id'));   /* 2026-12-07 학생 1,000명이 넘으면 나머지 대본이 빠지던 것 → 끝까지 */ if(r.error) throw r.error; (r.data||[]).forEach(x=>{ if(x.intro_script_at) state.rsScripts[x.user_id] = x.intro_script_at; }); }catch(e){ miss.push('저장된 대본'); }
   const hasCols = (state.adminRecords||[]).some(r=>'set_kind' in r) || !(state.adminRecords||[]).length;
   if(!hasCols) miss.push('실전 세트 기록(step16 SQL 필요)');
   if(note){ note.style.display = miss.length ? '' : 'none'; if(miss.length) note.textContent = josa(miss.join(' · '), '을/를') + ' 읽지 못해 그 칸은 비어 있어요.'; }

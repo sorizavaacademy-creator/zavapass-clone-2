@@ -45,7 +45,7 @@ async function renderAdmin(){
   // AI 면접 사용량 (step7_ai_usage_limit.sql) — 없으면 빈 값으로 진행
   state.adminAiUsage = {};
   try{
-    const { data: usage, error: usageErr } = await sb.rpc('ai_usage_admin_summary');
+    const { data: usage, error: usageErr } = await sbAll(()=>sb.rpc('ai_usage_admin_summary').order('user_id'));   // 2026-12-07 사람마다 한 줄이라 1,000명이 넘으면 나머지 사용량이 0으로 보이던 것 → 끝까지
     if(usageErr) throw usageErr;
     (usage||[]).forEach(u=>{ state.adminAiUsage[u.user_id] = u; });
     await AiSwitch.load();
