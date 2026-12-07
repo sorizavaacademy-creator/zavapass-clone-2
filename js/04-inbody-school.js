@@ -620,7 +620,7 @@ const School = {
     const head = ['날짜', '이름', '이메일', '단과대학', '학과', '분야', '기업·기관', '방식', '문항 수', '점수', '걸린 시간'];
     const lines = [head].concat(rows.map(r=>{ const p = M[r.user_id] || {}; return [formatDateFull(r.created_at), p.name, p.email, p.college, p.dept, r.field_name, r.company_name, this.modeName(r), r.question_count, r.score, r.duration_label ? durText(r.duration_label) : '']; }));
     const blob = new Blob(['﻿' + lines.map(l=>l.map(esc).join(',')).join('\r\n')], { type:'text/csv;charset=utf-8' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `연습기록_${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `연습기록_${formatYmd(new Date())}.csv`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);   // 2026-12-03 파일 이름 날짜를 화면과 같은 기기 날짜로 (예전 UTC라 아침 9시 전엔 어제 날짜가 붙었음)
     try{ Activity.log('school_export', { rows: rows.length }); }catch(_){}
     showToast(`${rows.length}건을 엑셀 파일(CSV)로 내려받았어요`, 'ok');
   },

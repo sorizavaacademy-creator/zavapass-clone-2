@@ -5,15 +5,16 @@
 
 ```
 index.html        화면 틀(마크업) + 맨 앞 보호 스크립트 + js/·css/ 부르는 줄   (약 3천 줄, 300KB)
-css/01~08         꾸밈 (예전 <style> 블록 8개)
-js/00~17          앱 코드 (예전 큰 <script> 하나)
+css/01~09         꾸밈 (예전 <style> 블록 8개 + 2026-12-03 js 안에서 옮긴 09)
+js/00~17          앱 코드 (예전 큰 <script> 하나. 2026-12-03 00-core의 예시 답변을 00b로 나눔)
 ```
 
 ## 앱 코드 `js/` — 이 순서대로 읽힘
 
 | 파일 | 들어 있는 것 |
 |---|---|
-| `00-core.js` | **Supabase 연결과 운영 DB 막는 장치**, 외부 AI로 보내기 전 가리기, 영어판(I18n), 화면 설정, AI 채점 설정, 예시 데이터, `state` |
+| `00-core.js` | **Supabase 연결과 운영 DB 막는 장치**, 외부 AI로 보내기 전 가리기, 영어판(I18n), 화면 설정, AI 채점 설정, 질문 은행·평가 요소 데이터, `state` |
+| `00b-univ-examples.js` | 질문 은행의 예시 답변 데이터 `UNIV_EX` (약 280KB, 2026-12-03 `00-core.js`에서 나눔). 질문 미리 연습 화면을 열 때만 씀(`03`) |
 | `01-utils-auth.js` | 공용 도구(`escapeHtml` 등), 인증 오류 문구, 임시 비밀번호 바꾸기, 승인 대기 |
 | `02-login-account.js` | 로그인, 시작 전 점검, 개인정보 안내, 한 계정 한 기기(SessionGuard), 승인 증빙·요청, 면접 후기, 베타·사용 후기 |
 | `03-home.js` | 대시보드, 문항 DB, 관리자 문항 관리, 첫 로그인 투어, 매일 연습, 실력 변화, 홈 |
@@ -30,7 +31,7 @@ js/00~17          앱 코드 (예전 큰 <script> 하나)
 | `14-company-admin-tools.js` | 기업·직무 맞춤 면접, 관리자: 질문 음성·크레딧·AI 스위치·테스트 화면·CSV·수강생 상세·관리자 지정 |
 | `15-signup.js` | 회원가입 |
 | `16-home-v3.js` | 처음 들어올 때(세션 복원), 홈 화면에 추가, 페이지 안내, 홈·메뉴 시안 |
-| `17-imv.js` | 몰입형 면접 화면, 영상 면접관(Imv), 면접 녹화. 면접관 영상 얼굴 자리 기록 `imv-track.json`을 읽음 — 영상을 바꾸면 `scripts/imv_track_measure.js` → `scripts/gen_imv_track.js`로 다시 만듦 |
+| `17-imv.js` | 몰입형 면접 화면, 영상 면접관(Imv), 면접 녹화. 꾸밈은 `css/09-home-imv.css` ③. 면접관 영상 얼굴 자리 기록 `imv-track.json`을 읽음 — 영상을 바꾸면 `scripts/imv_track_measure.js` → `scripts/gen_imv_track.js`로 다시 만듦 |
 
 모든 파일은 **같은 전역**을 씁니다(예전 한 파일과 같음). `const`·`function` 이름이 파일끼리 겹치면 화면이 멈추므로 `syntax_check`가 막습니다.
 
@@ -46,8 +47,11 @@ js/00~17          앱 코드 (예전 큰 <script> 하나)
 | `06-lang-en.css` | 영어판에서 넘치는 곳 |
 | `07-cvd.css` | 색약용 화면 — `node scripts/gen_cvd.js`가 만듦. **CSS를 고치면 다시 돌림** |
 | `08-zv.css` | 진입 화면 비주얼 |
+| `09-home-imv.css` (`id="css-09"`) | 2026-12-03 js 안의 꾸밈 글을 옮김: ① 페이지 안내(`16` PageInfo) ② 홈(`16` HomeSimple) ③ 몰입형 면접(`17` 예전 `IMV_CSS`). `<head>`에서 05 바로 뒤 — 예전 js가 `<style>`을 넣던 자리 |
 
 `.rd-area{fill:url(#rdFill)}` 한 줄만 `index.html` 안에 남겼습니다(바깥 CSS 파일에서는 페이지 안 SVG를 못 찾을 수 있음).
+
+js 안에 남은 꾸밈 글: 보고서 `RP_CSS`(`04`)·기관 요약 `OrgSheet.CSS`(`13`)는 인쇄 창에도 같은 글을 넣어서 그대로 둠. 대학생 모드에서만 숨기는 `univ-hide`(`00`)도 조건에 따라 넣는 것이라 그대로 둠.
 
 ## 고칠 때 지킬 것
 
@@ -70,3 +74,7 @@ js/00~17          앱 코드 (예전 큰 <script> 하나)
 - 실제 브라우저(Edge)에서 나누기 전·후 비교: 페이지 오류 0, 최상위 이름 918개의 `typeof` 모두 같음, `window` 속성 같음, 첫 화면 글자 같음, CSS 규칙 수 같음(9,236).
 - 연결 정보가 없을 때: 나누기 전·후 모두 앱 코드가 멈추고 Supabase 요청 0건.
 - 덤: 로그인 브라우저 안내(`renderLoginBrowserBanner`)는 예전에 아직 만들어지지 않은 `ServerStt`를 `typeof`로 보다가 오류가 나서 조용히 빠지는 경우가 있었는데, 나눈 뒤에는 제대로 동작합니다.
+
+## 2026-12-03 정리 (예시 데이터 나누기 · js 안 꾸밈 옮기기)
+
+자세한 것은 `docs/cleanup-2026-12-03.md`. 옮긴 뒤 꾸밈 규칙 457개가 차례까지 같고, 몰입형 면접 화면 사진이 바이트까지 같았습니다. 시험 `test_cleanup_split.js`.

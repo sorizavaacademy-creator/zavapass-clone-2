@@ -250,7 +250,8 @@ async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx
 
   console.log('[8] 화면 꾸밈 (IMV_CSS) — 툭 바뀌지 않게');
   // 2026-12-03 말하는 사람이 바뀌면 화면 전체가 23~86화소 밀렸음(확대 기준점 --sx 순간이동) · 사진 → 듣는 영상 때 회색 바탕이 비쳤음
-  { const a = APP.indexOf('const IMV_CSS = `'), css = a < 0 ? '' : APP.slice(a, APP.indexOf('`;', a));
+  // 2026-12-03 IMV_CSS 글은 css/09-home-imv.css ③으로 옮김 → readApp이 그 파일을 <style>로 풀어 넣은 자리에서 ③부터 끝까지 읽음
+  { const a = APP.indexOf('/* ③ 몰입형 면접 화면(Imv) — 예전 js/17-imv.js IMV_CSS */'), css = a < 0 ? '' : APP.slice(a, APP.indexOf('</style>', a));
     ok(css.includes("@property --sx{syntax:'<percentage>';inherits:true;initial-value:50%}"), '확대 기준점(--sx)을 부드럽게 바뀌는 값으로 등록');
     ok(css.includes('#imv .imv-photo{transition:--sx 1.1s'), '말하는 사람이 바뀌면 1.1초에 걸쳐 옮김 (기준점·그늘·이름표가 함께)');
     ok(css.includes('@media (prefers-reduced-motion:reduce){#imv .imv-photo{transition:none}}'), '움직임 줄이기 설정이면 옮기지 않음');

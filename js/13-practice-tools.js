@@ -840,7 +840,7 @@ const DailyQ = {
   },
   async load(){
     const uid = PracticeKit.uid(); if(!uid) return;
-    const since = new Date(Date.now() - 70 * 86400000).toISOString().slice(0, 10);
+    const since = formatYmd(new Date(Date.now() - 70 * 86400000));   // 2026-12-03 day 칸은 기기 날짜(today())로 저장하므로 같은 기준으로 (예전 UTC)
     try{ const { data } = await sb.from('daily_q').select('day,question,score').eq('user_id', uid).gte('day', since).order('day', { ascending:false }); this.rows = data || []; }catch(_){ this.rows = []; }
   },
   todayRow(){ return this.rows.find(r=>r.day === this.day()) || null; },

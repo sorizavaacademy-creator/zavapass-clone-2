@@ -9,6 +9,8 @@ const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const at = (p, f = 0) => { for (let i = f; i < L.length; i++) if (p(L[i])) return i; throw new Error('not found: ' + p); };
 const seg = (a, b) => L.slice(a, b + 1).join('\n');
 const A = seg(at(l => l.startsWith('const UNIV_QA = {')), at(l => l.startsWith('const UNIV_MAJOR_DUP')));
+// 2026-12-03 예시 답변(UNIV_EX)은 js/00b-univ-examples.js로 옮겨져 위 범위 밖에 있음 → 그 줄들만 따로 붙임
+const EXD = L.filter(l => l.startsWith('const UNIV_EX = {') || l.startsWith('Object.assign(UNIV_EX, {')).join('\n');
 const K = seg(at(l => l.startsWith('const FEEDBACK_STOPWORDS')), at(l => l.startsWith('const STENO_TERMS')) - 1);
 const R = seg(at(l => l.startsWith('const STENO_TERMS')), at(l => l.startsWith('const LF_TPL_NEXT')) - 1);
 const iG = at(l => l.startsWith('const LF_TPL_NEXT')); const G = seg(iG, at(l => l === '};', at(l => l.startsWith('const RULE_LINES = {'))));
@@ -28,6 +30,7 @@ const ScriptDemo = { on: () => false, people: [] };
 const CompanyData = { active: () => null }; const CompanyCard = { flat: x => x };
 const StartFlow = { ${P} };
 ${A}
+${EXD}
 ${K}
 ${R}
 ${G}

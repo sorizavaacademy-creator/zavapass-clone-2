@@ -8,7 +8,9 @@ const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const at = (p, f = 0) => { for (let i = f; i < L.length; i++) if (p(L[i])) return i; throw new Error('nf'); };
 const a = at(l => l.startsWith('const UNIV_QA = {')), b = at(l => l.startsWith('const UNIV_MAJOR_DUP'));
 const ctx = vm.createContext({ state: {} });
-vm.runInContext(L.slice(a, b + 1).join('\n') + '\nthis.X = { QA: UNIV_QA, RQ: UNIV_ROLEQ, ADD: UNIV_ROLEQ_ADD, MQ: UNIV_MAJORQ, EX: UNIV_EX };', ctx);
+// 2026-12-03 예시 답변(UNIV_EX)은 js/00b-univ-examples.js로 옮겨져 위 범위 밖에 있음 → 그 줄들만 따로 붙임
+const EXD = L.filter(l => l.startsWith('const UNIV_EX = {') || l.startsWith('Object.assign(UNIV_EX, {')).join('\n');
+vm.runInContext(L.slice(a, b + 1).join('\n') + '\n' + EXD + '\nthis.X = { QA: UNIV_QA, RQ: UNIV_ROLEQ, ADD: UNIV_ROLEQ_ADD, MQ: UNIV_MAJORQ, EX: UNIV_EX };', ctx);
 const { QA, RQ, ADD, MQ, EX } = ctx.X;
 const SENS = /(아버지|어머니|부모님|가족이|형제|종교|교회|투병|지병|결혼|연애|군\s?(생활|복무)|입대|전역|나이가|출신 지역|고향)/;
 const EXP = /(인턴|연구실|교환학생|해외|창업|공모전 수상|대외활동)/;

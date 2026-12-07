@@ -33,11 +33,11 @@
 
 - 앱은 `config.js`의 `window.ZAVAPASS_ENV`에서 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 읽습니다. 지금은 클론2(`dofmvcvulvxzeclvvfoi`) 주소와 공개용(anon) 키가 들어 있습니다(2026-12-01부터). 그 밖의 코드에 주소나 키를 직접 쓰지 않습니다.
 - `vercel.json` → `node scripts/build.mjs`로 `dist/`를 만들고, 환경 변수로 `dist/config.js`를 씁니다.
-- 앱(`js/00-core.js` 맨 앞 연결 검사)과 `scripts/build.mjs` 모두 운영 프로젝트 ref가 보이면 연결·빌드를 멈춥니다. 앱 쪽은 검사가 막으면 `window.__ZV_HALT`를 보고 `js/01~17`도 첫 줄에서 멈춥니다. 이 막는 장치를 지우거나 우회하지 않습니다.
+- 앱(`js/00-core.js` 맨 앞 연결 검사)과 `scripts/build.mjs` 모두 운영 프로젝트 ref가 보이면 연결·빌드를 멈춥니다. 앱 쪽은 검사가 막으면 `window.__ZV_HALT`를 보고 `js/00b`·`js/01~17`도 첫 줄에서 멈춥니다. 이 막는 장치를 지우거나 우회하지 않습니다.
 
 ## 코드 구조 (2026-12-02부터)
 
-- `index.html`은 화면 틀이고, 앱 코드는 `js/00~17`, 꾸밈은 `css/01~08`에 기능별로 나뉘어 있습니다. 어느 파일에 무엇이 있는지는 `docs/code-structure.md`.
+- `index.html`은 화면 틀이고, 앱 코드는 `js/00~17`(+ 예시 답변 데이터 `js/00b`), 꾸밈은 `css/01~09`에 기능별로 나뉘어 있습니다. 어느 파일에 무엇이 있는지는 `docs/code-structure.md`.
 - 파일은 순서대로 읽히며 같은 전역을 씁니다. 어느 파일이든 읽히는 즉시 뒤 파일의 함수를 부르지 않습니다(`scripts/tests/check_load_order.js`가 검사).
 - CSS를 고치면 `node scripts/gen_cvd.js`로 색약용 CSS(`css/07-cvd.css`)를 다시 만듭니다.
 
@@ -79,6 +79,5 @@
 - **운영 DB 보안 꾸러미**: `supabase/prod_security_2026-12-02/`. 사용자가 운영에서 `00_precheck`·`01_dry_run`을 실행해 결과를 주면 다음 단계 진행(운영 SQL은 직접 실행하지 않음).
 - **클론2에 서버 함수 일부 없음**: `speak-text`(목소리)·`grade-answer`(AI 채점) 등은 코드는 있으나 클론2에 배포·키 설정 전. 타입캐스트 키는 사용자가 나중에 등록함(먼저 권하지 않음). OpenAI 관련 작업은 보류.
 - **서버 쪽 허점**(고치기 전 반드시 먼저 물어봄): AI 횟수·승인 확인이 실패하거나 `interview_id`가 없으면 통과시킴(`grade-answer`·`followup-question`·`rewrite-answer` 등), AI 켜고 끄기(`AiSwitch`)는 화면에서만 적용, 가입하면 바로 모든 분야가 열림(`DEMO_AUTO_APPROVE`).
-- **정리 안 된 곳**: 날짜 기준(기기 시간·한국 시간·UTC)이 섞임, 꾸밈(CSS)이 js 안에 글로 들어간 곳(`IMV_CSS` 등), `00-core.js` 안의 큰 예시 데이터.
 - **DEV-03 대학용 성과관리 (2026-12-03 만듦, 9a7daf0 푸시)**: 학교 관리 › '역량 성장' 칸·학생 상세 '역량 변화'·보고서 '역량별 성장' 절(`js/04` 끝 `SchoolGrowth`, 시험 `test_school_growth.js`, 문서 `docs/dev-03-competency-growth-2026-12-03.md`). 기간 안 첫 연습 1회 vs 마지막 연습 1회, 학생 이름 목록 보임(사용자 결정). DB 변경 없음. 12-03 시험 교직원·학생 계정(`backups/create_growth-test_2026-12-03.sql`)으로 실제 클론2에서 크롬 확인함 — 확인 뒤 같은 날 `backups/delete_growth-test_2026-12-03.sql`로 지움, 모두 0 확인. 학과 담당 계정(`…_dept.sql`, 맡은 학과 심리학과·경제학과)으로도 확인함: 맡은 학과만 보이고 다른 학과 기록·답변은 DB가 막음. 이 두 번째 시험 계정 8개도 같은 날 `backups/delete_growth-test_2026-12-03_dept.sql`로 지움, 모두 0 확인.
-- **정리한 것 (2026-12-03)**: 결과를 안 보던 DB 쓰기 6곳(`05`·`13`·`14`)이 이제 `{ error }`를 봄(시험 `test_db_write_errors.js`). `docs/ai-voice-setup.md`·서버 함수 첫 줄이 클론2를 가리킴. `supabase/clone/0xx.sql` 첫 줄의 예전 클론 주소는 만든 때 기록(`supabase/clone/README.md`). 코드 안내 글의 `supabase/sql/step*.sql`은 원본 시절 손으로 실행해 파일이 없음 — 이름마다 클론2에서 만든 `supabase/clone` 파일을 `supabase/sql/README.md`에 적음(클론2에 모두 있는 것 읽기로 확인, 코드 글은 그대로).
+- **정리한 것 (2026-12-03)**: 결과를 안 보던 DB 쓰기 6곳(`05`·`13`·`14`)이 이제 `{ error }`를 봄(시험 `test_db_write_errors.js`). `docs/ai-voice-setup.md`·서버 함수 첫 줄이 클론2를 가리킴. `supabase/clone/0xx.sql` 첫 줄의 예전 클론 주소는 만든 때 기록(`supabase/clone/README.md`). 코드 안내 글의 `supabase/sql/step*.sql`은 원본 시절 손으로 실행해 파일이 없음 — 이름마다 클론2에서 만든 `supabase/clone` 파일을 `supabase/sql/README.md`에 적음(클론2에 모두 있는 것 읽기로 확인, 코드 글은 그대로). 날짜 기준(화면=기기 날짜, 서버 횟수=한국 시간, 그냥 UTC 날짜 쓰지 않음 — UTC 4곳 고침, `test_date_basis.js`)·예시 답변 데이터를 `js/00b-univ-examples.js`로·js 안 꾸밈(`IMV_CSS` 등)을 `css/09-home-imv.css`로 옮김(`test_cleanup_split.js`, 문서 `docs/cleanup-2026-12-03.md`). 인쇄 창용 `RP_CSS`·`OrgSheet.CSS`는 js에 둠.

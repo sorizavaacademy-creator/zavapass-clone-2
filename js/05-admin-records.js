@@ -1113,7 +1113,7 @@ const RecordPdf = {
   },
   fileName(){
     const c = this.ctx || {}; const d = (String(c.desc || '').match(/(\d{4})\.\s?(\d{1,2})\.\s?(\d{1,2})/) || []);
-    const date = d.length ? d[1] + String(d[2]).padStart(2,'0') + String(d[3]).padStart(2,'0') : new Date().toISOString().slice(0,10).replace(/-/g,'');
+    const date = d.length ? d[1] + String(d[2]).padStart(2,'0') + String(d[3]).padStart(2,'0') : formatYmd(new Date()).replace(/-/g,'');   // 2026-12-03 기기 날짜로 (예전 UTC라 아침 9시 전엔 어제 날짜)
     const safe = x=>String(x || '').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_').slice(0, 30);
     return ['ZAVAPASS', safe(c.name), safe((c.title || '면접기록').replace(/\s*모의면접$/, '')), date].filter(Boolean).join('_') + '.pdf';
   },
