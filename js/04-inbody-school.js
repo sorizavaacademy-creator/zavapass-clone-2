@@ -327,6 +327,7 @@ const School = {
     if(!this._adapted){ this._adapted = true;
       G.today.label = '현황'; G.today.views = [['sch-overview','현황'],['sch-report','보고서'],['overview','할 일 · 요약'],['live','지금 접속 · 접속 기록']];
       G.today.views.splice(1, 0, ['sch-growth','역량 성장']);   // 2026-12-03 DEV-03
+      G.today.views.splice(2, 0, ['sch-tasks','연습 과제']);   // 2026-12-07 DEV-04 교직원 연습 과제 (아래 SchoolTasks)
       G.users.label = '학생'; G.users.views = [['sch-students','학생'],['users','계정 관리'],['beta','연습 진행표']];   // 2026-11-09c '기간 끝난 사람'도 뺌 (학교는 이용 기간 없음)   // 대학는 가입하면 바로 열려서 '서류 합격 승인' 없음
       G.questions.views = G.questions.views.filter(([v])=>v !== 'reportcall' && v !== 'sttfix');   // '후기 부탁할 사람' 빼고, '음성 인식 바로잡기'는 AI · 비용으로
       G.results.views = [['sch-records','연습 기록'],['records','면접 기록 (자세히)'],['realset','실전 세트 · 자기소개'],['hardq','점수 낮은 질문'],['export','엑셀로 내려받기 (전체)']];
@@ -359,7 +360,7 @@ const School = {
     const av = state.adminView || ('sch-' + this.view);
     if(adm && AdminPg.isOps(av)){ const k = AdminPg.navOf(av);
       nv.innerHTML = `<a href="javascript:void(0)" class="tn-back" onclick="School.open('overview')">← 학교 관리</a>` + AdminPg.NAV.map(([v, t])=>`<a href="javascript:void(0)"${v === k ? ' aria-current="page"' : ''} onclick="showAdminView('${v === 'questions' ? 'qbank' : v}')">${t}</a>`).join(''); return; }
-    const L = [['overview','현황'],['students','학생'],['records','연습 기록'],['growth','역량 성장'],['report','보고서']].concat(this.can('manage') ? [['talk','의견·공지']] : []).concat(adm ? [['roles','설정']] : []);
+    const L = [['overview','현황'],['students','학생'],['records','연습 기록'],['growth','역량 성장'],['tasks','연습 과제'],['report','보고서']].concat(this.can('manage') ? [['talk','의견·공지']] : []).concat(adm ? [['roles','설정']] : []);
     const cur = /^sch-/.test(av) ? av.slice(4) : ({ overview:'overview', live:'overview', records:'records', realset:'records', hardq:'records', export:'records', notices:'talk' })[av] || this.view;
     nv.innerHTML = L.map(([v, t])=>`<a href="javascript:void(0)"${v === cur ? ' aria-current="page"' : ''} onclick="School.open('${v}')">${t}</a>`).join(''); },
   ph(title, desc, prev){ return `<div class="schl-ph"><div><h2>${title}</h2><p>${desc}</p></div>${prev ? `<button type="button" class="btn btn-outline schl-prev" onclick="${prev}">이전으로</button>` : ''}</div>`; },
@@ -372,6 +373,7 @@ const School = {
   views(){
     const v = [['overview','현황','학과별 이용 · 연습 추이 · 많이 고른 기업'],['report','보고서','기간별 이용 보고서 · 인쇄 · 엑셀'],['students','학생','점수 추이 · 상담 메모 · 서류·인바디'],['records','연습 기록','기록 목록 · 엑셀 내려받기']];
     v.splice(4, 0, ['growth','역량 성장','역량 7가지 처음 → 최근 · 학과별 · 학생별']);   // 2026-12-03
+    v.splice(5, 0, ['tasks','연습 과제','학생에게 연습 과제 내기 · 누가 했는지 확인']);   // 2026-12-07 DEV-04
     if(this.can('manage')) v.push(['talk','의견·공지','학생 의견 답장 · 공지 보내기']);
     if(this.can('admin')) v.push(['roles','권한 관리','관리자·교직원·학과 담당 지정'], ['voice','면접관 목소리','10명 목소리 · AI 설정 (관리 도구)']);
     return v;
@@ -441,7 +443,7 @@ const School = {
   render(){
     const main = this.G('schl-main'); if(!main || !this.d) return;
     try{ AdminPg.subHome(); }catch(_){}
-    const fn = this.view === 'roles' && this.edit ? 'vRoleEdit' : ({ overview:'vOverview', report:'vReport', students:'vStudents', records:'vRecords', growth:'vGrowth', talk:'vTalk', roles:'vRoles' }[this.view] || 'vOverview');
+    const fn = this.view === 'roles' && this.edit ? 'vRoleEdit' : ({ overview:'vOverview', report:'vReport', students:'vStudents', records:'vRecords', growth:'vGrowth', tasks:'vTasks', talk:'vTalk', roles:'vRoles' }[this.view] || 'vOverview');
     main.innerHTML = (this.d.errs.length ? `<p class="schl-warn">일부 자료를 읽지 못했어요 (${escapeHtml(this.d.errs.join(' · '))}). supabase/clone/007~010 적용을 확인해 주세요.</p>` : '') + this[fn]();
     this.bind(main);
     if(this.view === 'talk') this.loadTalk();
@@ -506,6 +508,7 @@ const School = {
       </details>`;
   },
   vGrowth(){ return SchoolGrowth.view(); },   // 2026-12-03 DEV-03 역량 성장 (아래 SchoolGrowth)
+  vTasks(){ return SchoolTasks.view(); },   // 2026-12-07 DEV-04 연습 과제 (아래 SchoolTasks)
   /* ── 학생 ── */
   needHelp(p){ const now = Date.now(), D = 86400000; return (!p.n && now - new Date(p.created_at) > 7 * D) || (p.n && now - new Date(p.lastAt) > 14 * D) || (p.recent3 != null && p.recent3 < 60); },
   filtered(){
@@ -893,6 +896,7 @@ const School = {
     on('input[name="schl-re-role"]', 'change', e=>{ const fs = main.querySelector('.schl-re-depts'); if(fs) fs.hidden = e.currentTarget.value !== 'dept'; });
     on('[data-rsave]', 'click', e=>this.saveRole(e.currentTarget.dataset.rsave));
     if(this.view === 'growth'){ try{ SchoolGrowth.bind(main); }catch(e){ console.warn('[역량 성장]', e); } }   // 2026-12-03
+    if(this.view === 'tasks'){ try{ SchoolTasks.bind(main); }catch(e){ console.warn('[연습 과제]', e); } }   // 2026-12-07 DEV-04
   },
 };
 /* 2026-11-02v 대학 데모: 학생은 모든 면접을 면접 준비 흐름(목적 → 맞춤 준비 → 질문 연습 → 진행 방식 → 면접관·설정 → 확인)으로만 시작.
@@ -1877,5 +1881,227 @@ const SchoolGrowth = {
     R.depts.forEach(g=>out.push([g.c, g.d, g.n, g.f, g.l].concat(g.cells.map(c=>c ? c.l : ''), g.cells.map(c=>c ? c.l - c.f : ''))));
     out.push([], ['학생별'], ['이름', '학과', '연습', '처음', '최근', '변화']); R.L.slice().sort((a, b)=>b.d - a.d).forEach(x=>out.push([x.p.name, x.p.dept, x.n, x.first, x.last, x.d]));
     return out;
+  },
+};
+/* 2026-12-07 DEV-04 교직원 연습 과제 — 표는 supabase/clone/047_practice_tasks.sql, 검토는 docs/dev-04-practice-tasks-review-2026-12-07.md
+   진행은 학생 면접 기록(interview_records)의 created_at·purpose·company_id로 셈 → 학생 쪽 쓰기 없음. 학교 관리 › 연습 과제(SchoolTasks)와 학생 홈 카드(js/16 HomeTasks)가 같이 쓰는 계산 */
+const TaskCalc = {
+  KIND:{ any:'아무 면접', major:'전공·경험 면접', job:'기관·직무 맞춤 면접' },
+  /** 기기 날짜 'YYYY-MM-DD' (화면은 기기 날짜 기준 — UTC 날짜를 쓰지 않음) */
+  ymd(d){ d = d || new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; },
+  /** 'YYYY-MM-DD' → 그날 기기 시간 0시 (new Date('YYYY-MM-DD')는 UTC 0시라 쓰지 않음) */
+  day(s){ const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; },
+  /** 세는 기간 [시작일 0시, 마감일 다음 날 0시) */
+  span(t){ const s = t && this.day(t.starts_on), e = t && this.day(t.due_on); if(!s || !e) return null; e.setDate(e.getDate() + 1); return { s: s.getTime(), e: e.getTime() }; },
+  /** on 진행 중 · soon 시작 전 · end 끝남(마감 지남 또는 닫음) */
+  stateOf(t, today){ today = today || this.ymd(); if(!t.active || t.due_on < today) return 'end'; if(t.starts_on > today) return 'soon'; return 'on'; },
+  left(t, today){ const a = this.day(today || this.ymd()), b = this.day(t.due_on); return a && b ? Math.round((b - a) / 86400000) : null; },
+  /** 이 기록이 과제 종류에 맞는지: any = 복습 빼고 모두 · major = 전공·경험 · job = 기관·직무(기관을 정했으면 그 기관만) */
+  match(t, r){ if(!r) return false; const p = r.purpose || null;
+    if(t.kind === 'major') return p === 'major';
+    if(t.kind === 'job') return (p === 'job' || !!r.company_id) && (!t.company_id || r.company_id === t.company_id);
+    return p !== 'review'; },
+  /** 한 학생의 기록 중 이 과제에 세는 것 (날짜순) */
+  hits(t, recs){ const sp = this.span(t); if(!sp) return []; return (recs || []).filter(r=>{ const x = new Date(r.created_at).getTime(); return x >= sp.s && x < sp.e && this.match(t, r); }).sort((a, b)=>new Date(a.created_at) - new Date(b.created_at)); },
+  /** 대상인지: 학과가 비어 있으면(null) 모든 학생, 아니면 그 학과 학생만 (학과 미입력 학생은 '모든 학생' 과제만) */
+  forMe(t, dept){ return !t.depts || !t.depts.length ? true : !!dept && t.depts.includes(dept); },
+  dateK(s){ const d = this.day(s); return d ? `${d.getMonth() + 1}월 ${d.getDate()}일(${'일월화수목금토'[d.getDay()]})` : ''; },
+  what(t){ return t.kind === 'job' && t.company_name ? `${t.company_name} 맞춤 면접` : this.KIND[t.kind] || '면접'; },
+};
+/* ── 학교 관리 › 연습 과제 (목록 · 새 과제 · 상세) ── */
+const SchoolTasks = {
+  list:null, err:'', missing:false, loading:false, dAt:null, tab:'on', fdept:'', sel:null, form:null, saving:false, stab:'zero', more:false,
+  recs:null, recKey:'', recErr:'', recPartial:false, recBusy:false, coList:null,
+  E(s){ return escapeHtml(s == null ? '' : String(s)); },
+  /** 표가 아직 없음 (047 실행 전) — 오류 글에 표 이름만 있다고 '없음'으로 보지 않음 */
+  isMissing(e){ const c = e && e.code, m = String((e && e.message) || ''); return c === '42P01' || c === 'PGRST205' || /relation "?(public\.)?practice_tasks"? does not exist|Could not find the table '?public\.practice_tasks/i.test(m); },
+  uid(){ return (state.currentUser && state.currentUser.id) || ''; },
+  canEdit(t){ return School.can('manage') || (!!t.created_by && t.created_by === this.uid()); },
+  repaint(){ try{ if(School.d && !School.sel && state.adminView === 'sch-tasks' && School.view === 'tasks') School.render(); }catch(e){ console.warn('[연습 과제]', e); } },
+  reset(){ this.list = null; this.err = ''; this.missing = false; this.recs = null; this.recKey = ''; this.recErr = ''; this.recPartial = false; },
+  async load(){
+    if(this.loading) return; this.loading = true;
+    let r; try{ r = await sbAll(()=>sb.from('practice_tasks').select('*').order('due_on', { ascending:false }).order('id', { ascending:false })); }catch(e){ r = { error: e }; }
+    this.loading = false;
+    if(!r || (r.error && !(r.data && r.data.length))){ const e = (r && r.error) || {}; if(this.isMissing(e)) this.missing = true; else this.err = String(e.message || e || '알 수 없는 오류'); }
+    else { this.list = r.data || []; this.err = ''; this.missing = false; if(r.partial) this.err = '일부 과제만 불러왔어요'; }
+    this.repaint();
+  },
+  /** 과제들의 기간을 덮는 학생 기록만 읽음 (1,000행 넘어도 sbAll로 끝까지) */
+  async loadRecs(force){
+    const L = (this.list || []).map(t=>TaskCalc.span(t)).filter(Boolean);
+    if(!L.length){ this.recs = {}; this.recKey = 'none'; return; }
+    const s = Math.min(...L.map(x=>x.s)), e = Math.max(...L.map(x=>x.e)), key = s + '~' + e;
+    if(this.recBusy || (!force && this.recKey === key)) return;
+    this.recBusy = true; this.recErr = '';
+    let r; try{ r = await sbAll(()=>sb.from('interview_records').select('id,user_id,created_at,score,purpose,company_id').gte('created_at', new Date(s).toISOString()).lt('created_at', new Date(e).toISOString()).order('created_at').order('id')); }catch(x){ r = { error: x }; }
+    this.recBusy = false;
+    if(!r || r.error){ this.recErr = String((r && r.error && (r.error.message || r.error)) || '알 수 없는 오류'); }
+    else { const by = {}; (r.data || []).forEach(x=>{ (by[x.user_id] = by[x.user_id] || []).push(x); }); this.recs = by; this.recKey = key; this.recPartial = !!r.partial; }
+    this.repaint();
+  },
+  /** 과제 하나의 진행: 대상 학생(지금 보이는 학생 중 대상 학과) · 다 함 · 하는 중 · 0회 · 학과별 */
+  prog(t, students, by){
+    students = students || (School.d ? School.d.students : []); by = by || this.recs || {};
+    const avg = a=>a.length ? Math.round(a.reduce((s, v)=>s + v, 0) / a.length) : null;
+    const rows = students.filter(p=>TaskCalc.forMe(t, p.dept)).map(p=>{ const h = TaskCalc.hits(t, by[p.id]); return { p, n: Math.min(h.length, t.need), all: h.length, last: h.length ? h[h.length - 1] : null, sc: h.filter(r=>r.score != null).map(r=>r.score) }; });
+    const done = rows.filter(x=>x.n >= t.need), doing = rows.filter(x=>x.n > 0 && x.n < t.need), zero = rows.filter(x=>!x.n), dm = {};
+    rows.forEach(x=>{ const k = x.p.dept || '(학과 미입력)', o = dm[k] = dm[k] || { d: k, n: 0, done: 0, sc: [] }; o.n++; if(x.n >= t.need) o.done++; o.sc.push(...x.sc); });
+    return { rows, n: rows.length, done, doing, zero, pct: rows.length ? Math.round(done.length / rows.length * 100) : 0,
+      depts: Object.values(dm).map(o=>({ d: o.d, n: o.n, done: o.done, avg: avg(o.sc), pct: o.n ? Math.round(o.done / o.n * 100) : 0 })).sort((a, b)=>b.n - a.n || a.d.localeCompare(b.d, 'ko')) };
+  },
+  whoTxt(t){ return t.depts && t.depts.length ? t.depts.join(' · ') : '모든 학생'; },
+  stTxt(t, today){ const st = TaskCalc.stateOf(t, today), lf = TaskCalc.left(t, today); return st === 'soon' ? ['soon', '시작 전'] : st === 'end' ? ['end', t.active ? '끝남' : '닫음'] : lf <= 3 ? ['near', lf === 0 ? '오늘 마감' : '마감 가까움'] : ['on', '진행 중']; },
+  recNote(){ return this.recErr ? `<p class="schl-warn spt-warn">학생 연습 기록을 불러오지 못해 진행을 세지 못했어요 (${this.E(this.recErr)}). <button type="button" class="schl-btn ghost sm" data-sptrecretry>다시 불러오기</button></p>`
+    : this.recPartial ? '<p class="schl-warn spt-warn">연습 기록을 일부만 받아 숫자가 실제보다 적을 수 있어요. <button type="button" class="schl-btn ghost sm" data-sptrecretry>다시 불러오기</button></p>' : ''; },
+  view(){
+    const S = School, E = s=>this.E(s);
+    if(S.d && this.dAt !== S.d.at){ this.dAt = S.d.at; this.reset(); }   // 학교 관리 자료를 새로 읽으면(새로 고침·테스트 계정 빼기) 과제도 다시
+    const ph = S.ph('학생들에게 연습 과제를 내고 확인해요', '과제를 낸 뒤 학생이 한 면접 연습이 저절로 세어져요. 학생이 따로 제출할 것은 없어요.', "School.open('overview')");
+    if(this.missing) return ph + '<section class="schl-card"><p class="schl-empty">연습 과제 기능이 아직 준비되지 않았어요. (DB에 연습 과제 표가 없어요 — 관리자에게 알려 주세요)</p></section>';
+    if(!this.list && this.err) return ph + `<p class="schl-warn spt-warn">연습 과제를 불러오지 못했어요 (${E(this.err)}). <button type="button" class="schl-btn ghost sm" data-sptretry>다시 불러오기</button></p>`;
+    if(!this.list){ if(!this.loading) this.load(); return ph + '<p class="schl-load">연습 과제를 불러오는 중…</p>'; }
+    if(!this.recErr && !this.recBusy) this.loadRecs();
+    if(this.form) return ph + this.formHtml();
+    if(this.sel != null){ const t = this.list.find(x=>String(x.id) === String(this.sel)); if(t) return ph + this.detailHtml(t); this.sel = null; }
+    return ph + this.listHtml();
+  },
+  listHtml(){
+    const S = School, E = s=>this.E(s), today = TaskCalc.ymd(), ready = !!this.recs && !this.recBusy;
+    const L = this.list.filter(t=>!this.fdept || (t.depts && t.depts.length ? t.depts.includes(this.fdept) : true)), cnt = { on: 0, soon: 0, end: 0 };
+    L.forEach(t=>{ cnt[TaskCalc.stateOf(t, today)]++; });
+    const show = L.filter(t=>TaskCalc.stateOf(t, today) === this.tab).sort((a, b)=>this.tab === 'end' ? (a.due_on < b.due_on ? 1 : a.due_on > b.due_on ? -1 : 0) : (a.due_on < b.due_on ? -1 : a.due_on > b.due_on ? 1 : 0));
+    const ds = [...new Set([].concat(...this.list.map(t=>t.depts || [])))].sort((a, b)=>a.localeCompare(b, 'ko'));
+    let h = `<div class="schl-head"><div><h2>연습 과제</h2></div><div class="schl-headr"><label class="schl-tog"><input type="checkbox" data-hidetest ${S.hideTest ? 'checked' : ''}> 테스트 계정 빼고 보기</label><button type="button" class="schl-btn" data-sptnew>+ 새 과제 만들기</button></div></div>`
+      + `<p class="schl-sum">${S.inScope() ? '맡은 학과에 낸 과제만 보여요. ' : ''}줄을 누르면 누가 했는지 보여요.</p>`   // 2026-12-07 학교 관리는 위 제목(ph)이 있어 .schl-head 첫 칸을 숨김 → 안내는 따로
+      + (this.err ? `<p class="schl-warn spt-warn">${E(this.err)}. <button type="button" class="schl-btn ghost sm" data-sptretry>다시 불러오기</button></p>` : '') + this.recNote()
+      + `<div class="schl-tools spt-tools"><div class="spt-tabs" role="group" aria-label="과제 상태">${[['on', '진행 중'], ['soon', '시작 전'], ['end', '끝난 과제']].map(([k, l])=>`<button type="button" data-spttab="${k}" aria-pressed="${this.tab === k}">${l} ${cnt[k]}</button>`).join('')}</div>`
+      + (ds.length ? `<select id="spt-dept" aria-label="학과"><option value="">모든 학과</option>${ds.map(d=>`<option${this.fdept === d ? ' selected' : ''}>${E(d)}</option>`).join('')}</select>` : '') + '</div>';
+    if(!this.list.length) return h + `<section class="schl-card"><p class="schl-empty">아직 낸 과제가 없어요. '새 과제 만들기'로 첫 과제를 내 보세요.</p></section>`;
+    if(!show.length) return h + `<section class="schl-card"><p class="schl-empty">${this.tab === 'on' ? '지금 진행 중인 과제가 없어요.' : this.tab === 'soon' ? '시작 전인 과제가 없어요.' : '끝난 과제가 없어요.'}</p></section>`;
+    return h + `<section class="schl-card spt-wrap"><table class="schl-table spt-table"><thead><tr><th>과제</th><th>대상</th><th>기간</th><th>다 한 학생</th><th class="r">상태</th></tr></thead><tbody>${show.map(t=>{
+      const P = ready ? this.prog(t) : null, [tc, tl] = this.stTxt(t, today), lf = TaskCalc.left(t, today);
+      return `<tr class="schl-click" data-spt="${E(t.id)}" tabindex="0"><td><b>${E(t.title)}</b><small>${E(TaskCalc.what(t))} · ${t.need}회</small></td><td>${E(this.whoTxt(t))}<small>${P ? `대상 학생 ${P.n}명` : ''}</small></td>`
+        + `<td class="spt-nw">${E(TaskCalc.dateK(t.starts_on))} ~ ${E(TaskCalc.dateK(t.due_on))}<small>${tc === 'on' || tc === 'near' ? (lf === 0 ? '오늘 마감' : `${lf}일 남음`) : tc === 'soon' ? `${TaskCalc.left({ due_on: t.starts_on }, today)}일 뒤 시작` : ''}</small></td>`
+        + `<td>${P ? `<span class="schl-meter" aria-hidden="true"><i style="width:${P.pct}%"></i></span><span class="schl-num">${P.done.length}명 · ${P.pct}%</span><small>하는 중 ${P.doing.length}명 · 아직 0회 ${P.zero.length}명</small>` : this.recErr ? '<span class="schl-dim">–</span>' : '<span class="schl-dim">세는 중…</span>'}</td>`
+        + `<td class="r"><span class="spt-tag ${tc}">${tl}</span></td></tr>`; }).join('')}</tbody></table></section>`;
+  },
+  detailHtml(t){
+    const S = School, E = s=>this.E(s), today = TaskCalc.ymd(), [tc, tl] = this.stTxt(t, today), lf = TaskCalc.left(t, today), P = this.recs && !this.recBusy ? this.prog(t) : null, mine = this.canEdit(t);
+    let h = `<div class="spt-dh"><button type="button" class="schl-link spt-back" data-sptback>← 연습 과제</button><h2>${E(t.title)}</h2><p>${E(TaskCalc.what(t))} ${t.need}회 · ${E(this.whoTxt(t))} · ${E(TaskCalc.dateK(t.starts_on))} ~ ${E(TaskCalc.dateK(t.due_on))} · <span class="spt-tag ${tc}">${tl}</span>${tc === 'on' || tc === 'near' ? ` <b>${lf === 0 ? '오늘 마감' : `${lf}일 남음`}</b>` : ''}</p>${t.memo ? `<p class="spt-memo">“${E(t.memo)}”</p>` : ''}</div>`   // 제목 칸은 .schl-head 밖에 (첫 칸이 숨겨지므로)
+      + `<div class="schl-head"><div></div><div class="schl-headr">${mine ? '<button type="button" class="schl-btn ghost" data-sptedit>고치기</button>' : ''}<button type="button" class="schl-btn ghost" data-sptcsv${P ? '' : ' disabled'}>엑셀로 내려받기</button>${mine ? `<button type="button" class="schl-btn ghost" data-sptact${this.saving ? ' disabled' : ''}>${t.active ? '과제 닫기' : '다시 열기'}</button>` : ''}</div></div>` + this.recNote();
+    if(!P) return h + `<section class="schl-card"><p class="schl-empty">${this.recErr ? '진행을 세지 못했어요.' : '학생 연습 기록을 세는 중…'}</p></section>`;
+    if(!P.n) return h + `<section class="schl-card"><p class="schl-empty">대상 학생이 없어요. ${t.depts ? '이 학과에 학과를 입력한 학생이 없거나, 맡은 학과 밖이에요.' : ''}</p></section>`;
+    const pc = a=>Math.round(a / P.n * 100);
+    h += `<div class="schl-kpis">${S.kpi('대상 학생', `${P.n}명`, S.hideTest ? '테스트 계정 빼고' : '')}${S.kpi('다 한 학생', `${P.done.length}명`, `${P.pct}% · ${t.need}회 모두`)}${S.kpi('하는 중', `${P.doing.length}명`, t.need > 1 ? `1~${t.need - 1}회 함` : '')}${S.kpi('아직 0회', `${P.zero.length}명`, `${pc(P.zero.length)}%`)}</div>`;
+    const tabs = [['zero', '아직 0회', P.zero], ['doing', '하는 중', P.doing], ['done', '다 한 학생', P.done]], cur = tabs.find(x=>x[0] === this.stab) || tabs[0], L = cur[2].slice().sort((a, b)=>b.n - a.n || String(a.p.name || '').localeCompare(String(b.p.name || ''), 'ko')), shown = this.more ? L : L.slice(0, 30);
+    h += `<div class="schl-two spt-two2"><section class="schl-card"><div class="schl-card-h"><h3>학과별</h3><small>평균 점수 = 이 과제에 세어진 연습들의 종합 점수 평균</small></div><table class="schl-table"><thead><tr><th>학과</th><th class="r">대상</th><th>다 한 학생</th><th class="r">평균 점수</th></tr></thead><tbody>${P.depts.map(o=>`<tr><td><b>${E(o.d)}</b></td><td class="r">${o.n}</td><td><span class="schl-meter" aria-hidden="true"><i style="width:${o.pct}%"></i></span><span class="schl-num">${o.done}명 · ${o.pct}%</span></td><td class="r">${o.avg != null ? o.avg + '점' : '–'}</td></tr>`).join('')}</tbody></table></section>`
+      + `<section class="schl-card"><div class="schl-card-h"><h3>학생</h3></div><div class="spt-tabs" role="group" aria-label="학생 나누기">${tabs.map(([k, l, a])=>`<button type="button" data-sptstab="${k}" aria-pressed="${cur[0] === k}">${l} ${a.length}</button>`).join('')}</div>`
+      + (L.length ? `<ul class="spt-names">${shown.map(x=>`<li><button type="button" class="schl-link" data-stu="${E(x.p.id)}"><b>${E(x.p.name || '(이름 없음)')}</b><small>${E((x.p.dept || '학과 미입력') + ` · ${x.n}/${t.need}회` + (x.last ? ` · 마지막 ${formatDateShort(x.last.created_at)}` : ''))}</small></button></li>`).join('')}</ul>`
+        + `<div class="schl-acts">${L.length > 30 ? `<button type="button" class="schl-btn ghost sm" data-sptmore aria-expanded="${this.more}">${this.more ? '30명만 보기' : `${L.length}명 모두 보기`}</button>` : ''}<button type="button" class="schl-btn ghost sm" data-sptcopy>이름 복사</button></div>`
+        : `<p class="schl-empty">${cur[0] === 'zero' ? '모두 한 번 이상 연습했어요.' : cur[0] === 'doing' ? '하는 중인 학생이 없어요.' : '아직 다 한 학생이 없어요.'}</p>`)
+      + '<p class="schl-dim">알림은 따로 보내지 않아요. 이름을 복사해 학과 단체방 등에 알려 주세요. 이름을 누르면 학생 상세가 열려요.</p></section></div>';
+    return h + `<p class="schl-dim spt-foot">세는 기준: ${E(TaskCalc.dateK(t.starts_on))} 0시부터 ${E(TaskCalc.dateK(t.due_on))} 끝까지 학생이 한 ${t.kind === 'any' ? '면접 연습(복습 면접 빼고)' : E(TaskCalc.what(t))}. 학생마다 ${t.need}회까지만 세요.</p>`;
+  },
+  /* ── 새 과제 · 고치기 ── */
+  newForm(t){
+    const d = new Date(), e = new Date(); e.setDate(e.getDate() + 7);
+    this.form = t ? { id: t.id, title: t.title || '', kind: t.kind || 'any', co: t.company_name || '', need: t.need || 1, s: t.starts_on, e: t.due_on, depts: t.depts && t.depts.length ? t.depts.slice() : null, memo: t.memo || '', msg: '' }
+      : { id: null, title: '', kind: 'any', co: '', need: 3, s: TaskCalc.ymd(d), e: TaskCalc.ymd(e), depts: School.can('manage') ? null : [], memo: '', msg: '' };
+    if(!this.coList) this.loadCo();
+  },
+  loadCo(){ try{ Promise.resolve(CompanyData.list()).then(l=>{ this.coList = l || []; if(this.form && this.form.kind === 'job') this.repaintForm(); }, ()=>{ this.coList = []; }); }catch(_){ this.coList = []; } },
+  repaintForm(){ this.grab(); this.repaint(); },
+  targetN(depts){ const S = School.d; return S ? S.students.filter(p=>TaskCalc.forMe({ depts }, p.dept)).length : 0; },
+  formHtml(){
+    const f = this.form, E = s=>this.E(s), all = School.can('manage'), ds = School.depts(), n = this.targetN(f.depts);
+    return `<section class="schl-card spt-form" aria-label="${f.id ? '과제 고치기' : '새 연습 과제'}"><h3>${f.id ? '과제 고치기' : '새 연습 과제'}</h3><p class="schl-dim">학생 홈에 과제 카드로 보여요. 진행은 학생의 면접 기록으로 저절로 세어져요.</p>
+      <label class="spt-f"><span>과제 이름</span><input id="spt-title" maxlength="60" value="${E(f.title)}" placeholder="예: 공기업 면접 대비 3회"></label>
+      <div class="spt-f"><span>어떤 연습을 하나요?</span><div class="spt-chips" role="radiogroup" aria-label="연습 종류">${Object.entries(TaskCalc.KIND).map(([k, l])=>`<button type="button" role="radio" class="spt-chip" data-sptkind="${k}" aria-checked="${f.kind === k}">${k === 'any' ? '아무 면접이나' : l}</button>`).join('')}</div>
+        ${f.kind === 'job' ? `<input id="spt-co" list="spt-colist" value="${E(f.co)}" placeholder="기관 이름 (비우면 학생이 골라요)" autocomplete="off" aria-label="기관"><datalist id="spt-colist">${(this.coList || []).map(c=>`<option value="${E(c.name)}"></option>`).join('')}</datalist>` : ''}
+        <small>복습 면접은 세지 않아요.${f.kind === 'job' ? ' 기관을 정하면 그 기관 맞춤 면접만 세요.' : ''}</small></div>
+      <div class="spt-two"><label class="spt-f"><span>몇 번 하나요? (1~10회)</span><input id="spt-need" type="number" min="1" max="10" step="1" value="${E(f.need)}"></label>
+        <div class="spt-f"><span>언제부터 언제까지?</span><div class="spt-dates"><input id="spt-s" type="date" value="${E(f.s)}" aria-label="시작일"><span>~</span><input id="spt-e" type="date" value="${E(f.e)}" aria-label="마감일"></div><small>시작일 전·마감일 뒤에 한 연습은 세지 않아요.</small></div></div>
+      <fieldset class="spt-f"><legend>누구에게 내나요?</legend><div class="spt-chips spt-depts">${all ? `<label class="spt-chk"><input type="checkbox" data-sptall${f.depts ? '' : ' checked'}> 모든 학생</label>` : ''}${ds.map(([c, d])=>`<label class="spt-chk"><input type="checkbox" data-sptdept="${E(d)}"${f.depts && f.depts.includes(d) ? ' checked' : ''}${!f.depts ? ' disabled' : ''}> ${E(d)}</label>`).join('')}</div>
+        <small>${f.depts && !f.depts.length ? '받을 학과를 골라 주세요.' : `지금 고른 대상 학생 <b>${n}명</b>${School.hideTest ? '(테스트 계정 빼고)' : ''}.`} 학과를 입력하지 않은 학생은 '모든 학생'일 때만 받아요.${all ? '' : ' 맡은 학과에만 낼 수 있어요.'}</small></fieldset>
+      <label class="spt-f"><span>학생에게 한마디 <small>(안 써도 돼요 · 300자까지)</small></span><textarea id="spt-memo" maxlength="300" rows="3">${E(f.memo)}</textarea></label>
+      ${f.msg ? `<p class="schl-warn" role="alert">${E(f.msg)}</p>` : ''}
+      <div class="schl-acts"><button type="button" class="schl-btn ghost" data-sptcancel>취소</button><button type="button" class="schl-btn" data-sptsave${this.saving ? ' disabled' : ''}>${this.saving ? '저장하는 중…' : f.id ? '고친 내용 저장' : '과제 내기'}</button></div></section>`;
+  },
+  /** 창에 적힌 값을 form으로 (다시 그리기 전에) */
+  grab(){
+    const f = this.form, m = document.getElementById('schl-main'); if(!f || !m) return;
+    const v = id=>{ const el = m.querySelector('#' + id); return el ? el.value : null; };
+    [['spt-title', 'title'], ['spt-co', 'co'], ['spt-need', 'need'], ['spt-s', 's'], ['spt-e', 'e'], ['spt-memo', 'memo']].forEach(([id, k])=>{ const x = v(id); if(x != null) f[k] = x; });
+    const al = m.querySelector('[data-sptall]'); if(al && al.checked){ f.depts = null; return; }
+    if(al || m.querySelector('[data-sptdept]')) f.depts = [...m.querySelectorAll('[data-sptdept]')].filter(x=>x.checked).map(x=>x.dataset.sptdept);
+  },
+  /** 고칠 것이 있으면 알릴 글, 없으면 '' */
+  check(f, canAll){
+    const need = Number(f.need);
+    if(!String(f.title || '').trim()) return '과제 이름을 적어 주세요.';
+    if(!(Number.isInteger(need) && need >= 1 && need <= 10)) return '횟수는 1~10회로 적어 주세요.';
+    if(!TaskCalc.day(f.s) || !TaskCalc.day(f.e)) return '시작일과 마감일을 골라 주세요.';
+    if(f.e < f.s) return '마감일이 시작일보다 앞이에요.';
+    if((TaskCalc.day(f.e) - TaskCalc.day(f.s)) / 86400000 > 366) return '기간은 1년 안으로 정해 주세요.';
+    if(!f.depts && !canAll) return '과제를 받을 학과를 하나 이상 골라 주세요.';
+    if(f.depts && !f.depts.length) return '과제를 받을 학과를 하나 이상 골라 주세요.';
+    return '';
+  },
+  async save(){
+    if(this.saving || !this.form) return; this.grab();
+    const f = this.form, S = School; let msg = this.check(f, S.can('manage')), co = null;
+    if(!msg && f.kind === 'job' && String(f.co || '').trim()){ co = (this.coList || []).find(c=>c.name === String(f.co).trim()); if(!co) msg = '기관은 목록에 있는 이름으로 골라 주세요. (비우면 학생이 골라요)'; }
+    if(msg){ f.msg = msg; S.render(); return; }
+    const row = { title: String(f.title).trim().slice(0, 60), memo: String(f.memo || '').trim().slice(0, 300) || null, kind: f.kind, company_id: co ? String(co.id) : null, company_name: co ? co.name : null,
+      need: Number(f.need), starts_on: f.s, due_on: f.e, depts: f.depts && f.depts.length ? f.depts.slice() : null };
+    this.saving = true; f.msg = ''; S.render();
+    let r; try{ r = f.id ? await sb.from('practice_tasks').update(Object.assign(row, { updated_at: new Date().toISOString() })).eq('id', f.id).select().single() : await sb.from('practice_tasks').insert(row).select().single(); }catch(e){ r = { error: e }; }
+    this.saving = false;
+    if(!r || r.error || !r.data){ const e = (r && r.error) || {};
+      f.msg = e.code === '42501' || /row-level security/i.test(e.message || '') ? '이 학과에는 과제를 낼 수 없어요. 맡은 학과에만 낼 수 있어요.' : e.code === 'PGRST116' ? '이 과제를 고칠 수 없어요. (내가 낸 과제만 고칠 수 있어요)' : this.isMissing(e) ? '연습 과제 기능이 아직 준비되지 않았어요. (DB 준비 전)' : `저장하지 못했어요 (${e.message || '인터넷 연결을 확인해 주세요'}). 적은 내용은 그대로 있어요.`;
+      S.render(); return; }
+    const L = this.list || (this.list = []), i = L.findIndex(x=>String(x.id) === String(r.data.id)); if(i >= 0) L[i] = r.data; else L.unshift(r.data);
+    this.form = null; this.sel = r.data.id; this.tab = TaskCalc.stateOf(r.data); this.stab = 'zero'; this.more = false;
+    try{ showToast(f.id ? '고친 내용을 저장했어요.' : '과제를 냈어요. 대상 학생 홈에 보여요.'); }catch(_){}
+    S.render(); this.loadRecs();
+  },
+  async setActive(t){
+    if(this.saving) return; this.saving = true; School.render();
+    let r; try{ r = await sb.from('practice_tasks').update({ active: !t.active, updated_at: new Date().toISOString() }).eq('id', t.id).select().single(); }catch(e){ r = { error: e }; }
+    this.saving = false;
+    if(!r || r.error || !r.data){ try{ showToast(`바꾸지 못했어요 (${(r && r.error && r.error.message) || '인터넷 연결을 확인해 주세요'}).`, 'warn'); }catch(_){} School.render(); return; }
+    Object.assign(t, r.data); try{ showToast(t.active ? '과제를 다시 열었어요.' : '과제를 닫았어요. 학생 홈에서 사라져요.'); }catch(_){} School.render();
+  },
+  csv(t){
+    const P = this.prog(t), rows = [['과제', t.title], ['종류', TaskCalc.what(t)], ['횟수', t.need], ['기간', `${t.starts_on} ~ ${t.due_on}`], ['대상', this.whoTxt(t)], ['대상 학생', P.n], ['다 한 학생', P.done.length], [], ['이름', '학과', '한 횟수', '상태', '마지막 연습', '평균 점수']];
+    P.rows.slice().sort((a, b)=>b.n - a.n || String(a.p.dept || '').localeCompare(String(b.p.dept || ''), 'ko')).forEach(x=>rows.push([x.p.name || '', x.p.dept || '', x.n, x.n >= t.need ? '다 함' : x.n ? '하는 중' : '0회', x.last ? String(x.last.created_at).slice(0, 10) : '', x.sc.length ? Math.round(x.sc.reduce((s, v)=>s + v, 0) / x.sc.length) : '']));
+    downloadCsv(`연습과제_${String(t.title).replace(/[^\w가-힣]+/g, '_')}_${TaskCalc.ymd()}.csv`, rows);
+  },
+  async copyNames(t){
+    const P = this.prog(t), cur = { zero: P.zero, doing: P.doing, done: P.done }[this.stab] || P.zero, txt = cur.map(x=>x.p.name || '').filter(Boolean).join(', ');
+    if(!txt){ showToast('복사할 이름이 없어요.'); return; }
+    try{ await navigator.clipboard.writeText(txt); showToast(`${cur.length}명 이름을 복사했어요.`); }catch(_){ showToast('복사하지 못했어요. 엑셀로 내려받아 이름을 옮겨 주세요.', 'warn'); }
+  },
+  bind(main){
+    const all = (q, f)=>main.querySelectorAll(q).forEach(el=>f(el)), cur = ()=>(this.list || []).find(x=>String(x.id) === String(this.sel));
+    all('[data-sptretry]', b=>b.onclick = ()=>{ this.reset(); School.render(); });
+    all('[data-sptrecretry]', b=>b.onclick = ()=>{ this.recErr = ''; this.recPartial = false; this.loadRecs(true); School.render(); });
+    all('[data-spttab]', b=>b.onclick = ()=>{ this.tab = b.dataset.spttab; School.render(); });
+    { const el = main.querySelector('#spt-dept'); if(el) el.onchange = ()=>{ this.fdept = el.value; School.render(); }; }
+    all('tr[data-spt]', tr=>{ tr.onclick = ()=>{ this.sel = tr.dataset.spt; this.stab = 'zero'; this.more = false; School.render(); window.scrollTo(0, 0); }; tr.onkeydown = e=>{ if(e.key === 'Enter') tr.click(); }; });
+    all('[data-sptback]', b=>b.onclick = ()=>{ this.sel = null; School.render(); });
+    all('[data-sptstab]', b=>b.onclick = ()=>{ this.stab = b.dataset.sptstab; this.more = false; School.render(); });
+    all('[data-sptmore]', b=>b.onclick = ()=>{ this.more = !this.more; School.render(); });
+    all('[data-sptcopy]', b=>b.onclick = ()=>{ const t = cur(); if(t) this.copyNames(t); });
+    all('[data-sptcsv]', b=>b.onclick = ()=>{ const t = cur(); if(t) this.csv(t); });
+    all('[data-sptact]', b=>b.onclick = ()=>{ const t = cur(); if(t) this.setActive(t); });
+    all('[data-sptnew]', b=>b.onclick = ()=>{ this.newForm(null); School.render(); window.scrollTo(0, 0); });
+    all('[data-sptedit]', b=>b.onclick = ()=>{ const t = cur(); if(t){ this.newForm(t); School.render(); window.scrollTo(0, 0); } });
+    all('[data-sptcancel]', b=>b.onclick = ()=>{ this.form = null; School.render(); });
+    all('[data-sptsave]', b=>b.onclick = ()=>this.save());
+    all('[data-sptkind]', b=>b.onclick = ()=>{ this.grab(); this.form.kind = b.dataset.sptkind; if(this.form.kind !== 'job') this.form.co = ''; School.render(); });
+    all('[data-sptall]', b=>b.onchange = ()=>{ this.grab(); if(!b.checked) this.form.depts = []; School.render(); });
+    all('[data-sptdept]', b=>b.onchange = ()=>{ this.grab(); School.render(); });
   },
 };

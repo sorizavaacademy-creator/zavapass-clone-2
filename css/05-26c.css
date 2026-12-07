@@ -2367,3 +2367,61 @@ button.sgw-hr{border:0;background:transparent;padding:0;font:inherit;color:var(-
 .sgw-ac small{font-size:12px;color:var(--schl-mute)}
 .sgw-rt{overflow-x:auto} .sgw-rt table{min-width:720px}
 @media (max-width:820px){ .sgw-row{grid-template-columns:1fr} .sgw-db{grid-template-columns:78px minmax(0,1fr) 108px;gap:0 8px} }
+/* 2026-12-07 DEV-04 학교 관리 › 연습 과제 (js/04 SchoolTasks) */
+.spt-tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between;margin-top:4px}
+.spt-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.spt-tabs button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--schl-line);background:#fff;color:var(--schl-ink2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.spt-tabs button[aria-pressed="true"]{background:var(--schl-ink);border-color:var(--schl-ink);color:#fff}
+.spt-tools select{height:38px;min-width:150px;border:1px solid var(--schl-line);border-radius:8px;padding:0 10px;font:inherit;background:#fff}
+.spt-warn{margin:10px 0 0} .spt-warn .schl-btn{margin-left:6px}
+.spt-wrap{overflow-x:auto;padding-top:6px;padding-bottom:6px}
+.spt-table{min-width:720px} .spt-table td small{display:block;font-size:12px;color:var(--schl-mute);font-weight:400} .spt-table td b{font-weight:700}
+.spt-nw{white-space:nowrap}
+.spt-tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.spt-tag.on{background:#E7F4EC;color:#1F6B3F} .spt-tag.near{background:#FDF1E3;color:#8A4F0B} .spt-tag.soon{background:var(--schl-accent-soft);color:var(--schl-accent)} .spt-tag.end{background:#EEF0F3;color:#5A6273}
+.spt-back{display:inline-block;margin:0 0 6px;font-weight:600;color:var(--schl-accent)}
+.spt-memo{margin:8px 0 0;padding:8px 12px;border-radius:8px;background:#F6F7F9;color:var(--schl-ink2);font-size:13px;max-width:720px}
+.spt-two2{align-items:start}
+.spt-names{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:12px 0 0;padding:0}
+.spt-names li .schl-link{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 10px;border:1px solid var(--schl-line);border-radius:8px;background:#F9FAFB;text-align:left}
+.spt-names small{font-size:11.5px;color:var(--schl-mute)}
+.spt-foot{margin:12px 0 0}
+.spt-form{display:flex;flex-direction:column;gap:16px;max-width:820px}
+.spt-form h3{margin:0;font-size:18px} .spt-form > .schl-dim{margin:-10px 0 0}
+.spt-f{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;min-width:0}
+.spt-f > span,.spt-f > legend{font-size:13px;font-weight:700;color:var(--schl-ink);padding:0}
+.spt-f > small,.spt-f small{font-size:12.5px;color:var(--schl-mute);font-weight:400}
+.spt-f input:not([type=checkbox]),.spt-f textarea{min-height:42px;border:1px solid var(--schl-line);border-radius:8px;padding:8px 12px;font:inherit;font-size:15px;color:var(--schl-ink);background:#fff;max-width:100%}
+.spt-f textarea{resize:vertical}
+.spt-f #spt-co{max-width:360px} .spt-f #spt-need{width:96px}
+.spt-chips{display:flex;flex-wrap:wrap;gap:8px}
+.spt-chip{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--schl-line);background:#fff;color:var(--schl-ink2);font:inherit;font-weight:600;cursor:pointer}
+.spt-chip[aria-checked="true"]{border-color:var(--schl-accent);background:var(--schl-accent-soft);color:var(--schl-accent)}
+.spt-depts{max-height:220px;overflow:auto;padding:2px}
+.spt-chk{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border:1px solid var(--schl-line);border-radius:10px;background:#fff;font-size:13.5px;cursor:pointer}
+.spt-chk input{width:17px;height:17px;accent-color:var(--schl-accent)}
+.spt-chk:has(input:checked){border-color:var(--schl-accent);background:var(--schl-accent-soft);color:var(--schl-accent);font-weight:600}
+.spt-chk:has(input:disabled){opacity:.55;cursor:default}
+.spt-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px}
+.spt-dates{display:flex;flex-wrap:wrap;align-items:center;gap:8px} .spt-dates input{flex:1 1 150px}
+.spt-form .schl-acts{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+@media(max-width:760px){ .spt-two{grid-template-columns:1fr} .spt-tools select{flex:1 1 100%} }
+/* 2026-12-07 DEV-04 학생 홈 › 학교에서 낸 연습 과제 카드 (js/16 HomeTasks) — 과제가 있을 때만 보임 */
+.hzt{margin:18px 0 0}
+.hzt-in{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
+.hzt-card{border:1px solid var(--c-line,#e6e4e0);border-radius:16px;padding:16px 18px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.04);display:flex;flex-direction:column;min-width:0}
+.hzt-top{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--c-ink-3,#66666c);font-weight:600}
+.hzt-left{color:var(--c-accent-ink,#c2401b);white-space:nowrap}
+.hzt-card h3{margin:8px 0 2px;font-size:18px;letter-spacing:-.01em;color:var(--c-ink,#1c1c1e);overflow-wrap:anywhere}
+.hzt-card > p{margin:0;color:var(--c-ink-2,#45454a);font-size:14px}
+.hzt-dots{display:flex;gap:6px;margin:12px 0 4px} .hzt-dots i{flex:0 1 34px;height:8px;border-radius:4px;background:#efe9e5;display:block} .hzt-dots i.on{background:var(--c-accent,#e8532a)}
+.hzt-memo{margin:8px 0 0 !important;background:var(--c-surface,#f6f5f3);border-radius:10px;padding:9px 12px;font-size:13px !important;overflow-wrap:anywhere}
+.hzt-ft{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+.hzt-ft b{font-size:14px} .hzt-ft small{display:block;color:var(--c-ink-3,#66666c);font-size:12.5px}
+.hzt-go{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--c-accent-btn,#c8441c);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.hzt-go:hover{background:var(--c-accent-btn-hover,#ad3915)}
+.hzt-hint{margin-top:8px;color:var(--c-ink-3,#66666c);font-size:12.5px}
+.hzt-card.done{background:#f7faf8;border-color:#dceadf} .hzt-card.done .hzt-dots i.on{background:#3E7D6B} .hzt-card.done .hzt-left{color:var(--c-ink-3,#66666c)}
+.hzt-ok{color:#1F6B3F}
+.hzt-warn{margin:8px 0 0;font-size:12.5px;color:var(--c-ink-3,#66666c)}
+.spt-dh{margin:4px 0 12px} .spt-dh h2{margin:2px 0 4px;font-size:21px} .spt-dh > p{margin:4px 0 0;font-size:13.5px;color:var(--schl-ink2);line-height:1.6}

@@ -18,7 +18,7 @@ js/00~17          앱 코드 (예전 큰 <script> 하나. 2026-12-03 00-core의 
 | `01-utils-auth.js` | 공용 도구(`escapeHtml` 등), 인증 오류 문구, 임시 비밀번호 바꾸기, 승인 대기 |
 | `02-login-account.js` | 로그인, 시작 전 점검, 개인정보 안내, 한 계정 한 기기(SessionGuard), 승인 증빙·요청, 면접 후기, 베타·사용 후기, 로그인 끊김 알림(AuthWatch, 파일 끝) |
 | `03-home.js` | 대시보드, 문항 DB, 관리자 문항 관리, 첫 로그인 투어, 매일 연습, 실력 변화, 홈 |
-| `04-inbody-school.js` | 커리어 인바디, 학교 관리 화면, 내 성장 |
+| `04-inbody-school.js` | 커리어 인바디, 학교 관리 화면, 내 성장, 역량 성장(`SchoolGrowth`), 연습 과제(`TaskCalc`·`SchoolTasks`, 2026-12-07 DEV-04) |
 | `05-admin-records.js` | 관리자 메뉴, 어려운 문항, 면접 기록, 복습, 연습 달력, 지난 기록 상세, PDF(RecordPdf) |
 | `06-practice-docs.js` | 연습 화면, 면접 준비 창, 휴대폰 소리, 장치·마이크, 서류 분석, 의견 보내기, 관리자 의견·공지, 이용 기간, 마이페이지, 이력서, DocQ, DocGuard |
 | `07-grading-report.js` | 마이크 점검·진단, AI 채점, 리포트 엔진(Rubric), 실제 면접 후기, 문항별 채점 포인트 |
@@ -30,7 +30,7 @@ js/00~17          앱 코드 (예전 큰 <script> 하나. 2026-12-03 00-core의 
 | `13-practice-tools.js` | 학생 연습 도구, 답변 노트, 10분 마무리, 오늘의 질문, 복기, 친구 연습(Study), 기관 요약, 토론·PT, 경험 정리, 면접 DB(관리자), AI 질문 |
 | `14-company-admin-tools.js` | 기업·직무 맞춤 면접, 관리자: 질문 음성·크레딧·AI 스위치·테스트 화면·CSV·수강생 상세·관리자 지정 |
 | `15-signup.js` | 회원가입 |
-| `16-home-v3.js` | 처음 들어올 때(세션 복원), 홈 화면에 추가, 페이지 안내, 홈·메뉴 시안 |
+| `16-home-v3.js` | 처음 들어올 때(세션 복원), 홈 화면에 추가, 페이지 안내, 홈·메뉴 시안, 학생 홈 학교 과제 카드(`HomeTasks`, 2026-12-07 DEV-04) |
 | `17-imv.js` | 몰입형 면접 화면, 영상 면접관(Imv), 면접 녹화. 꾸밈은 `css/09-home-imv.css` ③. 면접관 영상 얼굴 자리 기록 `imv-track.json`을 읽음 — 영상을 바꾸면 `scripts/imv_track_measure.js` → `scripts/gen_imv_track.js`로 다시 만듦 |
 
 모든 파일은 **같은 전역**을 씁니다(예전 한 파일과 같음). `const`·`function` 이름이 파일끼리 겹치면 화면이 멈추므로 `syntax_check`가 막습니다.
