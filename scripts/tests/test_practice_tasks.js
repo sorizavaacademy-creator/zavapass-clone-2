@@ -7,6 +7,8 @@
 //  [5] 학생 홈 카드: 학생만·표 없음/서버 안 됨이면 카드 없음·내 학과만·횟수·늦게 온 결과 버림
 //  [6] 이어 붙인 자리: 학교 관리 메뉴·홈에서 부르는 줄(try로 감쌈)
 //  [7] 같은 창에서 계정이 바뀜: 앞 사람의 과제 상세·양식·기록을 지움 · 읽는 사이 바뀌면 앞 결과 버림
+//  [8] 이용 보고서 '연습 과제' 절·엑셀: 표 없음이면 절 없음·읽는 중·못 읽음·기간 겹침 경계·합계 숫자·HTML 글자로·계정 바뀜 (2026-12-07 2단계)
+//  [9] 과제 틀·이 과제 다시 내기: 채우는 칸·직접 적은 것은 그대로·달 바뀜·학과 담당은 맡은 학과만 (2026-12-07 2단계)
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
@@ -253,6 +255,83 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     slowR(); await tick(); await tick();
     const rq = c2.sb.calls.filter(q => q.table === 'interview_records').length;
     ok(S2.recs === null && rq === 2, `학생 기록을 읽는 사이 계정이 바뀌면 앞 사람 권한으로 읽은 기록은 버리고 새 사람 권한으로 다시 읽음 (기록 읽기 ${rq}번)`);
+  }
+
+  console.log('[8] 이용 보고서의 연습 과제 절 (2026-12-07 DEV-04 2단계)');
+  { const P = { s: dayOff(-10), e: dayOff(0) };   // 보고서 기간 [10일 전 0시, 오늘 0시)
+    const c0 = mk(); c0.SchoolTasks.dAt = 1; c0.SchoolTasks.missing = true;
+    ok(c0.SchoolTasks.rpSec(P) === '' && c0.SchoolTasks.csvRows(P).length === 0, '표가 없으면(047 전) 보고서·엑셀에 절을 넣지 않음 (예전 보고서 그대로)');
+    let slow; const c1 = mk({ sb: q => q.table === 'practice_tasks' ? new Promise(r => { slow = () => r({ data: [], error: null }); }) : { data: [], error: null } }), S1 = c1.SchoolTasks;
+    S1.dAt = 1; c1.state.adminView = 'sch-report'; c1.School.view = 'report';
+    const h1 = S1.rpSec(P); ok(/불러오는 중/.test(h1) && c1.sb.calls.filter(q => q.table === 'practice_tasks').length === 1, '처음 열면 과제를 읽기 시작하고 "불러오는 중…"');
+    S1.rpSec(P); ok(c1.sb.calls.filter(q => q.table === 'practice_tasks').length === 1, '읽는 중에 다시 그려도 두 번 읽지 않음');
+    await tick(); const r0 = c1.out.renders; slow(); await tick(); await tick(); await tick();
+    ok(c1.out.renders > r0, '다 읽으면 보고서를 다시 그림 (보고서 화면일 때)');
+    ok(/이 기간에 진행한 연습 과제가 없어요/.test(S1.rpSec(P)) && c1.SchoolTasks.csvRows(P).some(r => /진행한 연습 과제가 없어요/.test(r[0] || '')), '과제가 없으면 "없어요" (엑셀도)');
+    c1.state.adminView = 'sch-overview'; c1.School.view = 'overview'; const r1 = c1.out.renders; S1.repaint(); ok(c1.out.renders === r1, '다른 화면을 보고 있으면 다시 그리지 않음');
+    const c2 = mk({ sb: () => ({ data: null, error: { message: '<b>timeout</b>' } }) }); c2.SchoolTasks.dAt = 1; await c2.SchoolTasks.load();
+    const h2 = c2.SchoolTasks.rpSec(P); ok(/불러오지 못했어요/.test(h2) && !/<b>timeout/.test(h2) && /&lt;b&gt;timeout/.test(h2), '과제를 못 읽으면 알림 (오류 글은 글자로만)');
+    ok(c2.SchoolTasks.csvRows(P).some(r => /불러오지 못했어요/.test(r[1] || '')), '엑셀에도 못 읽었다고 적음');
+
+    const T = [task({ id: 1, title: '<i>안</i>', starts_on: ymd(dayOff(-5)), due_on: ymd(dayOff(-2)), need: 1 }),
+      task({ id: 2, title: '경계', starts_on: ymd(dayOff(-15)), due_on: ymd(dayOff(-10)), need: 2, depts: ['경제학과'] }),
+      task({ id: 3, title: '앞에 끝남', starts_on: ymd(dayOff(-20)), due_on: ymd(dayOff(-11)) }),
+      task({ id: 4, title: '뒤에 시작', starts_on: ymd(dayOff(0)), due_on: ymd(dayOff(3)) })];
+    const c = mk({ students: [stu('a', '가', '경영학과'), stu('b', '나', '경영학과'), stu('c', '다', '경제학과')] }), S = c.SchoolTasks;
+    S.dAt = 1; S.list = T.slice();
+    ok(S.rpTasks(P).map(t => t.id).join() === '2,1', `보고서 기간과 하루라도 겹치는 과제만 (마감일 끝 = 기간 첫날 0시면 뺌, 기간 끝 0시에 시작하면 뺌) — ${S.rpTasks(P).map(t => t.id).join()}`);
+    S.recBusy = true; const hb = S.rpSec(P);
+    ok(/진행을 세는 중/.test(hb) && /<td class="r">…<\/td>/.test(hb) && c.sb.calls.filter(q => q.table === 'interview_records').length === 0, '기록을 읽는 중이면 "세는 중" (두 번 읽지 않음)');
+    ok(c.SchoolTasks.csvRows(P).some(r => /아직 다 세지 못했어요/.test(r[1] || '')), '세는 중에 엑셀을 받으면 "아직 다 세지 못했어요"');
+    S.recBusy = false; S.recs = { a: [{ created_at: at(-3), purpose: 'major', score: 80 }], c: [{ created_at: at(-30), purpose: 'major' }] };
+    { const L = S.list.map(t => c.TaskCalc.span(t)); S.recKey = Math.min(...L.map(x => x.s)) + '~' + Math.max(...L.map(x => x.e)); }
+    const h = S.rpSec(P);
+    ok(!/<i>안<\/i>/.test(h) && /&lt;i&gt;안/.test(h), '과제 이름의 HTML은 글자로만');
+    ok(/낸 과제<\/span><b>2개/.test(h) && /과제를 받은 학생<\/span><b>3명/.test(h), `숫자 카드: 과제 2개 · 받은 학생 3명 (겹친 학생은 한 번만)`);
+    ok(/평균 완료율<\/span><b>17%/.test(h), '평균 완료율 = 과제마다 다 한 비율의 평균 (33%·0% → 17%)');
+    ok(/아직 0회<\/span><b>2명/.test(h), '아직 0회 = 시작한 과제를 받고 어느 과제도 안 한 학생 (나·다 → 2명)');
+    ok(/1명<\/td><td class="r"><b>33%/.test(h) && /0명<\/td><td class="r"><b>0%/.test(h), '과제별 줄: 다 한 학생·완료율');
+    ok(c.sb.calls.filter(q => q.table === 'interview_records').length === 0, '이미 받은 기록이면 다시 읽지 않음');
+    const rows = S.csvRows(P), head = rows.findIndex(r => r[0] === '과제' && r[11] === '완료율(%)');
+    ok(head > 0 && rows[head + 1][0] === '경계' && rows[head + 2][0] === '<i>안</i>' && rows[head + 2][7] === 3 && rows[head + 2][8] === 1 && rows[head + 2][11] === 33, '엑셀: 과제별 줄 (대상·다 함·완료율, 시작일 순)');
+    ok(rows.some(r => r[0] === '평균 완료율(%)' && r[1] === 17) && rows.some(r => r[0] === '아직 0회 학생' && r[1] === 2), '엑셀: 합계 줄');
+    const ce = mk({ students: [stu('a', '가', '경영학과')] }); ce.SchoolTasks.dAt = 1; ce.SchoolTasks.list = [T[0]]; ce.SchoolTasks.recErr = 'net';
+    const he = ce.SchoolTasks.rpSec(P); ok(/진행을 세지 못했어요/.test(he) && /<td class="r">–<\/td>/.test(he) && ce.sb.calls.length === 0, '기록을 못 읽었으면 알림·"–" (보고서를 그릴 때마다 다시 읽지 않음)');
+    ok(ce.SchoolTasks.csvRows(P).some(r => /불러오지 못했어요 \(net\)/.test(r[1] || '')), '엑셀에도 못 읽었다고 적음');
+    const cp = mk({ students: [stu('a', '가', '경영학과')] }); cp.SchoolTasks.dAt = 1; cp.SchoolTasks.list = [T[0]]; cp.SchoolTasks.err = '일부 과제만 불러왔어요'; cp.SchoolTasks.recs = {}; cp.SchoolTasks.recKey = 'x';
+    ok(/일부 과제만 불러왔어요\. 숫자가 실제보다 적을 수 있어요/.test(cp.SchoolTasks.rpSec(P)), '과제를 일부만 받았으면 알림');
+    const cu = mk({ students: [stu('a', '가', '경영학과')] }); cu.SchoolTasks.dAt = 1; cu.SchoolTasks.list = [T[0]]; cu.SchoolTasks.recs = {}; cu.SchoolTasks.recKey = 'x';
+    cu.state.currentUser = { id: 'other', role: 'staff', name: '다른 사람', dept: '' }; const hu = cu.SchoolTasks.rpSec(P);
+    ok(/불러오는 중/.test(hu) && cu.SchoolTasks.recs === null, '계정이 바뀐 뒤 보고서를 열면 앞 사람 과제·기록을 쓰지 않고 다시 읽음');
+    const has = s => APP.includes(s);
+    ok(has("${(()=>{ try{ return SchoolTasks.rpSec(P); }catch(e){ console.warn('[연습 과제]', e); return ''; } })()}") && has("try{ SchoolTasks.csvRows(P).forEach(r=>rows.push(r)); }catch(e){ console.warn('[연습 과제]', e); }"), '보고서·엑셀에 붙인 줄은 try로 감쌈 (실패해도 보고서는 그대로)');
+  }
+
+  console.log('[9] 과제 틀 · 이 과제 다시 내기 (2026-12-07 DEV-04 2단계)');
+  { const c = mk(), S = c.SchoolTasks; S.dAt = 1; S.list = []; S.recs = {}; S.recKey = 'none';
+    S.useTpl('m2'); ok(S.form === null, '양식이 없을 때 틀을 눌러도 멈추지 않음');
+    S.newForm(null); const fh = S.view(); ok((fh.match(/data-spttpl=/g) || []).length === S.TPL.length, '새 과제 양식에 과제 틀 버튼');
+    const s0 = S.form.s; S.useTpl('m2');
+    ok(S.form.title === '전공·경험 면접 2회 (2주)' && S.form.kind === 'major' && S.form.need === 2 && S.form.s === s0 && S.form.e === (() => { const x = c.TaskCalc.day(s0); x.setDate(x.getDate() + 13); return ymd(x); })(),`틀: 이름·종류·횟수·마감일(시작일 + 13일)을 채움 — ${S.form.s}~${S.form.e}`);
+    S.form.s = '2026-03-30'; S.useTpl('w3'); ok(S.form.title === '이번 주 아무 면접 3회' && S.form.e === '2026-04-05' && S.form.kind === 'any', '다른 틀을 누르면 틀 이름은 바꾸고, 시작일을 그대로 두고 마감일만 (달이 바뀌어도)');
+    S.form.title = '우리 과 과제'; S.form.co = '한국전력공사'; S.form.depts = ['경영학과']; S.form.memo = '화이팅'; S.useTpl('j1');
+    ok(S.form.title === '우리 과 과제' && S.form.kind === 'job' && S.form.depts.join() === '경영학과' && S.form.memo === '화이팅', '직접 적은 이름·대상 학과·한마디는 지우지 않음');
+    S.useTpl('r8'); ok(S.form.co === '' && S.form.need === 8, '기관 맞춤이 아닌 틀로 바꾸면 기관 칸을 비움');
+    S.form.s = ''; S.useTpl('w3'); ok(S.form.s === TODAY, '시작일이 비어 있으면 오늘부터');
+    const before = JSON.stringify(S.form); S.useTpl('없는틀'); ok(JSON.stringify(S.form) === before, '없는 틀이면 그대로');
+    ok(c.School.can('manage') && !S.check(Object.assign({}, S.form, { depts: null }), true), '틀로 채운 양식은 그대로 저장 확인을 통과');
+    const t = task({ id: 5, title: '지난 과제', kind: 'job', company_id: 'kepco', company_name: '한국전력공사', need: 2, starts_on: ymd(dayOff(-10)), due_on: ymd(dayOff(-4)), memo: '한마디', depts: ['경영학과', '경제학과'], active: false });
+    S.list = [t]; S.newForm(t, true);
+    ok(S.form.id === null && S.form.title === '지난 과제' && S.form.kind === 'job' && S.form.co === '한국전력공사' && S.form.need === 2 && S.form.memo === '한마디', '다시 내기: 같은 내용 · 새 과제(id 없음)');
+    ok(S.form.s === TODAY && S.form.e === ymd(dayOff(6)) && S.form.depts.join() === '경영학과,경제학과', '다시 내기: 오늘부터 같은 길이(7일) · 대상 학과 그대로');
+    const fa = S.view(); ok(/새 연습 과제/.test(fa) && /data-spttpl=/.test(fa) && /과제 내기/.test(fa), '다시 내기 양식은 새 과제로 보임 (고치기 아님)');
+    S.newForm(t); ok(S.form.id === 5 && S.form.s === t.starts_on && !/data-spttpl=/.test(S.view()), '고치기는 예전 그대로 (날짜 그대로 · 틀 버튼 없음)');
+    S.form = null; S.sel = 5; ok(/data-sptagain/.test(S.view()), '상세에 "이 과제 다시 내기" 버튼');
+    const d = mk({ role: 'dept' }), Sd = d.SchoolTasks; d.School.depts = () => [['경영대학', '경영학과']]; Sd.dAt = 1; Sd.list = [];
+    Sd.newForm(t, true); ok(Sd.form.depts.join() === '경영학과', '학과 담당이 다시 내면 맡은 학과만 남김');
+    Sd.newForm(task({ depts: null }), true); ok(Array.isArray(Sd.form.depts) && Sd.form.depts.length === 0 && /학과를 하나 이상/.test(Sd.check(Sd.form, false)), "학과 담당이 '모든 학생' 과제를 다시 내면 학과를 다시 고르게 함");
+    Sd.sel = 5; Sd.form = null; Sd.list = [task({ id: 5, created_by: 'other' })]; Sd.recs = {}; Sd.recKey = 'x'; const dd = Sd.view();
+    ok(/data-sptagain/.test(dd) && !/data-sptedit/.test(dd), '남이 낸 과제도 다시 내기는 됨 (고치기는 안 됨)');
   }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });

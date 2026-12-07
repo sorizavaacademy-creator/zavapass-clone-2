@@ -808,6 +808,7 @@ const School = {
       </div>
       <section class="rp-sec"><h2>많이 연습한 기업·기관 TOP 10</h2>${coRows.length ? `<table class="rp-t"><thead><tr><th class="r" style="width:36px">순위</th><th>기업·기관</th><th class="r">횟수</th><th class="r">학생</th><th class="r">평균 점수</th></tr></thead><tbody>${coRows.map(([k, o], i)=>`<tr><td class="r">${i + 1}</td><td>${esc(k)}</td><td class="r">${o.n}</td><td class="r">${o.u.size}</td><td class="r">${A.avgF(o.sc) != null ? A.avgF(o.sc) + '점' : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="rp-empty">기업·직무 맞춤 면접 기록이 없어요.</p>'}</section>
       ${(()=>{ try{ return SchoolGrowth.rpSec(P, B); }catch(e){ console.warn('[역량별 성장]', e); return ''; } })()}
+      ${(()=>{ try{ return SchoolTasks.rpSec(P); }catch(e){ console.warn('[연습 과제]', e); return ''; } })()}
       ${this.rpDebate(A, B)}
       <footer class="rp-foot">학생 계정의 연습만 셌어요 (관리자·교직원·학과 담당 연습 제외). 위 숫자(연습 횟수·평균 점수 등)는 AI 모의면접 기준이고, 토론·토의·발표 연습은 따로 셌어요. 점수는 AI 채점 100점 기준이고, 점수가 나오지 않은 연습은 평균에서 빠져요. 이용률 = 연습한 학생 ÷ 기간 끝까지 가입한 학생.</footer>
     </article>`;
@@ -867,6 +868,7 @@ const School = {
       rows.push([], ['항목', '평균(5점 만점)']); this.DAX.forEach(([k, l])=>{ if(D.axes[k] != null) rows.push([l, D.axes[k]]); });
       rows.push([], ['기관 주제', '횟수', '학생']); Object.entries(D.orgs).sort((a, b)=>b[1].n - a[1].n).forEach(([k, o])=>rows.push([k, o.n, o.u.size])); }
     try{ SchoolGrowth.csvRows(P).forEach(r=>rows.push(r)); }catch(e){ console.warn('[역량별 성장]', e); }   // 2026-12-03
+    try{ SchoolTasks.csvRows(P).forEach(r=>rows.push(r)); }catch(e){ console.warn('[연습 과제]', e); }   // 2026-12-07 DEV-04 2단계
     downloadCsv(`AI모의면접_보고서_${P.label.replace(/[^\w가-힣]+/g, '_')}.csv`, rows);
   },
   bind(main){
@@ -1917,7 +1919,14 @@ const SchoolTasks = {
   isMissing(e){ const c = e && e.code, m = String((e && e.message) || ''); return c === '42P01' || c === 'PGRST205' || /relation "?(public\.)?practice_tasks"? does not exist|Could not find the table '?public\.practice_tasks/i.test(m); },
   uid(){ return (state.currentUser && state.currentUser.id) || ''; },
   canEdit(t){ return School.can('manage') || (!!t.created_by && t.created_by === this.uid()); },
-  repaint(){ try{ if(School.d && !School.sel && state.adminView === 'sch-tasks' && School.view === 'tasks') School.render(); }catch(e){ console.warn('[연습 과제]', e); } },
+  repaint(){ try{ if(School.d && !School.sel && ((state.adminView === 'sch-tasks' && School.view === 'tasks') || (state.adminView === 'sch-report' && School.view === 'report'))) School.render(); }catch(e){ console.warn('[연습 과제]', e); } },   // 2026-12-07 보고서의 '연습 과제' 절도 다 읽으면 다시 그림
+  /** 학교 관리 자료를 새로 읽었거나 계정이 바뀌었으면 과제를 처음부터 (목록 화면·보고서 절이 같이 씀) */
+  sync(){
+    const S = School;
+    if(S.d && this.dAt !== S.d.at){ this.dAt = S.d.at; this.reset(); }   // 학교 관리 자료를 새로 읽으면(새로 고침·테스트 계정 빼기) 과제도 다시
+    // 2026-12-07 같은 창에서 로그아웃 → 다른 교직원 로그인: 앞 사람이 열어 둔 과제 상세·쓰던 양식·받아 둔 기록이 그대로 남던 것 (실제 계정 크롬 확인에서 찾음)
+    if(this.forUid !== this.uid()){ this.forUid = this.uid(); this.reset(); this.sel = null; this.form = null; this.saving = false; this.tab = 'on'; this.fdept = ''; this.stab = 'zero'; this.more = false; this.coList = null; }
+  },
   reset(){ this.list = null; this.err = ''; this.missing = false; this.recs = null; this.recKey = ''; this.recErr = ''; this.recPartial = false; },
   async load(){
     if(this.loading) return; this.loading = true; const me = this.uid();   // 2026-12-07 읽는 사이 계정이 바뀌면 앞 사람 결과는 버림
@@ -1958,9 +1967,7 @@ const SchoolTasks = {
     : this.recPartial ? '<p class="schl-warn spt-warn">연습 기록을 일부만 받아 숫자가 실제보다 적을 수 있어요. <button type="button" class="schl-btn ghost sm" data-sptrecretry>다시 불러오기</button></p>' : ''; },
   view(){
     const S = School, E = s=>this.E(s);
-    if(S.d && this.dAt !== S.d.at){ this.dAt = S.d.at; this.reset(); }   // 학교 관리 자료를 새로 읽으면(새로 고침·테스트 계정 빼기) 과제도 다시
-    // 2026-12-07 같은 창에서 로그아웃 → 다른 교직원 로그인: 앞 사람이 열어 둔 과제 상세·쓰던 양식·받아 둔 기록이 그대로 남던 것 (실제 계정 크롬 확인에서 찾음)
-    if(this.forUid !== this.uid()){ this.forUid = this.uid(); this.reset(); this.sel = null; this.form = null; this.saving = false; this.tab = 'on'; this.fdept = ''; this.stab = 'zero'; this.more = false; this.coList = null; }
+    this.sync();   // 2026-12-07 보고서 절도 같이 쓰도록 sync()로 옮김
     const ph = S.ph('학생들에게 연습 과제를 내고 확인해요', '과제를 낸 뒤 학생이 한 면접 연습이 저절로 세어져요. 학생이 따로 제출할 것은 없어요.', "School.open('overview')");
     if(this.missing) return ph + '<section class="schl-card"><p class="schl-empty">연습 과제 기능이 아직 준비되지 않았어요. (DB에 연습 과제 표가 없어요 — 관리자에게 알려 주세요)</p></section>';
     if(!this.list && this.err) return ph + `<p class="schl-warn spt-warn">연습 과제를 불러오지 못했어요 (${E(this.err)}). <button type="button" class="schl-btn ghost sm" data-sptretry>다시 불러오기</button></p>`;
@@ -1993,7 +2000,7 @@ const SchoolTasks = {
   detailHtml(t){
     const S = School, E = s=>this.E(s), today = TaskCalc.ymd(), [tc, tl] = this.stTxt(t, today), lf = TaskCalc.left(t, today), P = this.recs && !this.recBusy ? this.prog(t) : null, mine = this.canEdit(t);
     let h = `<div class="spt-dh"><button type="button" class="schl-link spt-back" data-sptback>← 연습 과제</button><h2>${E(t.title)}</h2><p>${E(TaskCalc.what(t))} ${t.need}회 · ${E(this.whoTxt(t))} · ${E(TaskCalc.dateK(t.starts_on))} ~ ${E(TaskCalc.dateK(t.due_on))} · <span class="spt-tag ${tc}">${tl}</span>${tc === 'on' || tc === 'near' ? ` <b>${lf === 0 ? '오늘 마감' : `${lf}일 남음`}</b>` : ''}</p>${t.memo ? `<p class="spt-memo">“${E(t.memo)}”</p>` : ''}</div>`   // 제목 칸은 .schl-head 밖에 (첫 칸이 숨겨지므로)
-      + `<div class="schl-head"><div></div><div class="schl-headr">${mine ? '<button type="button" class="schl-btn ghost" data-sptedit>고치기</button>' : ''}<button type="button" class="schl-btn ghost" data-sptcsv${P ? '' : ' disabled'}>엑셀로 내려받기</button>${mine ? `<button type="button" class="schl-btn ghost" data-sptact${this.saving ? ' disabled' : ''}>${t.active ? '과제 닫기' : '다시 열기'}</button>` : ''}</div></div>` + this.recNote();
+      + `<div class="schl-head"><div></div><div class="schl-headr">${mine ? '<button type="button" class="schl-btn ghost" data-sptedit>고치기</button>' : ''}<button type="button" class="schl-btn ghost" data-sptagain title="같은 내용으로 오늘부터 새 과제를 내요">이 과제 다시 내기</button><button type="button" class="schl-btn ghost" data-sptcsv${P ? '' : ' disabled'}>엑셀로 내려받기</button>${mine ? `<button type="button" class="schl-btn ghost" data-sptact${this.saving ? ' disabled' : ''}>${t.active ? '과제 닫기' : '다시 열기'}</button>` : ''}</div></div>` + this.recNote();
     if(!P) return h + `<section class="schl-card"><p class="schl-empty">${this.recErr ? '진행을 세지 못했어요.' : '학생 연습 기록을 세는 중…'}</p></section>`;
     if(!P.n) return h + `<section class="schl-card"><p class="schl-empty">대상 학생이 없어요. ${t.depts ? '이 학과에 학과를 입력한 학생이 없거나, 맡은 학과 밖이에요.' : ''}</p></section>`;
     const pc = a=>Math.round(a / P.n * 100);
@@ -2008,11 +2015,21 @@ const SchoolTasks = {
     return h + `<p class="schl-dim spt-foot">세는 기준: ${E(TaskCalc.dateK(t.starts_on))} 0시부터 ${E(TaskCalc.dateK(t.due_on))} 끝까지 학생이 한 ${t.kind === 'any' ? '면접 연습(복습 면접 빼고)' : E(TaskCalc.what(t))}. 학생마다 ${t.need}회까지만 세요.</p>`;
   },
   /* ── 새 과제 · 고치기 ── */
-  newForm(t){
+  newForm(t, again){
     const d = new Date(), e = new Date(); e.setDate(e.getDate() + 7);
     this.form = t ? { id: t.id, title: t.title || '', kind: t.kind || 'any', co: t.company_name || '', need: t.need || 1, s: t.starts_on, e: t.due_on, depts: t.depts && t.depts.length ? t.depts.slice() : null, memo: t.memo || '', msg: '' }
       : { id: null, title: '', kind: 'any', co: '', need: 3, s: TaskCalc.ymd(d), e: TaskCalc.ymd(e), depts: School.can('manage') ? null : [], memo: '', msg: '' };
+    if(t && again){ const f = this.form, n = Math.max(0, Math.round((TaskCalc.day(t.due_on) - TaskCalc.day(t.starts_on)) / 86400000)), x = new Date(d); x.setDate(x.getDate() + n);   // 2026-12-07 DEV-04 2단계 '이 과제 다시 내기': 같은 내용 · 오늘부터 같은 길이 · 새 과제
+      f.id = null; f.s = TaskCalc.ymd(d); f.e = TaskCalc.ymd(x); if(!School.can('manage')){ const mine = School.depts().map(y=>y[1]); f.depts = (f.depts || []).filter(y=>mine.includes(y)); } }   // 학과 담당은 맡은 학과만 남김 (모든 학생 과제는 학과를 다시 고름)
     if(!this.coList) this.loadCo();
+  },
+  /** 2026-12-07 DEV-04 2단계 과제 틀: 누르면 이름·종류·횟수·마감일을 채움 (대상 학과·한마디는 그대로) */
+  TPL:[{ k:'w3', l:'이번 주 아무 면접 3회', kind:'any', need:3, days:6 }, { k:'m2', l:'전공·경험 면접 2회 (2주)', kind:'major', need:2, days:13 }, { k:'j1', l:'기관 맞춤 면접 1회 (1주)', kind:'job', need:1, days:6 }, { k:'r8', l:'한 달 꾸준히 8회', kind:'any', need:8, days:27 }],
+  useTpl(k){
+    const f = this.form, t = this.TPL.find(x=>x.k === k); if(!f || !t) return;
+    this.grab(); const s = TaskCalc.day(f.s) || TaskCalc.day(TaskCalc.ymd()), e = new Date(s); e.setDate(e.getDate() + t.days);
+    if(!String(f.title || '').trim() || this.TPL.some(x=>x.l === f.title)) f.title = t.l;   // 직접 적은 이름은 지우지 않음
+    f.kind = t.kind; if(t.kind !== 'job') f.co = ''; f.need = t.need; f.s = TaskCalc.ymd(s); f.e = TaskCalc.ymd(e); f.msg = '';
   },
   loadCo(){ try{ Promise.resolve(CompanyData.list()).then(l=>{ this.coList = l || []; if(this.form && this.form.kind === 'job') this.repaintForm(); }, ()=>{ this.coList = []; }); }catch(_){ this.coList = []; } },
   repaintForm(){ this.grab(); this.repaint(); },
@@ -2020,6 +2037,7 @@ const SchoolTasks = {
   formHtml(){
     const f = this.form, E = s=>this.E(s), all = School.can('manage'), ds = School.depts(), n = this.targetN(f.depts);
     return `<section class="schl-card spt-form" aria-label="${f.id ? '과제 고치기' : '새 연습 과제'}"><h3>${f.id ? '과제 고치기' : '새 연습 과제'}</h3><p class="schl-dim">학생 홈에 과제 카드로 보여요. 진행은 학생의 면접 기록으로 저절로 세어져요.</p>
+      ${f.id ? '' : `<div class="spt-f"><span>자주 쓰는 과제 틀 <small>(누르면 아래 칸을 채워요 · 고쳐 써도 돼요)</small></span><div class="spt-chips" role="group" aria-label="과제 틀">${this.TPL.map(t=>`<button type="button" class="spt-chip" data-spttpl="${t.k}">${E(t.l)}</button>`).join('')}</div></div>`}
       <label class="spt-f"><span>과제 이름</span><input id="spt-title" maxlength="60" value="${E(f.title)}" placeholder="예: 공기업 면접 대비 3회"></label>
       <div class="spt-f"><span>어떤 연습을 하나요?</span><div class="spt-chips" role="radiogroup" aria-label="연습 종류">${Object.entries(TaskCalc.KIND).map(([k, l])=>`<button type="button" role="radio" class="spt-chip" data-sptkind="${k}" aria-checked="${f.kind === k}">${k === 'any' ? '아무 면접이나' : l}</button>`).join('')}</div>
         ${f.kind === 'job' ? `<input id="spt-co" list="spt-colist" value="${E(f.co)}" placeholder="기관 이름 (비우면 학생이 골라요)" autocomplete="off" aria-label="기관"><datalist id="spt-colist">${(this.coList || []).map(c=>`<option value="${E(c.name)}"></option>`).join('')}</datalist>` : ''}
@@ -2082,6 +2100,47 @@ const SchoolTasks = {
     P.rows.slice().sort((a, b)=>b.n - a.n || String(a.p.dept || '').localeCompare(String(b.p.dept || ''), 'ko')).forEach(x=>rows.push([x.p.name || '', x.p.dept || '', x.n, x.n >= t.need ? '다 함' : x.n ? '하는 중' : '0회', x.last ? String(x.last.created_at).slice(0, 10) : '', x.sc.length ? Math.round(x.sc.reduce((s, v)=>s + v, 0) / x.sc.length) : '']));
     downloadCsv(`연습과제_${String(t.title).replace(/[^\w가-힣]+/g, '_')}_${TaskCalc.ymd()}.csv`, rows);
   },
+  /* ── 2026-12-07 DEV-04 2단계 이용 보고서의 '연습 과제' 절 — 보고서 기간과 하루라도 겹치는 과제, 다 했는지는 과제 기간 기준 (DB 변경 없음) ── */
+  rpTasks(P){ const s = P.s.getTime(), e = P.e.getTime(); return (this.list || []).filter(t=>{ const sp = TaskCalc.span(t); return !!sp && sp.s < e && sp.e > s; }).sort((a, b)=>a.starts_on < b.starts_on ? -1 : a.starts_on > b.starts_on ? 1 : (a.id || 0) - (b.id || 0)); },
+  /** 보고서 기간 과제들의 합계: 받은 학생 · 평균 완료율 · 시작한 과제를 받고 아직 0회인 학생 */
+  rpCalc(L, today){
+    const G = L.map(t=>({ t, P: this.prog(t) })), got = new Set(), zero = new Map();
+    G.forEach(({ t, P })=>{ P.rows.forEach(x=>{ got.add(x.p.id); if(t.starts_on > today) return; zero.set(x.p.id, (zero.has(x.p.id) ? zero.get(x.p.id) : true) && !x.n); }); });
+    const has = G.filter(g=>g.P.n);
+    return { G, got: got.size, zero: [...zero.values()].filter(Boolean).length, avg: has.length ? Math.round(has.reduce((s, g)=>s + g.P.pct, 0) / has.length) : null };
+  },
+  rpSec(P){
+    this.sync();
+    if(this.missing) return '';   // 표가 없으면(047 실행 전) 보고서는 예전 그대로
+    const S = School, E = s=>this.E(s), head = '<section class="rp-sec" id="rp-tasks"><h2>연습 과제</h2>';
+    if(!this.list && this.err) return head + `<p class="rp-note">연습 과제를 불러오지 못했어요 (${E(this.err)}). 학교 관리 › 연습 과제에서 다시 불러온 뒤 보고서를 다시 열어 주세요.</p></section>`;
+    if(!this.list){ if(!this.loading) this.load(); return head + '<p class="rp-empty">연습 과제를 불러오는 중…</p></section>'; }
+    const L = this.rpTasks(P), today = TaskCalc.ymd(), warn = this.err ? `<p class="rp-note">${E(this.err)}. 숫자가 실제보다 적을 수 있어요.</p>` : '';
+    if(!L.length) return head + warn + '<p class="rp-empty">이 기간에 진행한 연습 과제가 없어요.</p></section>';
+    if(!this.recErr && !this.recBusy) this.loadRecs();
+    const ready = !!this.recs && !this.recBusy, R = ready ? this.rpCalc(L, today) : null, on = L.filter(t=>TaskCalc.stateOf(t, today) === 'on').length;
+    const kpi = (l, v, s)=>`<div class="rp-kpi"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
+    const note = this.recErr ? `<p class="rp-note">학생 연습 기록을 불러오지 못해 진행을 세지 못했어요 (${E(this.recErr)}). 학교 관리 › 연습 과제에서 다시 불러온 뒤 보고서를 다시 열어 주세요.</p>` : this.recPartial ? '<p class="rp-note">연습 기록을 일부만 받아 숫자가 실제보다 적을 수 있어요.</p>' : '';
+    const cell = g=>g ? [`<td class="r">${g.n}명</td>`, `<td class="r">${g.done.length}명</td>`, `<td class="r"><b>${g.n ? g.pct + '%' : '–'}</b></td>`] : [0, 1, 2].map(()=>`<td class="r">${this.recErr ? '–' : '…'}</td>`);
+    const rows = L.map((t, i)=>{ const g = R ? R.G[i].P : null; return `<tr><td><b>${E(t.title)}</b><br><small>${E(TaskCalc.what(t))} ${t.need}회</small></td><td>${E(this.whoTxt(t))}</td><td>${E(t.starts_on.slice(5).replace('-', '.'))} ~ ${E(t.due_on.slice(5).replace('-', '.'))}</td><td>${E(this.stTxt(t, today)[1])}</td>${cell(g).join('')}</tr>`; }).join('');
+    return head + warn + note
+      + (R ? `<div class="rp-sum"><p>이 기간 연습 과제 <b>${L.length}개</b>를 학생 <b>${R.got}명</b>에게 냈고${R.avg != null ? `, 과제마다 평균 <b>${R.avg}%</b>의 학생이 다 했어요` : ''}.${R.zero ? ` 시작한 과제를 받고 아직 한 번도 연습하지 않은 학생은 <b>${R.zero}명</b>이에요.` : ''}</p></div>` : '')
+      + `<div class="rp-kpis">${kpi('낸 과제', `${L.length}개`, on ? `지금 진행 중 ${on}개` : '')}${kpi('과제를 받은 학생', R ? `${R.got}명` : '–', R && S.d ? `학생 ${S.d.students.length}명 중` : '')}${kpi('평균 완료율', R && R.avg != null ? `${R.avg}%` : '–', '과제마다 다 한 학생 비율의 평균')}${kpi('아직 0회', R ? `${R.zero}명` : '–', '시작한 과제를 받고 한 번도 안 한 학생')}</div>`
+      + `<h3 class="rp-h3">과제별 진행</h3><table class="rp-t"><thead><tr><th>과제</th><th>대상</th><th>기간</th><th>상태</th><th class="r">대상 학생</th><th class="r">다 한 학생</th><th class="r">완료율</th></tr></thead><tbody>${rows}</tbody></table>`
+      + `<p class="rp-empty">${ready ? '' : this.recErr ? '' : '진행을 세는 중… '}기준: 보고서 기간과 하루라도 겹치는 과제를 실었어요. 다 했는지는 과제 기간(시작일 0시 ~ 마감일 끝) 안에 한 연습 횟수로 셌어요(복습 면접 빼고). 대상 학생은 지금 학교 관리에 보이는 학생이에요.</p></section>`;
+  },
+  csvRows(P){
+    this.sync(); if(this.missing) return [];
+    const out = [[], ['연습 과제 (보고서 기간과 겹치는 과제 · 다 했는지는 과제 기간 기준)']];
+    if(!this.list){ out.push(['연습 과제', this.err ? `불러오지 못했어요 (${this.err})` : '아직 다 불러오지 못했어요. 화면에 연습 과제 절이 다 보인 뒤 다시 내려받아 주세요.']); return out; }
+    const L = this.rpTasks(P), today = TaskCalc.ymd(); if(!L.length){ out.push(['이 기간에 진행한 연습 과제가 없어요']); return out; }
+    const ready = !!this.recs && !this.recBusy && !this.recErr, R = ready ? this.rpCalc(L, today) : null;
+    if(!ready) out.push(['진행', this.recErr ? `학생 연습 기록을 불러오지 못했어요 (${this.recErr})` : '아직 다 세지 못했어요. 화면에 연습 과제 절이 다 보인 뒤 다시 내려받아 주세요.']);
+    else out.push(['낸 과제', L.length], ['과제를 받은 학생', R.got], ['평균 완료율(%)', R.avg == null ? '' : R.avg], ['아직 0회 학생', R.zero]);
+    out.push([], ['과제', '종류', '횟수', '대상', '시작일', '마감일', '상태', '대상 학생', '다 한 학생', '하는 중', '아직 0회', '완료율(%)']);
+    L.forEach((t, i)=>{ const g = R ? R.G[i].P : null; out.push([t.title, TaskCalc.what(t), t.need, this.whoTxt(t), t.starts_on, t.due_on, this.stTxt(t, today)[1]].concat(g ? [g.n, g.done.length, g.doing.length, g.zero.length, g.n ? g.pct : ''] : ['', '', '', '', ''])); });
+    return out;
+  },
   async copyNames(t){
     const P = this.prog(t), cur = { zero: P.zero, doing: P.doing, done: P.done }[this.stab] || P.zero, txt = cur.map(x=>x.p.name || '').filter(Boolean).join(', ');
     if(!txt){ showToast('복사할 이름이 없어요.'); return; }
@@ -2102,6 +2161,8 @@ const SchoolTasks = {
     all('[data-sptact]', b=>b.onclick = ()=>{ const t = cur(); if(t) this.setActive(t); });
     all('[data-sptnew]', b=>b.onclick = ()=>{ this.newForm(null); School.render(); window.scrollTo(0, 0); });
     all('[data-sptedit]', b=>b.onclick = ()=>{ const t = cur(); if(t){ this.newForm(t); School.render(); window.scrollTo(0, 0); } });
+    all('[data-sptagain]', b=>b.onclick = ()=>{ const t = cur(); if(t){ this.newForm(t, true); School.render(); window.scrollTo(0, 0); } });   // 2026-12-07 DEV-04 2단계
+    all('[data-spttpl]', b=>b.onclick = ()=>{ this.useTpl(b.dataset.spttpl); School.render(); });
     all('[data-sptcancel]', b=>b.onclick = ()=>{ this.form = null; School.render(); });
     all('[data-sptsave]', b=>b.onclick = ()=>this.save());
     all('[data-sptkind]', b=>b.onclick = ()=>{ this.grab(); this.form.kind = b.dataset.sptkind; if(this.form.kind !== 'job') this.form.co = ''; School.render(); });

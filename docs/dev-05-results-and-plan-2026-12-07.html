@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DEV-05 개발 결과 및 향후 개발 계획 (2026-12-07)</title>
+<style>:root{--ink:#1d1d1f;--mute:#62646a;--line:#e3e1dc;--soft:#f6f5f2;--acc:#2f4a8a}
+*{box-sizing:border-box}body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.7 "Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;word-break:keep-all}
+main{max-width:920px;margin:32px auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:40px 48px}
+h1{font-size:28px;line-height:1.35;margin:0 0 8px}h2{font-size:21px;margin:40px 0 12px;padding-top:20px;border-top:1px solid var(--line)}h3{font-size:17px}
+p{margin:10px 0}.tw{overflow-x:auto;margin:14px 0}table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:var(--soft);font-weight:700;white-space:nowrap}
+code{font:13px/1.5 Consolas,"D2Coding",monospace;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;word-break:break-all}
+a{color:var(--acc)}ul,ol{padding-left:24px}li{margin:4px 0}ul.chk{list-style:none;padding-left:4px}ul.chk li.on span{color:#2e7d32}ul.chk li.off span{color:var(--mute)}
+.foot{color:var(--mute);font-size:13px;margin-top:36px;border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:640px){main{margin:0;border:0;border-radius:0;padding:24px 18px}h1{font-size:23px}table{font-size:13.5px}}
+@media print{body{background:#fff}main{border:0;margin:0;padding:0;max-width:none}h2{break-after:avoid}tr{break-inside:avoid}}</style></head><body><main>
+<h1>DEV-05 개발 결과 및 향후 개발 계획 (2026-12-07)</h1>
+<p>ZAVAPASS 클론2 기준. 공유용 문서: <a href="https://claude.ai/artifact/MVsjgqoLHKbSmhpBu28MeA">https://claude.ai/artifact/MVsjgqoLHKbSmhpBu28MeA</a> (같은 내용, 회사 계정 Claude에 있음 — 회사 계정으로 로그인한 브라우저에서 열림). 로그인 없이 보는 파일: <code>docs/dev-05-results-and-plan-2026-12-07.html</code></p>
+<h2>한눈에 보기</h2>
+<p>DEV-01~04는 모두 끝나 클론2(ZAVAPASS-clone-2)에 반영됐습니다. 12월 1~7일에 커밋 64개를 올렸고, 자동 시험 33개가 모두 통과합니다. DB 변경 8건(040~047)도 클론2에 적용했습니다.</p>
+<div class="tw"><table><thead><tr><th>과제</th><th>끝난 날</th><th>핵심 결과</th><th>자세한 문서</th></tr></thead><tbody><tr><td>DEV-01 AI 면접 질문 품질 개선</td><td>12월 2일</td><td>직무 맞춤 질문 40.9% → 100%, 전공 질문 새로 만듦(학과 묶음 23개·92문항), 같은 꼬리질문 반복 37% → 0%</td><td><code>docs/ai-question-quality-summary.md</code></td></tr><tr><td>DEV-02 기존 서비스 안정화</td><td>12월 2일 (12월 7일 보강)</td><td>오류 33건 수정, 서버 기록 점검, DB 정책 성능 경고 77건 → 0건</td><td><code>docs/dev-02-stability-2026-12-02.md</code>, <code>docs/server-log-check-2026-12-07.md</code></td></tr><tr><td>DEV-03 대학용 성과관리</td><td>12월 3일</td><td>학교 관리 '역량 성장', 학생 '역량 변화', 보고서 '역량별 성장'</td><td><code>docs/dev-03-competency-growth-2026-12-03.md</code></td></tr><tr><td>DEV-04 신규 기능 검토·개발</td><td>12월 7일</td><td>교직원 연습 과제와 학생 홈 과제 카드</td><td><code>docs/dev-04-practice-tasks-review-2026-12-07.md</code></td></tr></tbody></table></div>
+<p>모든 작업은 시험용 클론2에서 했습니다. 실제 학생이 쓰는 운영 ZAVAPASS의 DB에는 쓰지 않았습니다.</p>
+<h2>DEV-01 AI 면접 질문 품질 개선</h2>
+<p>학생에게 나가는 면접 질문이 지원 직무·전공·자기소개서에 맞게 바뀌었고, 부적절하거나 겹치는 질문이 걸러집니다. 코드로 할 수 있는 개선은 12월 2일에 마쳤습니다.</p>
+<div class="tw"><table><thead><tr><th>항목</th><th>고치기 전</th><th>고친 뒤</th></tr></thead><tbody><tr><td>지원 직무에 맞는 직무 질문 (회사 127곳 × 직무 4종)</td><td>40.9%</td><td>100%</td></tr><tr><td>학과에 맞춘 전공 질문</td><td>없음 (어느 학과든 같은 질문)</td><td>학과 묶음 23개 · 질문 92개</td></tr><tr><td>자기소개서의 가족·건강·병역 문장을 질문으로 만듦</td><td>걸러지지 않음</td><td>0건</td></tr><tr><td>자기소개서 머리말 형식(①·가.·[문항 1] 등) 나누기</td><td>36형식 중 8</td><td>36형식 모두</td></tr><tr><td>가정 질문(&quot;~하겠습니까?&quot;)에 겪은 일을 묻는 꼬리질문</td><td>22~38%</td><td>0%</td></tr><tr><td>엉뚱한 답에도 꼬리질문</td><td>48개 중 6개</td><td>0개</td></tr><tr><td>한 면접 안에서 같은 꼬리질문 반복</td><td>37%</td><td>0%</td></tr><tr><td>연속 면접에서 직전 면접과 겹친 질문</td><td>면접마다 1.4~2.1개</td><td>0개</td></tr><tr><td>금지 질문 규칙 (결혼 후 근무·가족 반대 등)</td><td>—</td><td>65개 추가</td></tr></tbody></table></div>
+<p>남은 일은 코드 밖에 있습니다. 새로 쓴 전공 질문 92개와 예시 답변 168개는 학과 교수나 현장 담당자의 검토가 필요합니다. AI가 실제로 질문을 만드는 단계의 확인은 보류 중입니다.</p>
+<h2>DEV-02 기존 서비스 안정화</h2>
+<p>기존 기능에서 오류 33건을 찾아 고쳤습니다. 서버·목소리·AI가 없거나 늦어도 면접이 끊기지 않고 이어집니다. 12월 7일에는 서버 기록을 점검해 반복 오류와 DB 경고를 더 정리했습니다.</p>
+<div class="tw"><table><thead><tr><th>영역</th><th>대표적으로 고친 것</th></tr></thead><tbody><tr><td>음성 인식</td><td>일부 브라우저(삼성 인터넷·웨일 등)에서 말한 답이 사라지던 것, 지난 답 끝 글자가 다음 답에 붙던 것, 답한 뒤에도 마이크가 켜져 있던 것</td></tr><tr><td>영상 면접관</td><td>영상 하나가 멈추면 면접 내내 사진만 보이던 것, 목소리가 멈추면 면접도 멈추던 것, 질문이 바뀔 때 입술이 두 겹으로 보이거나 머리가 툭 튀던 것</td></tr><tr><td>응답 속도</td><td>목소리 서버에 키가 없으면 문장마다 약 12초 침묵하던 것 → 몇 초 안에 브라우저 목소리로 넘어감, AI 꼬리질문이 실패해도 매번 최대 20초 기다리던 것</td></tr><tr><td>면접 기록</td><td>저장 응답을 놓치면 같은 기록이 두 번 생기던 것 → 한 번만 저장, 실패하면 기기에 보관했다가 다시 올림</td></tr><tr><td>관리자·학교 화면</td><td>학생이 1,000명을 넘으면 목록·통계가 일부만 보이던 것, 학교망에서 PDF 받기가 30초 기다린 뒤 실패하던 것</td></tr><tr><td>보안</td><td>학생이 자기 이용 기간·AI 횟수를 바꿀 수 있던 것, 학생이 권한 신청을 '승인됨'으로 넣을 수 있던 것</td></tr></tbody></table></div>
+<p>12월 7일 서버 기록 점검에서 더 고친 것입니다.</p>
+<ul><li>로그인이 끊긴 채 30초마다 오류(401)를 쌓던 접속 표시를 멈추게 했습니다.</li><li>로그인이 저절로 끊기면 &quot;로그인이 끊겼어요&quot; 띠와 &quot;다시 로그인&quot; 버튼을 띄웁니다.</li><li>저장 결과를 확인하지 않던 DB 쓰기 2곳, 1,000행에서 잘리던 관리자 읽기 2곳을 고쳤습니다.</li><li>DB 정책 성능 경고 77건(45 + 32)을 0건으로 줄였습니다. 정리 전과 뒤에 계정별로 볼 수 있는 자료가 같은지 확인했습니다.</li></ul>
+<h2>DEV-03 대학용 성과관리 — 역량 성장</h2>
+<p>대학이 학생들의 역량이 얼마나 자랐는지 볼 수 있게 됐습니다. 기간 안 첫 연습 1회와 마지막 연습 1회를 역량 7가지로 비교합니다. DB 변경 없이 기존 면접 기록으로 계산합니다.</p>
+<ul><li><b>학교 관리 › 역량 성장</b>: 학과별 성장, 많이 자란 학생·제자리인 학생·아직 비교할 수 없는 학생 이름 목록, 엑셀 내려받기</li><li><b>학생 상세 › 역량 변화</b>: 학생 한 명의 역량 7가지 처음과 최근 비교</li><li><b>이용 보고서 › 역량별 성장</b>: 대학에 내는 보고서에 들어가는 절</li></ul>
+<p>학과 담당은 맡은 학과 학생만 봅니다. 다른 학과 기록과 답변은 DB가 막는 것을 학과 담당 시험 계정으로 확인했습니다. 시험 46건이 모두 통과하고, 시험 계정은 확인 뒤 모두 지웠습니다.</p>
+<h2>DEV-04 신규 기능 — 교직원 연습 과제</h2>
+<p>교직원이 &quot;기관·직무 맞춤 면접 3회&quot; 같은 과제를 내면 학생 홈에 카드로 보입니다. 학생이 한 면접은 저절로 세어집니다. 신규 기능 후보 중에서 골라 시안·기술 검토 뒤 만들었고, 12월 7일 클론2에 적용했습니다.</p>
+<ul><li><b>교직원</b>: 학교 관리 › 연습 과제에서 과제 내기·고치기·닫기, 학생별 진행(다 함·하는 중·0회), 학과별 평균, 엑셀, 이름 복사</li><li><b>학과 담당</b>: 맡은 학과에만 과제를 냄. 다른 학과에 내거나 남이 낸 과제를 고치는 것은 DB가 막음</li><li><b>학생</b>: 홈 맨 위 과제 카드(몇 회 했는지·남은 날·'이어서 연습하기'). 학생이 따로 제출할 것은 없음</li><li><b>세는 기준</b>: 과제 기간 안의 면접 기록만 셈. 복습 면접은 빼고, 기관을 정한 과제는 그 기관 기록만 셈</li></ul>
+<p>확인한 것</p>
+<ul><li>DB 권한 시험 26건(학생·학과 담당·교직원·관리자·로그인 안 함)이 모두 기대대로 나왔습니다.</li><li>코드 시험 86건과 SQL 모양 시험 23건이 모두 통과합니다.</li><li>시험 교직원·학과 담당·학생 계정으로 크롬에서 확인했습니다. 그때 찾은 문제 1건(같은 창에서 계정이 바뀌면 앞 사람이 보던 과제가 남던 것)을 고쳤습니다.</li><li>시험 계정 5개와 시험 과제는 백업 뒤 지웠습니다.</li></ul>
+<h2>작업 방식과 품질 관리</h2>
+<p>기능마다 같은 순서로 만들고 확인했습니다. 운영 중인 프로그램이라, 고친 것이 실패할 때도 면접이 멈추지 않는 것을 먼저 봅니다.</p>
+<ol><li>시안과 기술 검토를 보여 드리고 방향을 정합니다(DEV-03·DEV-04).</li><li>기존 코드 방식에 맞춰 조금씩 고치고, 고친 곳마다 날짜와 이유를 남깁니다.</li><li>실패 상황 시험을 같이 만듭니다. 서버 없음·늦음·권한 없음·1,000행 넘음·두 번 누름 같은 경우를 일부러 만들어 봅니다. 고친 줄을 일부러 되돌렸을 때 시험이 잡는지도 확인합니다.</li><li>DB를 바꿀 때는 SQL 파일과 되돌리기 파일, 스스로 취소되는 권한 시험을 만듭니다. 실행은 담당자가 직접 합니다.</li><li>시험 계정으로 크롬에서 실제 화면을 확인합니다. 확인이 끝나면 백업하고, 지울 목록과 건수를 보여 드린 뒤 지웁니다.</li><li>전체 자동 시험 33개가 모두 통과해야 올립니다.</li></ol>
+<p>앱과 배포 도구는 운영 DB 주소가 보이면 연결과 배포를 멈춥니다. 그래서 클론2 작업이 실제 학생 자료에 닿지 않습니다.</p>
+<h2>향후 개발 계획</h2>
+<p>다음 개발은 현장 확인과 학교용 기능 확장이 중심입니다. 먼저 실제 기기와 화면에서 확인하고, 그다음 DEV-04 연습 과제를 넓힙니다. 서버 쪽 허점은 고치기 전에 방식을 정해야 합니다.</p>
+<div class="tw"><table><thead><tr><th>순서</th><th>할 일</th><th>왜</th><th>필요한 것</th></tr></thead><tbody><tr><td>1. 바로</td><td>휴대폰·아이폰·저사양 기기에서 면접 해 보기</td><td>소리 버튼, 아이폰 소리, 영상 5~6개 동시 재생은 PC 크롬으로 확인하지 못함</td><td>실제 기기, <code>docs/screen-check-guide.md</code> 순서</td></tr><tr><td>1. 바로</td><td>클론2 웹사이트 반영 방식 확인</td><td>12월 2일 기준으로 Vercel이 이 레포에 연결되지 않아, 올린 코드가 사이트에 자동으로 반영되지 않았음</td><td>Vercel 프로젝트 설정 확인</td></tr><tr><td>1. 바로</td><td>유출된 비밀번호 막기 켜기</td><td>Supabase 보안 경고에 남은 항목. 코드 변경 없음</td><td>대시보드에서 설정 1회</td></tr><tr><td>2. 다음</td><td>전공 질문 92개·예시 답변 168개 검토</td><td>DEV-01에서 새로 쓴 문장. 특히 간호·보건·의학</td><td>검토표 준비됨(<code>docs/review/전공질문_예시답변_검토표_2026-12-07.xlsx</code>) — 검토할 사람은 나중에 정함</td></tr><tr><td>2. 다음</td><td>연습 과제 2단계 — 과제에서 기관을 미리 골라 바로 면접 시작</td><td>학생이 기관을 다시 고르지 않아도 됨</td><td>면접 준비 흐름(잘 작동하는 핵심 기능)을 고쳐야 해서 먼저 승인</td></tr><tr><td>끝남 (12월 7일)</td><td>연습 과제 2단계 — 보고서에 과제 절, 자주 쓰는 과제 틀, 이 과제 다시 내기</td><td>학교가 과제 결과를 보고서에 쓰고, 과제를 빨리 냄</td><td>DB 변경 없음</td></tr><tr><td>2. 다음</td><td>연습 과제 2단계 남은 것 — 점수 기준 과제, 교직원이 답변에 한마디</td><td>학생에게 결과를 되돌려 줌</td><td>필요할 때 결정</td></tr><tr><td>보류 (12월 7일 결정)</td><td>서버 쪽 허점 고치기</td><td>AI 횟수·승인 확인이 실패하면 통과시킴, AI 켜고 끄기가 화면에서만 적용됨, 가입하면 바로 모든 분야가 열림</td><td>이번에는 하지 않음. 다시 꺼낼 때 운영 방식(승인제 여부 등) 결정</td></tr><tr><td>보류</td><td>AI 채점·AI 꼬리질문 실제 확인, 서버 목소리 연결</td><td>지금은 기기 안 채점·규칙 꼬리질문·브라우저 목소리로 대신 동작함</td><td>담당자 결정으로 보류 중</td></tr></tbody></table></div>
+<h2>결정이 필요한 것</h2>
+<p>다음 개발을 시작하려면 아래 네 가지를 정해야 했습니다. 12월 7일 세 가지를 정했습니다.</p>
+<ul class="chk"><li class="on"><span aria-hidden="true">✔</span> 연습 과제 2단계 후보 중 무엇부터 할지 → <b>보고서 절 + 과제 틀</b> (만듦, 아래)</li><li class="on"><span aria-hidden="true">✔</span> 서버 쪽 허점을 고칠지 → <b>이번에는 보류</b></li><li class="on"><span aria-hidden="true">✔</span> 전공 질문·예시 답변을 검토할 사람 → <b>검토표만 먼저 준비, 사람은 나중에</b></li><li class="off"><span aria-hidden="true">☐</span> 클론2 웹사이트를 어디에 어떻게 올릴지 (Vercel 연결 여부)</li></ul>
+<h2>결정 뒤 진행 (12월 7일)</h2>
+<p><b>1. 연습 과제 2단계 — 보고서 절 + 과제 틀 (만듦)</b></p>
+<ul><li><b>이용 보고서 › 연습 과제</b>: 보고서 기간과 겹치는 과제마다 대상 학생·다 한 학생·완료율을 보여 줍니다. 낸 과제 수, 과제를 받은 학생, 평균 완료율, 아직 0회인 학생 수도 함께 나옵니다. 엑셀에도 같은 내용이 들어갑니다.</li><li><b>자주 쓰는 과제 틀 4가지</b>: 새 과제 양식에서 누르면 이름·종류·횟수·마감일이 채워집니다. 직접 적은 이름과 대상 학과는 그대로 둡니다.</li><li><b>이 과제 다시 내기</b>: 지난 과제를 같은 내용으로, 오늘부터 같은 기간으로 다시 냅니다. 학과 담당은 맡은 학과에만 냅니다.</li><li>DB 변경은 없습니다. 연습 과제 시험은 86건에서 127건이 됐고, 가짜 자료로 크롬에서 확인했습니다(<code>docs/dev-04-practice-tasks-review-2026-12-07.md</code> 11절).</li></ul>
+<p><b>2. 서버 쪽 허점 — 보류</b></p>
+<p>이번에는 고치지 않습니다. 다시 꺼낼 때 가입 뒤 분야를 바로 열지 승인 뒤 열지부터 정합니다.</p>
+<p><b>3. 전공 질문·예시 답변 검토표 (준비됨)</b></p>
+<ul><li>파일: <code>docs/review/전공질문_예시답변_검토표_2026-12-07.xlsx</code></li><li>학과 묶음 23개 시트(질문 92개), 직군 질문 60개, 기존 질문 예시 16개로, 예시 답변 168개를 모두 실었습니다.</li><li>칸: 질문, 예시 답변, 좋은 이유, 판단(그대로·고침·뺌), 고친 문장, 의견</li><li>간호·보건·의학은 빨간 탭과 분홍 칸으로 표시해 꼼꼼히 보도록 했습니다.</li><li>앱 코드에서 원문을 그대로 꺼내 넣었고, 다시 열어 원문과 다른 곳이 0인 것을 확인했습니다.</li><li>학과에 보낼 때는 '안내' 시트와 그 학과 시트만 남겨 보내면 됩니다. 검토할 사람은 나중에 정합니다.</li></ul>
+<p class="foot">이 파일은 <code>docs/dev-05-results-and-plan-2026-12-07.md</code>에서 만들었습니다(내용 같음). 로그인 없이 어느 브라우저에서나 열리고, 인쇄·PDF 저장도 됩니다.</p>
+</main></body></html>
