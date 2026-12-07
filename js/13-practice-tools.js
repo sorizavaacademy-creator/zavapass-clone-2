@@ -1381,7 +1381,7 @@ const Debate = {
       </div>
       <label class="dbt-real"><input type="checkbox" id="dbt-real"${s.real !== false ? ' checked' : ''}><span><b>실전처럼 연습</b><small>진행자·상대 발언을 목소리로 읽어 주고, 말할 시간을 정해 둬요 (${s.kind === 'pt' ? '발표 2분 · 답변 1분' : '발언마다 1분'}). 시간이 끝나면 자동으로 넘어가요.</small></span></label>
       <p class="dbt-how">${how}</p>
-      ${note}
+      ${note}${this.topics.length ? '' : `<p class="dbt-note dbt-empty">아직 토론·발표 주제가 준비되지 않았어요. 주제가 들어오면 여기에서 고를 수 있어요.</p>`}${''/* 2026-12-07 주제가 0개면 빈 목록만 보여 고장 난 것처럼 보이던 것: 안내 글을 띄움 */}
       <ul class="dbt-list">${list.map(t=>`<li><button type="button" onclick="Debate.prep('${t.id}')"><span class="dbt-org">${escapeHtml(t.org)}</span><span class="dbt-q">${escapeHtml(t.q)}</span><i aria-hidden="true">›</i></button></li>`).join('')}</ul>`);
     this.foot(`${this.closeBtn()}<button type="button" class="pk-btn" onclick="Debate.shuffle()">↻ 다른 주제 보기</button>`);
     const sel = document.getElementById('dbt-org'); if(sel) sel.onchange = ()=>{ this.s.tid = sel.value; this.s.seed = Math.random(); this.pickView(); };
