@@ -1911,7 +1911,7 @@ const TaskCalc = {
 /* ── 학교 관리 › 연습 과제 (목록 · 새 과제 · 상세) ── */
 const SchoolTasks = {
   list:null, err:'', missing:false, loading:false, dAt:null, tab:'on', fdept:'', sel:null, form:null, saving:false, stab:'zero', more:false,
-  recs:null, recKey:'', recErr:'', recPartial:false, recBusy:false, coList:null,
+  recs:null, recKey:'', recErr:'', recPartial:false, recBusy:false, coList:null, forUid:'',
   E(s){ return escapeHtml(s == null ? '' : String(s)); },
   /** 표가 아직 없음 (047 실행 전) — 오류 글에 표 이름만 있다고 '없음'으로 보지 않음 */
   isMissing(e){ const c = e && e.code, m = String((e && e.message) || ''); return c === '42P01' || c === 'PGRST205' || /relation "?(public\.)?practice_tasks"? does not exist|Could not find the table '?public\.practice_tasks/i.test(m); },
@@ -1920,9 +1920,10 @@ const SchoolTasks = {
   repaint(){ try{ if(School.d && !School.sel && state.adminView === 'sch-tasks' && School.view === 'tasks') School.render(); }catch(e){ console.warn('[연습 과제]', e); } },
   reset(){ this.list = null; this.err = ''; this.missing = false; this.recs = null; this.recKey = ''; this.recErr = ''; this.recPartial = false; },
   async load(){
-    if(this.loading) return; this.loading = true;
+    if(this.loading) return; this.loading = true; const me = this.uid();   // 2026-12-07 읽는 사이 계정이 바뀌면 앞 사람 결과는 버림
     let r; try{ r = await sbAll(()=>sb.from('practice_tasks').select('*').order('due_on', { ascending:false }).order('id', { ascending:false })); }catch(e){ r = { error: e }; }
     this.loading = false;
+    if(me !== this.uid()){ this.repaint(); return; }
     if(!r || (r.error && !(r.data && r.data.length))){ const e = (r && r.error) || {}; if(this.isMissing(e)) this.missing = true; else this.err = String(e.message || e || '알 수 없는 오류'); }
     else { this.list = r.data || []; this.err = ''; this.missing = false; if(r.partial) this.err = '일부 과제만 불러왔어요'; }
     this.repaint();
@@ -1933,9 +1934,10 @@ const SchoolTasks = {
     if(!L.length){ this.recs = {}; this.recKey = 'none'; return; }
     const s = Math.min(...L.map(x=>x.s)), e = Math.max(...L.map(x=>x.e)), key = s + '~' + e;
     if(this.recBusy || (!force && this.recKey === key)) return;
-    this.recBusy = true; this.recErr = '';
+    this.recBusy = true; this.recErr = ''; const me = this.uid();   // 2026-12-07 읽는 사이 계정이 바뀌면 앞 사람 권한으로 읽은 기록은 버림
     let r; try{ r = await sbAll(()=>sb.from('interview_records').select('id,user_id,created_at,score,purpose,company_id').gte('created_at', new Date(s).toISOString()).lt('created_at', new Date(e).toISOString()).order('created_at').order('id')); }catch(x){ r = { error: x }; }
     this.recBusy = false;
+    if(me !== this.uid()){ this.repaint(); return; }
     if(!r || r.error){ this.recErr = String((r && r.error && (r.error.message || r.error)) || '알 수 없는 오류'); }
     else { const by = {}; (r.data || []).forEach(x=>{ (by[x.user_id] = by[x.user_id] || []).push(x); }); this.recs = by; this.recKey = key; this.recPartial = !!r.partial; }
     this.repaint();
@@ -1957,6 +1959,8 @@ const SchoolTasks = {
   view(){
     const S = School, E = s=>this.E(s);
     if(S.d && this.dAt !== S.d.at){ this.dAt = S.d.at; this.reset(); }   // 학교 관리 자료를 새로 읽으면(새로 고침·테스트 계정 빼기) 과제도 다시
+    // 2026-12-07 같은 창에서 로그아웃 → 다른 교직원 로그인: 앞 사람이 열어 둔 과제 상세·쓰던 양식·받아 둔 기록이 그대로 남던 것 (실제 계정 크롬 확인에서 찾음)
+    if(this.forUid !== this.uid()){ this.forUid = this.uid(); this.reset(); this.sel = null; this.form = null; this.saving = false; this.tab = 'on'; this.fdept = ''; this.stab = 'zero'; this.more = false; this.coList = null; }
     const ph = S.ph('학생들에게 연습 과제를 내고 확인해요', '과제를 낸 뒤 학생이 한 면접 연습이 저절로 세어져요. 학생이 따로 제출할 것은 없어요.', "School.open('overview')");
     if(this.missing) return ph + '<section class="schl-card"><p class="schl-empty">연습 과제 기능이 아직 준비되지 않았어요. (DB에 연습 과제 표가 없어요 — 관리자에게 알려 주세요)</p></section>';
     if(!this.list && this.err) return ph + `<p class="schl-warn spt-warn">연습 과제를 불러오지 못했어요 (${E(this.err)}). <button type="button" class="schl-btn ghost sm" data-sptretry>다시 불러오기</button></p>`;

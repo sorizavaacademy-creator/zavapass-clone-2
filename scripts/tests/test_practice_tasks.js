@@ -6,6 +6,7 @@
 //  [4] 화면: 빈 목록·세는 중·상세·이름에 HTML이 섞여도 글자로만
 //  [5] 학생 홈 카드: 학생만·표 없음/서버 안 됨이면 카드 없음·내 학과만·횟수·늦게 온 결과 버림
 //  [6] 이어 붙인 자리: 학교 관리 메뉴·홈에서 부르는 줄(try로 감쌈)
+//  [7] 같은 창에서 계정이 바뀜: 앞 사람의 과제 상세·양식·기록을 지움 · 읽는 사이 바뀌면 앞 결과 버림
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
@@ -50,6 +51,7 @@ function mk(o = {}) {
     CompanyData: { list: async () => o.companies || [{ id: 'kepco', name: '한국전력공사' }, { id: 'nhis', name: '국민건강보험공단' }] },
     StartFlow: { pickFromHome: k => out.picks.push(k) } });
   vm.runInContext(SRC, ctx);
+  ctx.SchoolTasks.forUid = (ctx.state.currentUser && ctx.state.currentUser.id) || '';   // 지금 사용자가 이미 보던 화면처럼 (사용자 바뀜은 [7]에서)
   return Object.assign(ctx, { out, School, slot });
 }
 const task = (x = {}) => Object.assign({ id: 1, title: '공기업 대비', memo: null, kind: 'any', company_id: null, company_name: null, need: 3, starts_on: ymd(dayOff(-3)), due_on: ymd(dayOff(4)), depts: null, active: true, created_by: 'me' }, x);
@@ -227,6 +229,30 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     ok(/  try\{ HomeSimple\.renderMode\(\); \}catch\(e\)\{ console\.warn\('\[홈 처음\/다시 방문\]', e\); \}\n  try\{ HomeTasks\.load\(\); \}catch\(e\)\{/.test(APP), '홈: 기존 줄 바로 뒤에 한 줄, try로 감쌈 (실패해도 홈은 그대로)');
     ok(has("'sch-tasks':'연습 과제"), '관리자 찾기 낱말');
     ok(!/StartFlow\s*=\s*\{[\s\S]{0,200}TaskCalc/.test(APP) && (APP.match(/StartFlow\.pickFromHome\(b\.dataset\.hzt\)/g) || []).length === 1, 'StartFlow는 고치지 않고 있는 pickFromHome만 부름');
+  }
+
+  console.log('[7] 같은 창에서 계정이 바뀜 (2026-12-07 실제 계정 크롬 확인에서 찾음)');
+  { const c = mk({ students: [stu('a', '가', '경영학과')] }), S = c.SchoolTasks, t = task({ id: 9 });
+    S.dAt = 1; S.list = [t]; S.recs = { a: [] }; S.recKey = 'x'; S.sel = 9; S.stab = 'done'; S.tab = 'end'; S.fdept = '경영학과'; S.form = { title: '쓰던 것' };
+    S.view(); ok(String(S.sel) === '9' && S.form && S.list.length === 1, '같은 사람이면 보던 과제·쓰던 양식 그대로');
+    c.state.currentUser = { id: 'other', role: 'dept', name: '다른 사람', dept: '' };
+    const n0 = c.sb.calls.length; const h = S.view();
+    ok(S.sel === null && S.form === null && S.recs === null && S.recKey === '' && S.tab === 'on' && S.fdept === '' && S.stab === 'zero', '다른 사람이 들어오면 앞 사람이 열어 둔 과제·양식·받아 둔 기록·탭을 지움');
+    ok(!/쓰던 것/.test(h) && c.sb.calls.length === n0 + 1 && c.sb.calls[n0].table === 'practice_tasks', '과제 목록을 새 사람 권한으로 다시 읽음');
+  }
+  { // 읽는 사이 계정이 바뀜: 앞 사람 결과(과제 목록·학생 기록)는 버림
+    let slowT, slowR; const old = [task({ id: 1, title: '앞 사람이 본 과제' })];
+    const c = mk({ students: [stu('a', '가', '경영학과')], sb: q => q.table === 'practice_tasks' ? (slowT ? { data: [task({ id: 2, title: '새 사람 과제' })], error: null } : new Promise(r => { slowT = () => r({ data: old, error: null }); })) : { data: [], error: null } });
+    const S = c.SchoolTasks; S.dAt = 1; S.view(); await tick();
+    c.state.currentUser = { id: 'other', role: 'staff', name: '다른 사람', dept: '' }; S.view();   // 새 사람 화면이 먼저 열리고(앞 읽기가 안 끝나 새로 못 읽음) 그 뒤 앞 결과가 옴
+    slowT(); await tick(); await tick(); await tick();
+    ok(!(S.list || []).some(x => x.title === '앞 사람이 본 과제'), `과제 목록을 읽는 사이 계정이 바뀌면 앞 사람 결과는 버림 (${(S.list || []).map(x => x.title).join(',') || '없음'})`);
+    const c2 = mk({ students: [stu('a', '가', '경영학과')], sb: q => q.table === 'interview_records' ? new Promise(r => { slowR = () => r({ data: [{ user_id: 'a', created_at: at(-1), purpose: 'major' }], error: null }); }) : { data: [task()], error: null } });
+    const S2 = c2.SchoolTasks; S2.dAt = 1; S2.list = [task()]; S2.loadRecs(); await tick();
+    c2.state.currentUser = { id: 'other', role: 'dept', name: '다른 사람', dept: '' }; S2.view(); await tick(); await tick();
+    slowR(); await tick(); await tick();
+    const rq = c2.sb.calls.filter(q => q.table === 'interview_records').length;
+    ok(S2.recs === null && rq === 2, `학생 기록을 읽는 사이 계정이 바뀌면 앞 사람 권한으로 읽은 기록은 버리고 새 사람 권한으로 다시 읽음 (기록 읽기 ${rq}번)`);
   }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });
