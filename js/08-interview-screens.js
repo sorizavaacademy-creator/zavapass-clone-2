@@ -469,6 +469,37 @@ function dialogPhase(cls, text){ const p=document.getElementById('dialog-phase')
 const FACE_TASKS_VER = '0.10.21';
 const FACE_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 const HAND_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+/* 2026-12-07 새 기기 첫 장치 점검 때 화면이 약 7초 멈추던 것: 그래픽 카드로 하는 첫 분석이 계산 프로그램을 처음 만드는 동안(얼굴 5.8초·손 3.3초, 컴퓨터마다 처음 한 번)
+   화면 쪽 일이 모두 기다렸음 → 분석을 화면과 따로 도는 일꾼(Web Worker)에서 함. 이 함수는 화면에서는 부르지 않고 글자로 바꿔 일꾼에 넣음(FaceCoach.wkLoad).
+   일꾼은 결과에서 쓰는 값(얼굴 점 x·y, 표정 점수, 고개 행렬, 손 점)만 돌려줌 → 받은 뒤 세는 일(add·addHand)은 예전 그대로 */
+function FaceWorkerBody(){
+  var V = null, fs = null, lm = null, hm = null, handP = null;
+  var make = function(Task, o, d){ var b = Object.assign({}, o.baseOptions, { delegate: d }); return Task.createFromOptions(fs, Object.assign({}, o, { baseOptions: b })); };
+  var mk = function(Task, o){ return make(Task, o, 'GPU').catch(function(){ return make(Task, o, 'CPU'); }); };   // 그래픽 카드가 안 되면 CPU로
+  var blank = function(){ var c = new OffscreenCanvas(256, 256); var x = c.getContext('2d'); if(x){ x.fillStyle = '#888'; x.fillRect(0, 0, 256, 256); } return c; };
+  var pts = function(l){ return l.map(function(p){ return { x: p.x, y: p.y }; }); };
+  var slim = function(r){ r = r || {}; return {
+    faceLandmarks: (r.faceLandmarks || []).map(pts),
+    faceBlendshapes: (r.faceBlendshapes || []).slice(0, 1).map(function(b){ return { categories: (b.categories || []).map(function(c){ return { categoryName: c.categoryName, score: c.score }; }) }; }),
+    facialTransformationMatrixes: (r.facialTransformationMatrixes || []).slice(0, 1).map(function(m){ return { data: Array.from(m.data || []) }; }) }; };
+  self.onmessage = async function(e){ var m = e.data || {};
+    try{
+      if(m.t === 'init'){   // 엔진·얼굴 분석을 만들고 바로 알림. 손 분석은 따로 만들어 다 되면 { t:'hand' }로 알림
+        V = await import(m.base + '/vision_bundle.mjs'); fs = await V.FilesetResolver.forVisionTasks(m.base + '/wasm');
+        lm = await mk(V.FaceLandmarker, m.face); self.postMessage({ id: m.id, ok: true });
+        if(m.hand){ handP = mk(V.HandLandmarker, m.hand).then(function(h){ hm = h; self.postMessage({ t: 'hand', ok: true }); }, function(){ self.postMessage({ t: 'hand', ok: false }); }); }
+        return; }
+      if(m.t === 'warm'){ var s = m.img || blank();   // 미리 한 번씩 돌림 (그래픽 준비가 여기서 끝남)
+        try{ lm.detectForVideo(s, m.ts); }catch(_){}
+        if(handP){ try{ await handP; }catch(_){} } if(hm){ try{ hm.detectForVideo(s, m.ts); }catch(_){} }
+        if(m.img && m.img.close) m.img.close(); self.postMessage({ id: m.id, ok: true }); return; }
+      if(m.t === 'det'){ var r = lm.detectForVideo(m.img, m.ts), h = null, hms = 0;   // 한 장 분석. 손은 부탁받았고 얼굴이 보일 때만
+        if(m.hand && hm && r && r.faceLandmarks && r.faceLandmarks[0] && r.faceLandmarks[0].length){ var b = performance.now();
+          try{ var rh = hm.detectForVideo(m.img, m.ts); h = { landmarks: (rh.landmarks || []).map(pts) }; }catch(_){} hms = performance.now() - b; }
+        if(m.img && m.img.close) m.img.close(); self.postMessage({ id: m.id, r: slim(r), h: h, hms: hms }); return; }
+    }catch(err){ try{ if(m.img && m.img.close) m.img.close(); }catch(_){} self.postMessage({ id: m.id, err: String(err && err.message || err) }); }
+  };
+}
 const FaceCoach = {
   lm:null, loading:null, failed:false, busy:false, timer:null, acc:null, lastTs:0, slow:0, interval:333, hm:null, handLoading:null, handOff:false, handSlow:0, tickN:0,
   load(){
@@ -478,6 +509,7 @@ const FaceCoach = {
     if(conn && (conn.saveData || /(^|-)2g$/.test(conn.effectiveType || ''))){ this.failed = true; return Promise.resolve(null); }   // 데이터 절약·아주 느린 망에서는 받지 않음
     this.loading = (async ()=>{
       try{
+        try{ const w = await this.wkLoad(); if(w){ this.lm = w; return this.lm; } }catch(_){}   // 2026-12-07 일꾼(Web Worker)에서 먼저. 못 쓰면 아래 예전 방식
         const base = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${FACE_TASKS_VER}`;
         const vision = await import(`${base}/vision_bundle.mjs`);
         const fileset = await vision.FilesetResolver.forVisionTasks(`${base}/wasm`);
@@ -511,12 +543,51 @@ const FaceCoach = {
     if(this._warmed || this.failed) return false;
     const lm = await this.load(); if(!lm || this._warmed) return false;
     this._warmed = true;
+    if(lm.wk){ let img = null; try{ const v = src || document.getElementById('setup-cam-video'); if(v && v.readyState >= 2 && v.videoWidth) img = await createImageBitmap(v); }catch(_){ img = null; }   // 2026-12-07 일꾼이면 일꾼 안에서 미리 돌림 (카메라가 아직이면 일꾼이 빈 그림으로)
+      const t = Math.max(this.lastTs + 1, Math.round(performance.now())); this.lastTs = t;
+      const r = await this.wkCall({ t:'warm', img, ts:t }, 60000, img ? [img] : []); if(r && r.err) console.warn('[표정·시선 분석 미리 돌리기]', r.err); return true; }
     const pick = ()=>{ const v = src || document.getElementById('setup-cam-video'); if(v && v.readyState >= 2 && v.videoWidth) return v; const c = document.createElement('canvas'); c.width = 256; c.height = 256; return c; };
     const ts = ()=>{ const t = Math.max(this.lastTs + 1, Math.round(performance.now())); this.lastTs = t; return t; };
     try{ lm.detectForVideo(pick(), ts()); }catch(e){ console.warn('[표정·시선 분석 미리 돌리기]', e && e.message); }
     try{ if(this.handLoading) await this.handLoading; if(this.hm && !this.handOff){ await new Promise(r=>setTimeout(r, 400)); this.hm.detectForVideo(pick(), ts()); } }catch(e){ console.warn('[손 분석 미리 돌리기]', e && e.message); }
     return true;
   },
+  /** 2026-12-07 일꾼(Web Worker): 처음 그래픽 준비를 일꾼이 기다리고 화면은 멈추지 않음. 일꾼을 못 만들거나(오래된 브라우저)
+   *  엔진을 못 받으면 null → 예전처럼 화면에서 함. 면접 도중 일꾼이 죽으면 그 면접은 분석만 빠지고, 다음 면접은 예전 방식으로 */
+  wk:null, wkReq:null, wkSeq:0, wkHand:false, wkBad:false,
+  async wkLoad(){
+    if(this.wkBad || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap !== 'function' || typeof FaceWorkerBody !== 'function') return null;
+    let w = null, url = '';
+    try{ url = URL.createObjectURL(new Blob(['(' + FaceWorkerBody.toString() + ')()'], { type:'text/javascript' })); w = new Worker(url); }catch(e){ this.wkBad = true; return null; }
+    this.wk = w; this.wkReq = new Map(); this.wkHand = false;
+    w.onmessage = e=>{ const m = e.data || {}; if(m.t === 'hand'){ this.wkHand = !!m.ok; if(!m.ok) this.handOff = true; return; } const f = this.wkReq && this.wkReq.get(m.id); if(f){ this.wkReq.delete(m.id); f(m); } };
+    w.onerror = e=>{ try{ e.preventDefault(); }catch(_){} if(this.wk === w) this.wkDrop('일꾼 오류 ' + (e && e.message || '')); };
+    const conn = navigator.connection; if(conn && (conn.saveData || /(^|-)(2g|3g)$/.test(conn.effectiveType || ''))) this.handOff = true;   // 손 분석은 예전처럼 느린 망이면 받지 않음
+    const r = await this.wkCall({ t:'init', base:`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${FACE_TASKS_VER}`,
+      face:{ baseOptions:{ modelAssetPath: FACE_MODEL_URL }, runningMode:'VIDEO', numFaces:2, outputFaceBlendshapes:true, outputFacialTransformationMatrixes:true },
+      hand: this.handOff ? null : { baseOptions:{ modelAssetPath: HAND_MODEL_URL }, runningMode:'VIDEO', numHands:2 } }, 90000);
+    try{ URL.revokeObjectURL(url); }catch(_){}
+    if(!r || r.err || !r.ok || this.wk !== w){ console.warn('[표정·시선 분석 일꾼을 못 써 예전 방식으로]', r && r.err || ''); if(this.wk === w) this.wkDrop(); this.wkBad = true; return null; }
+    return { wk:true };
+  },
+  /** 일꾼을 내림: 기다리던 부탁은 모두 실패로 끝냄. 쓰던 분석이 일꾼이었으면 분석을 비우고 다음엔 예전 방식으로(미리 돌리기도 다시) */
+  wkDrop(why){ const w = this.wk, q = this.wkReq; this.wk = null; this.wkReq = null; this.wkHand = false;
+    if(this.lm && this.lm.wk){ this.lm = null; this.wkBad = true; this._warmed = false; }
+    try{ if(w) w.terminate(); }catch(_){} if(q) q.forEach(f=>{ try{ f({ err: why || '일꾼 멈춤' }); }catch(_){} }); },
+  /** 일꾼에 부탁 하나 → 답(오류·시간 초과도 { err }로, 밖으로 던지지 않음) */
+  wkCall(msg, ms, tr){ return new Promise(res=>{ const w = this.wk, q = this.wkReq; if(!w || !q){ res({ err:'일꾼 없음' }); return; } const id = ++this.wkSeq; msg.id = id;
+    const to = setTimeout(()=>{ if(q.delete(id)) res({ err:'시간 초과' }); }, ms);
+    q.set(id, m=>{ clearTimeout(to); res(m); });
+    try{ w.postMessage(msg, tr || []); }catch(e){ q.delete(id); clearTimeout(to); res({ err: String(e && e.message || e) }); } }); },
+  /** 일꾼으로 한 장 분석 (tick이 부름). 답이 늦게 와 그 답변 구간이 이미 끝났으면 버림. 느리면 예전처럼 1초에 한 번으로 */
+  wkTick(v){ const acc = this.acc; this.busy = true; const t0 = performance.now();
+    const ts = Math.max(this.lastTs + 1, Math.round(performance.now())); this.lastTs = ts;
+    const hand = this.wkHand && !this.handOff && (++this.tickN % 3 === 0);   // 손은 예전처럼 3번에 1번, 얼굴이 보일 때만 (얼굴은 일꾼이 이 장에서 봄)
+    return Promise.resolve().then(()=>createImageBitmap(v)).then(img=>this.wkCall({ t:'det', img, ts, hand }, 4000, [img])).then(m=>{
+      if(m && m.r && this.acc === acc){ this.add(acc, m.r); if(m.h) this.addHand(acc, m.h); }
+      if(m && m.hms > 220 && ++this.handSlow >= 4) this.handOff = true;
+    }).catch(()=>{}).then(()=>{ this.busy = false; const dt = performance.now() - t0;
+      if(dt > 160 && ++this.slow >= 6 && this.interval < 1000){ this.interval = 1000; if(this.timer){ clearInterval(this.timer); this.timer = setInterval(()=>this.tick(), this.interval); } } }); },
   newAcc(){ return { n:0, face:0, front:0, down:0, away:0, smile:0, centered:0, far:0, near:0, multi:0, move:0, low:0, hand:0, handN:0, py:null, pp:null, box:null }; },
   startSeg(acc){ this.acc = acc; if(!this.timer) this.timer = setInterval(()=>this.tick(), this.interval); },
   endSeg(acc){
@@ -528,6 +599,7 @@ const FaceCoach = {
     if(!this.acc || !this.lm || this.busy) return;
     const v = document.getElementById('cam-video');
     if(!v || v.readyState < 2 || !v.videoWidth || document.visibilityState !== 'visible') return;
+    if(this.lm.wk) return this.wkTick(v);   // 2026-12-07 일꾼이 분석 (화면은 기다리지 않음)
     this.busy = true; const t0 = performance.now();
     try{
       const ts = Math.max(this.lastTs + 1, Math.round(performance.now())); this.lastTs = ts;

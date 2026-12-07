@@ -72,8 +72,17 @@ async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx
     ok(a && a.kf[1].transform === 'translate(0px,20px)', '듣는 영상 얼굴 자리로 옮김 (10화소 × 화면 배율 2 = 20화소 아래): ' + (a && a.kf[1].transform));
     ok(a && a.opt.duration === 200 && a.opt.fill === 'forwards', '0.2초에 걸쳐 · 끝난 자리 유지');
     a.onfinish();
-    ok(Lp.cur === 'idle' && !vids.t0.has('on') && !Lp._st, '옮기기가 끝나면 듣는 영상으로 바꿈');
+    ok(Lp.cur === 't0' && vids.t0.has('on'), '2026-12-07 옮기기가 끝난 장면은 한 번 그림 (그 장면에서는 아직 안 바꿈 — 화면이 멈췄다 풀려도 끝 자리가 보이게)');
+    a.onfinish(); raf(1); ok(Lp.cur === 't0', '끝 알림이 두 번 와도 한 번만 · 같은 장면 안에서는 안 바꿈');
+    raf(1);
+    ok(Lp.cur === 'idle' && !vids.t0.has('on') && !Lp._st, '다음 장면에서 듣는 영상으로 바꿈');
     ok(a.cancelled, '옮긴 자리 표시는 바꾸는 순간 지움 (다음에 말할 때 제자리)'); }
+  { const m = await talking({ tt: 1.25 }); const { Lp, vids, ctx, raf } = m; Lp.pick(); const a = vids.t0.anims[vids.t0.anims.length - 1];
+    a.onfinish(); ctx.ImvLip.on = true; ctx.L.imv.phaseCls = 'speaking'; Lp.pick(); raf(3);
+    ok(Lp.cur === 't0' && !Lp._st && !vids.t0.paused, '2026-12-07 옮기기가 끝나고 바꾸기 전에 같은 사람이 다시 말하면 → 바꾸지 않고 이어서 (기다리던 장면 알림은 취소)'); }
+  { const m = await talking({ tt: 1.25, noRaf: true }); const { Lp, vids, clk } = m; Lp.pick(); const a = vids.t0.anims[vids.t0.anims.length - 1];
+    a.onfinish(); clk.tick(500);
+    ok(Lp.cur === 'idle' && !Lp._st, '2026-12-07 화면이 가려져 장면 알림이 오지 않아도 0.45초 뒤에는 바꿈 (예전 안전장치 그대로)'); }
   { const m = await talking({ tt: 0.65 }); const { Lp, raf, clk } = m; Lp.pick();
     clk.tick(330); raf();
     ok(Lp._st && Lp._st.stage === 'slide', '입이 계속 벌어져 있어도 0.32초가 지나면 그대로 옮김 (오래 붙잡지 않음)'); }
@@ -174,7 +183,7 @@ async function talking(o = {}) { const m = await ready(o); const { Lp, vids, ctx
     const a = vids.t0.anims[vids.t0.anims.length - 1];
     ok(Lp._lv && Lp._lv.stage === 'slide' && vids.t0.paused && a && a.kf[1].transform === 'translate(0px,20px)', '입이 다물어지면 멈추고 듣는 영상 얼굴 자리로 옮김: ' + (a && a.kf[1].transform));
     clk.tick(420); ok(vids.t0.has('on') && vids.t0.currentTime === 1.05, '옮기는 중에는 "꺼진 영상 미리 옮겨 두기"(0.45초)가 건드리지 않음');
-    a.onfinish();
+    a.onfinish(); ok(vids.t0.has('on') && Lp._lv, '2026-12-07 옮기기가 끝난 장면은 한 번 그린 뒤'); raf(2);
     ok(!vids.t0.has('on') && vids.t0.paused && !Lp._lv && a.cancelled, '옮기기가 끝나면 앞사람 영상을 내림 (그 자리는 듣는 영상)');
     ok(vids.t0.currentTime === Lp.talkStart(vids.t0) && vids.t0.currentTime >= 0.6, '내린 영상은 다음에 틀 자리(talkStart, 0.6초 이후)로: ' + vids.t0.currentTime);
     ok(Lp.cur === 't1' && vids.t1.has('on') && !vids.t1.paused, '다음 사람 영상은 그대로'); }

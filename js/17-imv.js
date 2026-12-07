@@ -400,7 +400,10 @@ const ImvLoop = {
     const d = iv ? this.alShift(st.k, v.currentTime, 'idle', (iv.currentTime || 0) + ms / 1000, st.seat) : null;
     let from = 'none'; try{ from = getComputedStyle(v).transform || 'none'; }catch(_){} this.alClear(v);
     if(!d || (!d.x && !d.y)){ st.to = setTimeout(fin, 0); return; }
-    try{ st.anim = v.animate([{ transform: from === 'none' ? 'translate(0px,0px)' : from }, { transform: 'translate(' + d.x + 'px,' + d.y + 'px)' }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }); st.anim.onfinish = fin; }catch(_){ st.anim = null; }
+    // 2026-12-07 PC 확인에서 얼굴이 58.9화소 튐: 옮기는 도중 화면이 잠깐(0.1~0.5초) 멈추면 옮기기가 그사이 끝나고, 화면이 다시 그려지는 첫 장면에서 바로 바꿔서
+    //   옮긴 끝 자리가 한 번도 그려지지 않았음(멈추기 전 반쯤 옮긴 얼굴 → 듣는 영상) → 옮기기가 끝난 장면을 한 번 그린 다음 장면에서 바꿈(약 0.016초 늦음)
+    const end = ()=>{ if(!this.alLive(st) || st.stage !== 'slide' || st.raf) return; st.raf = requestAnimationFrame(()=>{ st.raf = requestAnimationFrame(()=>{ st.raf = 0; fin(); }); }); };
+    try{ st.anim = v.animate([{ transform: from === 'none' ? 'translate(0px,0px)' : from }, { transform: 'translate(' + d.x + 'px,' + d.y + 'px)' }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }); st.anim.onfinish = end; }catch(_){ st.anim = null; }
     st.to = setTimeout(fin, st.anim ? ms + 250 : 0); },
   /** 맞추기 그만: resume = 같은 사람이 다시 말함(제자리로 돌아가며 이어서) · 아니면 바로 지움(곧 다른 영상으로 바뀜) */
   alStop(resume){ const st = this._st; if(!st) return; this._st = null; if(st.raf) cancelAnimationFrame(st.raf); clearTimeout(st.to);
