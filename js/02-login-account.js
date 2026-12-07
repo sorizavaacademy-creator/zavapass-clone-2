@@ -372,7 +372,9 @@ function userScopeReset(nextUid){
   try{ document.getElementById('modal-flow').classList.remove('active'); }catch(_){}
 }
 async function handleLogout(opt){   // 2026-12-07 opt.quiet: 뒤에서 따로 안내를 띄우는 곳(로그인 끊김·기간 만료)은 '로그아웃했어요'를 띄우지 않음 — 알림이 두 개 겹치던 것
-  try{ if(PrepSync._t){ clearTimeout(PrepSync._t); PrepSync._t = 0; if(state.currentUser) await PrepSync.flush(); } }catch(_){}   // 저장 대기분은 지금 학생 계정에 먼저 저장
+  // 2026-12-07 opt.gone: 로그인이 이미 끊긴 뒤('다시 로그인')에는 서버에 쓰지 않음 — 준비 저장·로그아웃 기록·접속 꺼짐이 401로 3건씩 서버 기록에 남던 것. 준비 내용은 이 기기에 남아 다음 로그인 때 합쳐짐(PrepSync.pull)
+  const gone = !!(opt && opt.gone);
+  try{ if(PrepSync._t){ clearTimeout(PrepSync._t); PrepSync._t = 0; if(state.currentUser && !gone) await PrepSync.flush(); } }catch(_){}   // 저장 대기분은 지금 학생 계정에 먼저 저장
   userScopeReset(null);
   try{ MicStream.close(); }catch(_){}
   try{ RealReport.reset(); }catch(_){}
@@ -381,7 +383,8 @@ async function handleLogout(opt){   // 2026-12-07 opt.quiet: 뒤에서 따로 �
   try{ AnswerAudio.clear(); }catch(_){}
   try{ SelfCam.reset(); }catch(_){}
   if(accessWatchTimer){ clearInterval(accessWatchTimer); accessWatchTimer = null; }
-  await Activity.log('logout'); await Activity.offline();
+  if(!gone){ await Activity.log('logout'); await Activity.offline(); }
+  else { try{ if(Activity.hb){ clearInterval(Activity.hb); Activity.hb = null; } Activity.cur = null; }catch(_){} }   // 끊긴 뒤: 이 기기의 30초 반복만 멈춤 (서버의 접속 표시는 90초가 지나 저절로 꺼짐으로 보임)
   stopLiveRefresh();
   try{ SessionGuard.stop(); }catch(_){}
   try{ await sb.auth.signOut({ scope:'local' }); }catch(_){ try{ await sb.auth.signOut(); }catch(__){} }   // 이 기기만 로그아웃
@@ -1566,7 +1569,7 @@ const AuthWatch = {
     document.body.appendChild(b); b.querySelector('#ab-go').onclick = ()=>this.relogin(); return b; },
   async relogin(){
     this.reset();
-    try{ await handleLogout({ quiet:true }); }catch(_){ state.currentUser = null; try{ showScreen('screen-login'); }catch(__){} }
+    try{ await handleLogout({ quiet:true, gone:true }); }catch(_){ state.currentUser = null; try{ showScreen('screen-login'); }catch(__){} }
     showToast('다시 로그인해 주세요.', 'info');
   },
   reset(){ this.lost = false; if(this._iv){ clearInterval(this._iv); this._iv = null; } const b = document.getElementById('auth-banner'); if(b) b.hidden = true; },

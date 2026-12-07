@@ -22,7 +22,7 @@ function make(opt = {}) {
   const ctx = vm.createContext({ sb, state, document, console: { warn: (...a) => warns.push(a.join(' ')), log() {} },
     setTimeout: clock.setTimeout, setInterval: clock.setInterval, clearInterval: clock.clearInterval,
     Activity: { hb: 7 }, stopLiveRefresh: () => log.push('stopLive'), interviewInProgress: () => env.busy,
-    handleLogout: async (o) => { log.push('logout' + (o && o.quiet ? ':quiet' : '')); state.currentUser = null; }, showScreen: s => log.push('screen:' + s), showToast: (m, k) => toasts.push([k, m]) });
+    handleLogout: async (o) => { log.push('logout' + (o && o.quiet ? ':quiet' : '') + (o && o.gone ? ':gone' : '')); state.currentUser = null; }, showScreen: s => log.push('screen:' + s), showToast: (m, k) => toasts.push([k, m]) });
   vm.runInContext(SRC + '\nthis.A = AuthWatch; AuthWatch.init();', ctx);
   return { A: ctx.A, ctx, clock, els, toasts, warns, log, state, env, fire: (ev, ses) => cb && cb(ev, ses) };
 }
@@ -56,7 +56,7 @@ const shown = t => !!(banner(t) && !banner(t).hidden);
   console.log('[4] 다시 로그인');
   { const t = make(); t.fire('SIGNED_OUT', null); await wait(t, 2000);
     await banner(t).btn.onclick(); await flush();
-    ok(t.log.includes('logout:quiet') && !shown(t) && !t.A.lost && t.A._iv === null, '"다시 로그인" → 원래 로그아웃 절차(handleLogout, 조용히)로 로그인 화면, 띠 닫고 반복 멈춤');
+    ok(t.log.includes('logout:quiet:gone') && !shown(t) && !t.A.lost && t.A._iv === null, '"다시 로그인" → 원래 로그아웃 절차(handleLogout, 조용히·서버에 쓰지 않음)로 로그인 화면, 띠 닫고 반복 멈춤');
     ok(t.toasts.some(([, m]) => /다시 로그인해 주세요/.test(m)), '"다시 로그인해 주세요" 알림 (확인 창 없음)'); }
   { const t = make(); t.ctx.handleLogout = async () => { throw new Error('x'); }; t.fire('SIGNED_OUT', null); await wait(t, 2000);
     await banner(t).btn.onclick(); await flush();
@@ -87,12 +87,18 @@ const shown = t => !!(banner(t) && !banner(t).hidden);
   { const { fnSrc } = finders(L); const HL = fnSrc('async function handleLogout(opt){');
     async function logout(arg) { const toasts = [], calls = [];
       const c = vm.createContext({ state: { currentUser: { id: 'u1' } }, toasts, calls, accessWatchTimer: null, clearInterval() {},
-        PrepSync: { _t: 0 }, userScopeReset() {}, MicStream: { close() {} }, RealReport: { reset() {} }, Notice: { reset() {} }, DocQ: {}, AnswerAudio: { clear() {} }, SelfCam: { reset() {} },
-        Activity: { log: async () => {}, offline: async () => {} }, stopLiveRefresh() {}, SessionGuard: { stop() {} }, Map,
+        PrepSync: { _t: 9, flush: async () => { calls.push('prep'); } }, clearTimeout() {}, userScopeReset() {}, MicStream: { close() {} }, RealReport: { reset() {} }, Notice: { reset() {} }, DocQ: {}, AnswerAudio: { clear() {} }, SelfCam: { reset() {} },
+        Activity: { hb: 5, cur: { screen: 'home' }, log: async () => { calls.push('log'); }, offline: async () => { calls.push('offline'); } }, stopLiveRefresh() {}, SessionGuard: { stop() {} }, Map,
         sb: { auth: { signOut: async () => { calls.push('signOut'); return {}; } } }, showScreen: s => calls.push(s), showToast: (m) => toasts.push(m) });
-      vm.runInContext(HL + '\nthis.go = handleLogout;', c); await c.go(arg); return { toasts, calls, user: c.state.currentUser }; }
+      vm.runInContext(HL + '\nthis.go = handleLogout;', c); await c.go(arg); return { toasts, calls, user: c.state.currentUser, A: c.Activity }; }
     const a = await logout(); ok(a.toasts.join() === '로그아웃했어요' && a.calls.includes('screen-login') && a.user === null, '로그아웃 버튼(인자 없음) → 예전처럼 "로그아웃했어요" 하나');
     const b = await logout({ quiet: true }); ok(b.toasts.length === 0 && b.calls.includes('signOut') && b.calls.includes('screen-login') && b.user === null, 'quiet → 로그아웃 절차는 같고 알림만 띄우지 않음');
+    ok(['prep', 'log', 'offline'].every(k => a.calls.includes(k) && b.calls.includes(k)), '끊기지 않은 로그아웃(버튼·quiet)은 예전처럼 준비 저장·로그아웃 기록·접속 꺼짐을 서버에 씀');
+    // 2026-12-07 '다시 로그인'(이미 끊김)은 서버에 쓰지 않음 — 401이 3건씩 서버 기록에 남던 것
+    const g = await logout({ quiet: true, gone: true });
+    ok(!g.calls.some(k => ['prep', 'log', 'offline'].includes(k)) && g.calls.includes('signOut') && g.calls.includes('screen-login') && g.user === null && g.toasts.length === 0, 'gone → 준비 저장·로그아웃 기록·접속 꺼짐을 보내지 않고, 로그아웃·로그인 화면은 그대로');
+    ok(g.A.hb === null && g.A.cur === null, 'gone → 이 기기의 30초 접속 반복은 멈춤');
+    ok(/handleLogout\(\{ quiet:true, gone:true \}\)/.test(SRC) && L.filter(l => /gone:true/.test(l)).length === 1, '"다시 로그인"만 gone으로 부름 (다른 곳은 그대로)');
     const ui = L.filter(l => /handleLogout\(/.test(l) && /onclick=|k === 'out'/.test(l));
     ok(ui.length >= 5 && ui.every(l => /handleLogout\(\)/.test(l)), `화면의 로그아웃 버튼(${ui.length}곳)은 그대로 인자 없음 → 알림 그대로`);
     const exp = L.filter(l => /await handleLogout\(.*\);/.test(l) && (/ACCESS_EXPIRED_MSG/.test(l) || /기간 만료 안내/.test(l)));
