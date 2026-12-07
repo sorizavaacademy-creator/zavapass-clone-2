@@ -1531,3 +1531,44 @@ const UsageReview = {
   },
 };
 
+
+/* 2026-12-07 로그인이 저절로 끊긴 것을 알려 주기
+   예전: 계정 삭제·다른 창 로그아웃·로그인 갱신 실패로 끊겨도 화면은 로그인한 채로 남아, 저장·접속 표시가 조용히 401로 실패했음(12-03 서버 기록)
+   지금: supabase-js가 끊김을 알리면(SIGNED_OUT) 1.5초 뒤 확인 — 직접 로그아웃(handleLogout 등)은 그사이 currentUser를 비우므로 알리지 않음
+   면접 중에는 띠를 띄우지 않고(면접은 그대로, 기록은 PendingSave가 기기에 보관) 면접이 끝나면 띄움. 로그인·세션 복원 코드는 건드리지 않음 */
+const AuthWatch = {
+  lost:false, _sub:null, _iv:null, WAIT:1500,
+  init(){ if(this._sub) return;
+    try{ const r = sb.auth.onAuthStateChange((ev, ses)=>{   // 이 안에서 sb를 기다리면 멈출 수 있어(supabase 안내) 뒤로 미룸
+      if(ev === 'SIGNED_OUT') setTimeout(()=>this.onSignedOut(), this.WAIT);
+      else if(ev === 'SIGNED_IN' && this.lost && ses && ses.user && state.currentUser && ses.user.id === state.currentUser.id) this.reset();   // 다른 창에서 같은 계정으로 다시 로그인
+    }); this._sub = (r && r.data && r.data.subscription) || true; }catch(e){ console.warn('[로그인 끊김 알림] 켜지 못함', e && e.message); } },
+  async onSignedOut(){
+    if(!state.currentUser || this.lost) return;
+    try{ const { data } = await sb.auth.getSession(); if(data && data.session) return; }catch(_){}   // 그사이 다시 로그인됨
+    if(!state.currentUser || this.lost) return;
+    this.lost = true;
+    try{ if(Activity.hb){ clearInterval(Activity.hb); Activity.hb = null; } }catch(_){}   // 401만 쌓이는 반복 멈춤
+    try{ stopLiveRefresh(); }catch(_){}   // (활동 기록은 남기지 않음 — 로그인이 없어 어차피 401)
+    this.tick(); if(!this._iv) this._iv = setInterval(()=>this.tick(), 2000);
+  },
+  /** 면접 중이면 숨겨 두고, 로그아웃(직접·기간 만료 등)으로 currentUser가 비면 정리 */
+  tick(){
+    if(!this.lost || !state.currentUser){ this.reset(); return; }
+    let busy = false; try{ busy = interviewInProgress(); }catch(_){}
+    try{ const b = this.el(); if(b) b.hidden = busy; }catch(e){ console.warn('[로그인 끊김 알림] 띠를 그리지 못함', e && e.message); }
+  },
+  el(){ let b = document.getElementById('auth-banner'); if(b) return b;
+    b = document.createElement('div'); b.id = 'auth-banner'; b.className = 'net-banner'; b.setAttribute('role', 'alert'); b.hidden = true;
+    b.innerHTML = '<div class="nb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>'
+      + '<div class="nb-tx"><b>로그인이 끊겼어요</b><p>다른 창에서 로그아웃했거나 로그인 시간이 지났어요. 이대로는 기록이 저장되지 않아요. 다시 로그인하면 이 기기에 보관한 면접 기록도 함께 올라가요.</p></div>'
+      + '<button type="button" class="btn" id="ab-go">다시 로그인</button>';
+    document.body.appendChild(b); b.querySelector('#ab-go').onclick = ()=>this.relogin(); return b; },
+  async relogin(){
+    this.reset();
+    try{ await handleLogout(); }catch(_){ state.currentUser = null; try{ showScreen('screen-login'); }catch(__){} }
+    showToast('다시 로그인해 주세요.', 'info');
+  },
+  reset(){ this.lost = false; if(this._iv){ clearInterval(this._iv); this._iv = null; } const b = document.getElementById('auth-banner'); if(b) b.hidden = true; },
+};
+AuthWatch.init();
