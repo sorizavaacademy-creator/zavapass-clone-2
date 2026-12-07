@@ -1167,9 +1167,11 @@ const ApprovalAdmin = {
     if(!(await zConfirm({ title:'이 캡처를 지울까요?', desc:'지운 뒤에는 다시 볼 수 없어요.', ok:'지우기', danger:true }))) return;
     const rm = await sb.storage.from('approval-proof').remove([r.proof_path]);
     if(rm.error){ showToast('캡처를 지우지 못했어요: '+rm.error.message, 'warn'); return; }
-    await sb.from('approval_requests').update({ proof_deleted_at: new Date().toISOString() }).eq('id', id);
+    const { error } = await sb.from('approval_requests').update({ proof_deleted_at: new Date().toISOString() }).eq('id', id);   // 2026-12-07 결과를 보지 않아 표시가 실패해도 '지웠어요'만 나왔음(목록에 깨진 캡처가 남음)
     delete this.urls[r.proof_path];
-    showToast('캡처를 지웠어요.'); this.load(true);
+    if(error) showToast('캡처는 지웠지만 지운 표시를 남기지 못했어요: '+error.message, 'warn');
+    else showToast('캡처를 지웠어요.');
+    this.load(true);
   },
 };
 

@@ -694,7 +694,7 @@ const TcLive = {
       const ex = await sb.from('voice_lines').select('id').eq('text', text).limit(1);
       if(!ex.error && ex.data && ex.data[0]) id = ex.data[0].id;
       if(!id){ const ins = await sb.from('voice_lines').insert({ kind:'saved', text, is_active:true, sort_order:0 }).select('id').single(); if(ins.error) throw ins.error; id = ins.data.id; }
-      else await sb.from('voice_lines').update({ is_active:true }).eq('id', id);
+      else { const up = await sb.from('voice_lines').update({ is_active:true }).eq('id', id); if(up.error) throw up.error; }   // 2026-12-07 켜기가 거절돼도 녹음(크레딧)을 진행하던 것 — 결과를 봄
       const r = await callGenerateAudio(recOpts(tts, { target:'lines', ids:[id], limit:1 }));
       if(r && r.failed && r.failed.length) throw new Error(r.failed[0].error || '녹음 실패');
       await VoiceBank.load();
