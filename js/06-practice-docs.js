@@ -1453,14 +1453,17 @@ const Activity = {
   async setPresence(screen, extra){
     if(!state.currentUser || this.disabled) return;
     this.cur = Object.assign({ screen }, extra||{});
-    await this._push();
-    if(!this.hb) this.hb = setInterval(()=>{ if(document.visibilityState==='visible') this._push(); }, 30000);
+    const pushed = await this._push();
+    if(!this.hb && pushed !== false) this.hb = setInterval(()=>{ if(document.visibilityState==='visible') this._push(); }, 30000);   // 2026-12-07 로그인이 끊겨 401이면(_push가 false) 반복을 켜지 않음
   },
   async _push(){
-    if(!state.currentUser || !this.cur) return;
+    if(!state.currentUser || !this.cur || this.disabled) return;   // 2026-12-07 표가 없어 끈 뒤에도 30초마다 보내던 것 (disabled 확인)
     try{
       const row = { user_id: state.currentUser.id, screen: this.cur.screen, field_name: this.cur.field||null, mode: this.cur.mode||null, question_no: this.cur.q!=null ? this.cur.q : null, updated_at: new Date().toISOString() };
-      const { error } = await sb.from('user_presence').upsert(row, { onConflict:'user_id' });
+      const { error, status } = await sb.from('user_presence').upsert(row, { onConflict:'user_id' });
+      // 2026-12-07 로그인이 끊긴 채(계정 삭제·다른 기기 로그인 등) 화면이 열려 있으면 30초마다 401이 끝없이 쌓였음(12-03 서버 기록 114건)
+      //   → 401이면 30초 반복만 멈춤. 다음에 화면을 옮겨 setPresence가 불리면(다시 로그인 포함) 다시 시작
+      if(status === 401){ if(this.hb){ clearInterval(this.hb); this.hb = null; } return false; }
       if(error) this._fail(error);
     }catch(e){ this._fail(e); }
   },
@@ -1472,7 +1475,8 @@ const Activity = {
   _fail(e){
     const msg = (e && e.message) || String(e);
     // 테이블이 아직 없으면(SQL 미실행) 한 번만 안내하고 이후 조용히 끔
-    if(/activity_log|user_presence|relation|schema cache/i.test(msg)){ this.disabled = true; if(!this.warned){ this.warned=true; console.warn('[접속 기록 비활성] supabase/sql/step5b_activity.sql을 실행하면 켜져요:', msg); } }
+    // 2026-12-07 예전엔 오류 글에 표 이름만 있어도(권한 거절 'row-level security … "user_presence"', 지운 계정의 409 등) 표가 없다고 보고 끝까지 꺼 버렸음 → 정말 표가 없을 때만
+    if((e && (e.code === '42P01' || e.code === 'PGRST205')) || /does not exist|schema cache|could not find the table/i.test(msg)){ this.disabled = true; if(!this.warned){ this.warned=true; console.warn('[접속 기록 비활성] supabase/sql/step5b_activity.sql을 실행하면 켜져요:', msg); } }
     else console.warn('[접속 기록 실패]', msg);
   },
 };
