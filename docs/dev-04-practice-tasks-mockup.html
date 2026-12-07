@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEV-04 신규 기능 — 교직원 연습 과제 화면 시안</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<style>
+/* 2026-12-07 DEV-04 시안. 색·글꼴은 지금 학교 관리 화면(파랑 #2F4B8A)과 학생 홈(주황 #e8532a)을 따름. 숫자·이름은 모두 예시 */
+*{box-sizing:border-box}
+body{margin:0;background:#E9ECF1;font-family:Pretendard,'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#1B2230;font-size:14px;line-height:1.55}
+.top{max-width:1360px;margin:0 auto;padding:28px 24px 8px}
+.top h1{margin:0;font-size:24px;letter-spacing:-.01em}
+.top p{margin:6px 0 0;color:#4A5468;font-size:14px;line-height:1.6}
+.top nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.top nav a{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:10px;background:#fff;border:1px solid #CDD2DA;color:#1B2230;text-decoration:none;font-weight:600;font-size:14px}
+.board{max-width:1360px;margin:24px auto 40px;padding:0 24px}
+.board-title{margin:0 0 10px;font-size:17px;color:#2F4B8A}
+.board-note{margin:-4px 0 10px;color:#4A5468;font-size:13px}
+.board-body{border:1px solid #CDD2DA;border-radius:14px;overflow:hidden;background:#F6F7F9;box-shadow:0 2px 10px rgba(16,24,40,.06)}
+button{font:inherit;cursor:pointer}
+/* 학교 관리 틀 */
+.sh{background:#fff;border-bottom:1px solid #E4E7EC}
+.sh-in{max-width:1240px;margin:0 auto;padding:0 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;min-height:60px}
+.sh-in b{font-size:16px}
+.pill{font-size:12px;font-weight:700;color:#2F4B8A;background:#EAEFF8;border-radius:999px;padding:2px 10px}
+.sh nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 520px}
+.sh nav a{text-decoration:none;color:#4A5468;padding:18px 12px;font-weight:500}
+.sh nav a[aria-current]{color:#1B2230;font-weight:700;padding-bottom:15px;border-bottom:3px solid #2F4B8A;display:flex;align-items:center;gap:6px}
+.new{font-size:11px;font-weight:700;color:#fff;background:#2F4B8A;border-radius:999px;padding:0 7px;line-height:18px}
+.main{max-width:1240px;margin:0 auto;padding:28px 24px 48px;display:flex;flex-direction:column;gap:18px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.head h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.head p{margin:6px 0 0;color:#4A5468}
+.btn{height:44px;padding:0 18px;border-radius:10px;border:1px solid #CDD2DA;background:#fff;color:#1B2230;font-weight:700}
+.btn.pri{border-color:#2F4B8A;background:#2F4B8A;color:#fff}
+.btn.sm{height:36px;padding:0 12px;font-size:13px}
+.card{background:#fff;border:1px solid #E4E7EC;border-radius:14px;padding:18px 20px}
+.card h2{margin:0 0 10px;font-size:17px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{height:36px;padding:0 14px;border-radius:999px;border:1px solid #CDD2DA;background:#fff;color:#4A5468;font-weight:600;font-size:13.5px}
+.tabs button[aria-pressed=true]{background:#1B2230;border-color:#1B2230;color:#fff}
+.sel{height:40px;min-width:150px;border:1px solid #CDD2DA;border-radius:8px;padding:0 10px;font:inherit;background:#fff;color:#1B2230}
+table{width:100%;border-collapse:collapse}
+th{font-size:12.5px;color:#626B7A;font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid #E4E7EC;white-space:nowrap}
+td{padding:12px 10px;border-bottom:1px solid #EEF0F3;vertical-align:middle}
+td.r,th.r{text-align:right}
+.t-name{font-weight:700}
+.t-sub{display:block;font-size:12.5px;color:#626B7A;font-weight:400}
+.bar{display:flex;align-items:center;gap:10px;min-width:200px}
+.bar i{flex:1;height:10px;border-radius:5px;background:#EEF0F3;overflow:hidden;display:block}
+.bar em{display:block;height:100%;background:#2F4B8A;border-radius:5px}
+.bar b{font-size:13px;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px}
+.tag.on{background:#E7F4EC;color:#1F6B3F}
+.tag.soon{background:#FDF1E3;color:#9A5A0F}
+.tag.end{background:#EEF0F3;color:#626B7A}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.kpi{background:#fff;border:1px solid #E4E7EC;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.kpi span{font-size:12.5px;color:#626B7A}
+.kpi b{font-size:26px;letter-spacing:-.01em}
+.kpi small{font-size:12.5px;color:#626B7A}
+.row2{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.row2 > *{flex:1 1 420px;min-width:0}
+.names{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.names li{background:#F6F7F9;border:1px solid #E4E7EC;border-radius:8px;padding:6px 10px;font-size:13px}
+.names li small{color:#626B7A;margin-left:4px}
+.hint{background:#F2F5FB;color:#2F4B8A;border-radius:10px;padding:10px 14px;font-size:13px}
+/* 만들기 창 */
+.dim{background:rgba(20,22,28,.42);padding:40px 24px;display:flex;justify-content:center}
+.dlg{width:min(760px,100%);background:#fff;border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.25);overflow:hidden}
+.dlg-hd{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 26px 14px;border-bottom:1px solid #E4E7EC}
+.dlg-hd h2{margin:0;font-size:20px}
+.dlg-hd p{margin:4px 0 0;color:#4A5468;font-size:13.5px}
+.x{width:38px;height:38px;border:1px solid #E4E7EC;border-radius:10px;background:#fff}
+.dlg-bd{padding:18px 26px;display:flex;flex-direction:column;gap:16px}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld > span{font-size:13px;font-weight:700;color:#1B2230}
+.fld > small{font-size:12.5px;color:#626B7A}
+.inp{height:42px;border:1px solid #CDD2DA;border-radius:8px;padding:0 12px;font:inherit;color:#1B2230}
+textarea.inp{height:68px;padding:10px 12px;resize:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #CDD2DA;background:#fff;font-weight:600;color:#4A5468;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{border-color:#2F4B8A;background:#EAEFF8;color:#2F4B8A}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.step{display:flex;align-items:center;gap:8px}
+.step .inp{width:72px;text-align:center}
+.dlg-ft{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 26px 20px;border-top:1px solid #E4E7EC;background:#FAFBFC}
+.dlg-ft small{color:#626B7A;flex:1 1 240px}
+.dlg-ft{flex-wrap:wrap} .dlg-ft .btn{white-space:nowrap}
+/* 학생 홈 (주황) */
+.stu{background:#fff;padding:36px 24px 44px}
+.stu-in{max-width:1040px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:start}
+.stu-eye{margin:0 0 10px;font-size:15px;font-weight:600;color:#66666c}
+.stu-h{margin:0;font-size:40px;line-height:1.22;font-weight:800;letter-spacing:-.035em;color:#1c1c1e}
+.stu-go{margin-top:26px;min-height:56px;padding:0 30px;border:0;border-radius:12px;background:#e8532a;color:#fff;font-size:17px;font-weight:700}
+.task{border:1px solid #e6e4e0;border-radius:16px;padding:18px 20px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.task + .task{margin-top:12px}
+.task-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:#66666c;font-weight:600}
+.task h3{margin:8px 0 4px;font-size:18px;letter-spacing:-.01em;color:#1c1c1e}
+.task p{margin:0;color:#45454a;font-size:14px}
+.dots{display:flex;gap:6px;margin:14px 0 6px}
+.dots i{width:34px;height:8px;border-radius:4px;background:#efe9e5;display:block}
+.dots i.on{background:#e8532a}
+.task-ft{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+.task-ft b{font-size:14px}
+.task-ft small{color:#66666c;font-size:12.5px}
+.go2{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#c8441c;color:#fff;font-weight:700}
+.memo{margin-top:10px;background:#f6f5f3;border-radius:10px;padding:10px 12px;font-size:13px;color:#45454a}
+.task.done{background:#f7faf8;border-color:#dceadf}
+.task.done .dots i.on{background:#3E7D6B}
+.done-b{color:#1F6B3F;font-weight:700;font-size:14px}
+.ann{max-width:1240px;margin:0 auto;padding:0 24px 18px;color:#4A5468;font-size:13px}
+.ann ol{margin:8px 0 0;padding-left:20px}
+@media(max-width:760px){.wrapx table{min-width:720px}.sh nav{flex-basis:100%;overflow-x:auto;flex-wrap:nowrap}.sh nav a{white-space:nowrap}.main{padding:20px 14px 32px}.dim{padding:20px 8px}.dlg-hd,.dlg-bd,.dlg-ft{padding-left:16px;padding-right:16px}.kpis{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.stu-in{grid-template-columns:1fr}.stu-h{font-size:30px}.wrapx{overflow-x:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+<h1>DEV-04 신규 기능 — 교직원 연습 과제 화면 시안</h1>
+<p>교직원·학과 담당이 학생에게 "이번 주 기관·직무 맞춤 면접 3회" 같은 <b>연습 과제</b>를 내고, 누가 했는지 확인하는 기능의 시안 4장이에요.<br>색과 글꼴은 지금 학교 관리 화면·학생 홈과 같고, <b>숫자와 학생 이름은 모두 예시</b>예요. 버튼·선택 칸은 모양만 있고 눌러도 동작하지 않아요.</p>
+<nav aria-label="시안 바로 가기"><a href="#list">① 연습 과제 (새 칸)</a><a href="#make">② 새 과제 만들기</a><a href="#detail">③ 과제 상세</a><a href="#student">④ 학생 홈 › 학교 과제</a></nav>
+</header>
+
+<!-- ① 과제 목록 -->
+<section class="board" id="list"><h2 class="board-title">① 학교 관리 › 연습 과제 (새 칸)</h2>
+<p class="board-note">메뉴 자리: '역량 성장' 다음. 학과 담당은 맡은 학과에 낸 과제만 보여요.</p>
+<div class="board-body">
+  <header class="sh"><div class="sh-in">
+    <div style="display:flex;align-items:center;gap:10px"><b>ZAVAPASS</b><span class="pill">교직원</span></div>
+    <nav aria-label="학교 관리 메뉴"><a href="#">현황</a><a href="#">학생</a><a href="#">연습 기록</a><a href="#">역량 성장</a><a href="#" aria-current="page">연습 과제 <span class="new">새로</span></a><a href="#">보고서</a><a href="#">의견·공지</a></nav>
+    <span style="font-size:13px;color:#626B7A">모든 학과 학생</span>
+  </div></header>
+  <main class="main">
+    <div class="head">
+      <div><h1>학생들에게 연습 과제를 내고 확인해요</h1>
+      <p>과제를 낸 뒤 학생이 한 <b>면접 연습</b>이 저절로 세어져요. 학생이 따로 '제출'할 것은 없어요.</p></div>
+      <button type="button" class="btn pri">+ 새 과제 만들기</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between">
+      <div class="tabs" role="group" aria-label="과제 상태"><button type="button" aria-pressed="true">진행 중 3</button><button type="button" aria-pressed="false">시작 전 1</button><button type="button" aria-pressed="false">끝난 과제 5</button></div>
+      <select class="sel" aria-label="학과"><option>모든 학과</option></select>
+    </div>
+    <section class="card wrapx" style="padding:6px 12px">
+      <table>
+        <thead><tr><th>과제</th><th>대상</th><th>기간</th><th>다 한 학생</th><th class="r">상태</th></tr></thead>
+        <tbody>
+          <tr><td><span class="t-name">공기업 면접 대비 3회</span><span class="t-sub">기관·직무 맞춤 면접 · 3회 · 낸 사람 취업지원팀</span></td><td>경영학과 · 경제학과<span class="t-sub">대상 학생 120명</span></td><td>12월 8일(화) ~ 12월 18일(금)<span class="t-sub">11일 남음</span></td>
+            <td><div class="bar"><i><em style="width:45%"></em></i><b>54명 · 45%</b></div><span class="t-sub">하는 중 31명 · 아직 0회 35명</span></td><td class="r"><span class="tag on">진행 중</span></td></tr>
+          <tr><td><span class="t-name">전공 면접 첫 연습</span><span class="t-sub">전공·경험 면접 · 1회 · 낸 사람 심리학과 담당</span></td><td>심리학과<span class="t-sub">대상 학생 42명</span></td><td>12월 1일(화) ~ 12월 11일(금)<span class="t-sub">4일 남음</span></td>
+            <td><div class="bar"><i><em style="width:71%"></em></i><b>30명 · 71%</b></div><span class="t-sub">아직 0회 12명</span></td><td class="r"><span class="tag soon">마감 가까움</span></td></tr>
+          <tr><td><span class="t-name">한국전력공사 실전 대비</span><span class="t-sub">기관 맞춤 · 한국전력공사 · 2회 · 낸 사람 취업지원팀</span></td><td>전기공학과<span class="t-sub">대상 학생 18명</span></td><td>12월 4일(금) ~ 12월 24일(목)<span class="t-sub">17일 남음</span></td>
+            <td><div class="bar"><i><em style="width:22%"></em></i><b>4명 · 22%</b></div><span class="t-sub">하는 중 6명 · 아직 0회 8명</span></td><td class="r"><span class="tag on">진행 중</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+    <p class="hint">줄을 누르면 ③ 과제 상세가 열려요. 학과 담당은 맡은 학과에만 과제를 낼 수 있고, 다른 학과 과제는 보이지 않아요.</p>
+  </main>
+</div></section>
+
+<!-- ② 만들기 -->
+<section class="board" id="make"><h2 class="board-title">② 새 과제 만들기 (창)</h2>
+<p class="board-note">'새 과제 만들기'를 누르면 열려요. '과제 내기'를 누르면 바로 저장되고 학생 홈에 나타나요(한 번 더 묻지 않음).</p>
+<div class="board-body"><div class="dim"><div class="dlg" role="dialog" aria-label="새 과제 만들기">
+  <div class="dlg-hd"><div><h2>새 연습 과제</h2><p>학생 홈에 과제 카드로 보여요.</p></div><button type="button" class="x" aria-label="닫기">✕</button></div>
+  <div class="dlg-bd">
+    <label class="fld"><span>과제 이름</span><input class="inp" value="공기업 면접 대비 3회"></label>
+    <div class="fld"><span>어떤 연습을 하나요?</span>
+      <div class="chips" role="group"><button type="button" class="chip" aria-pressed="false">아무 면접이나</button><button type="button" class="chip" aria-pressed="false">전공·경험 면접</button><button type="button" class="chip" aria-pressed="true">기관·직무 맞춤 면접</button></div>
+      <select class="sel" style="margin-top:4px;max-width:340px"><option>기관은 학생이 골라요</option><option>한국전력공사</option><option>국민건강보험공단</option></select>
+      <small>복습 면접은 세지 않아요. 기관을 정하면 그 기관 맞춤 면접만 세요.</small></div>
+    <div class="two">
+      <div class="fld"><span>몇 번 하나요?</span><div class="step"><button type="button" class="btn sm" aria-label="줄이기">−</button><input class="inp" value="3" aria-label="횟수"><button type="button" class="btn sm" aria-label="늘리기">+</button><small style="color:#626B7A">회 (1~10)</small></div></div>
+      <div class="fld"><span>언제까지?</span><div style="display:flex;gap:8px;align-items:center"><input class="inp" value="2026-12-08" style="flex:1" aria-label="시작"><span>~</span><input class="inp" value="2026-12-18" style="flex:1" aria-label="마감"></div><small>시작일 전에 한 연습은 세지 않아요.</small></div>
+    </div>
+    <div class="fld"><span>누구에게 내나요?</span>
+      <div class="chips" role="group"><button type="button" class="chip" aria-pressed="false">모든 학생</button><button type="button" class="chip" aria-pressed="true">경영학과 ✓</button><button type="button" class="chip" aria-pressed="true">경제학과 ✓</button><button type="button" class="chip" aria-pressed="false">심리학과</button><button type="button" class="chip" aria-pressed="false">+ 학과 더 보기</button></div>
+      <small>지금 고른 학과의 학생 <b>120명</b>(테스트 계정 빼고). 학과를 입력하지 않은 학생은 '모든 학생'일 때만 받아요.</small></div>
+    <label class="fld"><span>학생에게 한마디 <small style="font-weight:400;color:#626B7A">(안 써도 돼요)</small></span><textarea class="inp">다음 주 공기업 서류 발표 전에 기관 맞춤 면접을 세 번 해 보세요. 끝나면 결과 화면의 '다시 답하기'까지 해 보면 좋아요.</textarea></label>
+  </div>
+  <div class="dlg-ft"><small>낸 뒤에도 마감일·한마디는 고칠 수 있어요. 지우면 학생 홈에서 사라지고, 학생의 연습 기록은 그대로예요.</small><div style="display:flex;gap:8px"><button type="button" class="btn">취소</button><button type="button" class="btn pri">과제 내기</button></div></div>
+</div></div></div></section>
+
+<!-- ③ 상세 -->
+<section class="board" id="detail"><h2 class="board-title">③ 과제 상세</h2>
+<p class="board-note">숫자와 목록은 학생들의 면접 기록에서 바로 세어요. 이름을 누르면 지금 있는 학생 상세로 가요.</p>
+<div class="board-body"><main class="main">
+  <div class="head">
+    <div><p style="margin:0 0 4px"><a href="#" style="color:#2F4B8A;font-weight:600;text-decoration:none">← 연습 과제</a></p>
+    <h1>공기업 면접 대비 3회</h1>
+    <p>기관·직무 맞춤 면접 3회 · 경영학과·경제학과 · 12월 8일(화) ~ 12월 18일(금) · <b>11일 남음</b></p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn">고치기</button><button type="button" class="btn">엑셀로 내려받기</button><button type="button" class="btn">과제 닫기</button></div>
+  </div>
+  <section class="kpis" aria-label="한눈에 보기">
+    <div class="kpi"><span>대상 학생</span><b>120명</b><small>테스트 계정 빼고</small></div>
+    <div class="kpi"><span>다 한 학생</span><b style="color:#1F6B3F">54명</b><small>45% · 3회 모두</small></div>
+    <div class="kpi"><span>하는 중</span><b>31명</b><small>1~2회 함</small></div>
+    <div class="kpi"><span>아직 0회</span><b style="color:#B23A14">35명</b><small>29%</small></div>
+  </section>
+  <div class="row2">
+    <section class="card wrapx"><h2>학과별</h2>
+      <table><thead><tr><th>학과</th><th class="r">대상</th><th>다 한 학생</th><th class="r">평균 점수</th></tr></thead><tbody>
+        <tr><td>경영학과</td><td class="r">74</td><td><div class="bar"><i><em style="width:51%"></em></i><b>38명 · 51%</b></div></td><td class="r">68점</td></tr>
+        <tr><td>경제학과</td><td class="r">46</td><td><div class="bar"><i><em style="width:35%"></em></i><b>16명 · 35%</b></div></td><td class="r">64점</td></tr>
+      </tbody></table>
+      <p style="margin:10px 0 0;font-size:12.5px;color:#626B7A">평균 점수는 이 과제 기간에 세어진 연습들의 종합 점수 평균이에요.</p>
+    </section>
+    <section class="card"><h2>학생</h2>
+      <div class="tabs" role="group"><button type="button" aria-pressed="true">아직 0회 35</button><button type="button" aria-pressed="false">하는 중 31</button><button type="button" aria-pressed="false">다 한 학생 54</button></div>
+      <ul class="names">
+        <li>김하늘 <small>경영 · 최근 연습 없음</small></li><li>이도윤 <small>경영</small></li><li>박서연 <small>경제</small></li><li>최지호 <small>경영</small></li><li>정유나 <small>경제</small></li><li>강민재 <small>경영</small></li><li>윤채원 <small>경영</small></li><li>임준서 <small>경제</small></li>
+      </ul>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn sm">35명 모두 보기</button><button type="button" class="btn sm">이름 복사 (문자·카톡 보내기용)</button></div>
+      <p style="margin:10px 0 0;font-size:12.5px;color:#626B7A">알림은 따로 보내지 않아요. 이름을 복사해 학과 단체방 등에 쓰는 방식이에요(1단계).</p>
+    </section>
+  </div>
+</main></div></section>
+
+<!-- ④ 학생 홈 -->
+<section class="board" id="student"><h2 class="board-title">④ 학생 홈 › 학교 과제 카드</h2>
+<p class="board-note">진행 중인 과제가 있을 때만 홈 오른쪽(휴대폰은 큰 글씨 아래)에 보여요. 과제가 없으면 지금 홈과 똑같아요.</p>
+<div class="board-body"><div class="stu"><div class="stu-in">
+  <div>
+    <p class="stu-eye">김하늘 님, 다시 오셨네요</p>
+    <h2 class="stu-h">지원 기관에 맞춰<br>연습해요.</h2>
+    <button type="button" class="stu-go">기관·직무 맞춤 면접</button>
+  </div>
+  <div>
+    <article class="task">
+      <div class="task-top"><span>학교에서 낸 연습 과제 · 취업지원팀</span><span style="color:#c2401b">11일 남음</span></div>
+      <h3>공기업 면접 대비 3회</h3>
+      <p>기관·직무 맞춤 면접을 12월 18일(금)까지 3번</p>
+      <div class="dots" aria-label="3번 중 1번 함"><i class="on"></i><i></i><i></i></div>
+      <div class="memo">“다음 주 공기업 서류 발표 전에 기관 맞춤 면접을 세 번 해 보세요. 끝나면 결과 화면의 '다시 답하기'까지 해 보면 좋아요.”</div>
+      <div class="task-ft"><div><b>1 / 3회</b><br><small>마지막 연습 12월 9일 · 72점</small></div><button type="button" class="go2">이어서 연습하기</button></div>
+    </article>
+    <article class="task done">
+      <div class="task-top"><span>학교에서 낸 연습 과제 · 경영학과 담당</span><span>12월 11일 마감</span></div>
+      <h3>전공 면접 첫 연습</h3>
+      <div class="dots"><i class="on"></i></div>
+      <div class="task-ft"><span class="done-b">✓ 다 했어요</span><small>마감일이 지나면 카드가 사라져요</small></div>
+    </article>
+  </div>
+</div></div></div></section>
+
+<section class="ann"><b>시안에서 정할 것</b>
+<ol>
+<li>과제를 낼 수 있는 사람: 교직원·관리자 + 학과 담당(맡은 학과에만) — 시안은 이렇게 그림</li>
+<li>다 했다의 기준: 횟수만 셈 (점수 기준은 2단계 후보)</li>
+<li>학생 알림: 홈 카드만 (문자·카톡·휴대폰 알림은 넣지 않음, '이름 복사'로 대신)</li>
+</ol></section>
+</body>
+</html>
