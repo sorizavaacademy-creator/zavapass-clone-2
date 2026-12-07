@@ -66,18 +66,22 @@ for (const [name, s, want] of [['046', fwdSql, 0], ['046 되돌리기', backSql,
   const b = s.split('\n').filter(l => !/^\s*--/.test(l)).join('\n');
   const iB = b.indexOf('\nbegin;'), iC = b.indexOf('\ncommit;');
   ok(iB >= 0 && iC > iB &&b.indexOf('drop policy') > iB && b.lastIndexOf('create policy') < iC, `${name}: begin~commit 한 묶음`);
-  const g = b.lastIndexOf("select pg_temp.zv_capture('after');");
-  ok(b.indexOf("select pg_temp.zv_capture('before');") > iB && b.indexOf("select pg_temp.zv_capture('before');") < b.indexOf('drop policy') && g > b.lastIndexOf('create policy') && g < iC
-    && new RegExp(`pg_temp\\.zv_multi\\(\\) <> ${want} then raise exception`).test(b) && /is distinct from pg_temp\.zv_md5\('after'\) then\s+raise exception/.test(b),
+  const pre = b.indexOf("select set_config('zv.before', pg_temp.zv_capture(), true);"), g = b.lastIndexOf("a text := pg_temp.zv_capture(); begin");
+  ok(pre > iB && pre < b.indexOf('drop policy') && g > b.lastIndexOf('create policy') && g < iC
+    && new RegExp(`pg_temp\\.zv_multi\\(\\) <> ${want} then raise exception`).test(b) && /if a is distinct from b then raise exception/.test(b) && /if coalesce\(b, ''\) = '' then raise exception/.test(b),
     `${name}: 바꾸기 전 지문 → 바꿈 → 뒤 지문, 다르거나 겹친 정책이 ${want}곳이 아니면 commit 전에 오류로 전체 취소`);
   const outside = b.replace(/\$f\$[\s\S]*?\$f\$/g, '');   // 임시 함수 몸(시험용 고치기·지우기는 해 보고 바로 취소함)은 빼고 봄
   ok(!/\b(alter table|drop table|truncate|insert into public|update public|delete from public|create (or replace )?function public|grant .* on public)\b/i.test(outside)
-    && (b.match(/create function (\S+)\(/g) || []).every(f => /create function pg_temp\./.test(f)) && /create temp table zv_acc/.test(b),
-    `${name}: 정책 말고 바꾸는 문장 없음 (임시 표·pg_temp 임시 함수만)`);
+    && (b.match(/create (or replace )?function (\S+)\(/g) || []).every(f => /function pg_temp\./.test(f)),
+    `${name}: 정책 말고 바꾸는 문장 없음 (pg_temp 임시 함수만)`);
+  // 2026-12-07 Supabase SQL Editor는 새 표를 보면 스크립트 끝(commit 뒤)에 'ALTER TABLE … ENABLE ROW LEVEL SECURITY'를 덧붙임 → 임시 표도 만들지 않음
+  ok(!/\bcreate\s+(temp|temporary|unlogged\s+)?\s*table\b/i.test(b), `${name}: 표를 만들지 않음 (Editor가 끝에 문장을 덧붙여 오류가 나던 것)`);
   ok(!/aqkukxcjcbfxqfesmuva/.test(s) && /dofmvcvulvxzeclvvfoi/.test(s), `${name}: 클론2 전용이라고 적혀 있고 운영 주소 없음`);
 }
-const cap = fwdSql.slice(fwdSql.indexOf('create function pg_temp.zv_capture'), fwdSql.indexOf('end $f$;'));
+const cap = fwdSql.slice(fwdSql.indexOf('create or replace function pg_temp.zv_capture'), fwdSql.indexOf('end $f$;'));
 ok(/update public\.%I set %I = %I/.test(cap) && /delete from public\.%I/.test(cap) && (cap.match(/raise exception using errcode = 'ZVRB1'/g) || []).length === 2
   && (cap.match(/exception when sqlstate 'ZVRB1' then null;/g) || []).length === 2, '시험용 고치기·지우기는 안쪽 묶음을 일부러 실패시켜 그 자리에서 취소 (2곳 모두)');
-ok(/^rollback;$/m.test(read('tests/046_rls_same_access.sql')) && !/^commit;$/m.test(read('tests/046_rls_same_access.sql')), 'tests/046_rls_same_access.sql은 끝이 rollback (아무것도 남기지 않음)');
+{ const tb = read('tests/046_rls_same_access.sql').split('\n').filter(l => !/^\s*--/.test(l)).join('\n'), outside = tb.replace(/\$f\$[\s\S]*?\$f\$/g, '');
+  ok(!/\b(create|drop|alter) policy\b|\bcommit;|\bcreate\s+(temp|temporary)?\s*table\b|\b(update|delete from|insert into) public\b/i.test(outside) && /pg_temp\.zv_capture\(\) access;\s*$/.test(tb),
+    'tests/046_rls_same_access.sql은 바꾸는 문장 없이 지금 상태만 보여 줌 (고치기·지우기는 시험 함수 안에서 바로 취소, 표 만들지 않음)'); }
 done();

@@ -14,27 +14,30 @@
 --       바꾼 뒤 다시 적어 하나라도 다르거나 겹친 정책이 남으면 오류를 내고 전체를 취소함(아무것도 안 바뀜). 고치기·지우기는 해 보고 바로 취소함
 --       + scripts/tests/check_sql_046.js — 새 정책 조건이 원래 조건을 하나도 빼거나 더하지 않고 OR로 이은 것인지 글자로 확인(쓰기 포함)
 --       + tests/046_rls_same_access.sql — 아무 때나 지금 상태(겹친 정책 수·접근 지문)를 볼 때
+-- 실행 기록: 2026-12-07 사용자가 클론2 SQL Editor에서 실행 → 성공(안쪽 확인 통과·저장, 겹친 정책 0·정책 130, Supabase 경고 32→0).
+--   그때 Editor가 끝(commit 뒤)에 'ALTER TABLE zv_acc ENABLE ROW LEVEL SECURITY'를 덧붙여, 이미 사라진 시험용 임시 표라 오류 글이 떴음(바뀐 것과 무관).
+--   그 뒤 시험 도구를 표 없이 글로 돌려주게 바꿈(정책 문장은 그대로) — 다시 돌릴 일이 생겨도 그 오류는 나지 않음
 -- 운영(ZAVAPASS)에는 실행하지 않음. 운영 정책은 다를 수 있어, 옮길 때는 운영 정책에서 같은 방법으로 새로 만들어야 함
 
 begin;
 
--- (안에서 쓰는 시험 도구 — 이 접속에만 있는 임시 표·임시 함수, commit 때 저절로 사라짐)
--- 계정마다(관리자·교직원·학생) 그 계정으로 로그인한 것처럼 25개 표에서 읽을 수 있는 행·고쳐지는 행·지워지는 행 수를 적음
+-- (안에서 쓰는 시험 도구 — 이 접속에만 있는 임시 함수. 표는 만들지 않음)
+-- 2026-12-07 처음엔 임시 표(zv_acc)에 적었는데, Supabase SQL Editor가 새 표를 보면 스크립트 끝(commit 뒤)에
+--   'ALTER TABLE zv_acc ENABLE ROW LEVEL SECURITY'를 덧붙여, 이미 사라진 표라 오류가 났음(046은 그 전에 성공·저장됨) → 표 없이 결과를 글로 돌려줌
+-- 계정마다(관리자·교직원·학생) 그 계정으로 로그인한 것처럼 25개 표에서 읽을 수 있는 행·고쳐지는 행·지워지는 행 수를 적어 '지문 · 합계'로 돌려줌
 -- 고치기(첫 칸 = 첫 칸, 바뀌는 것 없음)·지우기는 한 번 해 보고 그 자리에서 바로 취소함(안쪽 묶음을 일부러 실패시킴)
-create temp table zv_acc(tag text, who text, tbl text, kind text, v text) on commit drop;
-grant all on zv_acc to authenticated;
-create function pg_temp.zv_capture(p_tag text) returns void language plpgsql as $f$
-declare u record; t text; c text; n bigint; v_up text; v_del text; who text;
+create or replace function pg_temp.zv_capture() returns text language plpgsql as $f$
+declare u record; t text; c text; n bigint; v_sel text; v_up text; v_del text; who text; acc text[] := '{}'; s_sel bigint := 0; s_up bigint := 0; s_del bigint := 0; e int := 0; nacc int := 0;
   tbls text[] := array['activity_log','ai_coach_usage','ai_usage','answer_notes','answer_retries','answer_rewrites','app_settings','career_inbody',
     'daily_q','debate_practice','feedback','interview_answers','interview_plans','interview_records','notices','practice_notes','prep_state','profiles',
     'question_bookmarks','questions','real_reviews','tts_usage','user_presence','user_resumes','voice_lines'];
 begin
   for u in select id, case when is_admin then 'admin' when is_staff then 'staff' else 'student' end r from public.profiles order by id loop
-    who := u.r || ':' || left(u.id::text, 8);
+    who := u.r || ':' || left(u.id::text, 8); nacc := nacc + 1;
     perform set_config('request.jwt.claims', json_build_object('sub', u.id, 'role', 'authenticated')::text, true);
     execute 'set local role authenticated';
     foreach t in array tbls loop
-      execute format('insert into pg_temp.zv_acc select %L, %L, %L, %L, count(*)::text from public.%I', p_tag, who, t, 'select', t);
+      execute format('select count(*) from public.%I', t) into n; s_sel := s_sel + n; v_sel := n::text;
       select a.attname into c from pg_attribute a where a.attrelid = ('public.' || t)::regclass and a.attnum > 0 and not a.attisdropped order by a.attnum limit 1;
       v_up := null; v_del := null;
       begin
@@ -49,20 +52,22 @@ begin
         raise exception using errcode = 'ZVRB1';
       exception when sqlstate 'ZVRB1' then null; when others then v_del := 'E' || sqlstate;
       end;
-      insert into pg_temp.zv_acc values (p_tag, who, t, 'update', v_up), (p_tag, who, t, 'delete', v_del);
+      if v_up ~ '^\d+$' then s_up := s_up + v_up::bigint; else e := e + 1; end if;
+      if v_del ~ '^\d+$' then s_del := s_del + v_del::bigint; else e := e + 1; end if;
+      acc := acc || (who || '/' || t || '/s=' || v_sel || '/u=' || coalesce(v_up, '-') || '/d=' || coalesce(v_del, '-'));
     end loop;
     execute 'reset role';
   end loop;
+  return md5(array_to_string(acc, ',')) || ' · 계정 ' || nacc || ' · 읽기 ' || s_sel || ' · 고치기 ' || s_up || ' · 지우기 ' || s_del || ' · 막힘 ' || e;
 end $f$;
-create function pg_temp.zv_md5(p_tag text) returns text language sql as $f$
-  select md5(string_agg(who || '/' || tbl || '/' || kind || '=' || coalesce(v, '-'), ',' order by who, tbl, kind)) from pg_temp.zv_acc where tag = p_tag $f$;
-create function pg_temp.zv_multi() returns bigint language sql as $f$
+create or replace function pg_temp.zv_multi() returns bigint language sql as $f$
   select count(*) from (select p.tablename, c from pg_policies p
       cross join lateral unnest(case when p.cmd = 'ALL' then array['SELECT','INSERT','UPDATE','DELETE'] else array[p.cmd] end) c
      where p.schemaname = 'public' and p.permissive = 'PERMISSIVE' and (p.roles && array['authenticated','public']::name[])
      group by 1, 2 having count(*) > 1) x $f$;
 
-select pg_temp.zv_capture('before');
+-- 바꾸기 전 시험 결과를 이 묶음 안에서만 쓰는 설정값에 적어 둠
+select set_config('zv.before', pg_temp.zv_capture(), true);
 
 -- activity_log: activity_log: 관리자 읽기 · activity_log: 교직원 읽기
 drop policy "activity_log: 관리자 읽기" on public.activity_log;
@@ -257,12 +262,11 @@ create policy "voice_lines: 고치기 (관리자)" on public.voice_lines as perm
 create policy "voice_lines: 지우기 (관리자)" on public.voice_lines as permissive for delete to authenticated using (is_admin());
 
 -- 스스로 확인: 바꾸기 전·뒤 계정마다 읽기·고치기·지우기 결과가 하나라도 다르면, 또는 겹친 정책이 0곳이 아니면 오류를 내고 전체를 취소함(아무것도 안 바뀜)
-select pg_temp.zv_capture('after');
-do $$ begin
-  if (select count(*) from pg_temp.zv_acc where tag = 'before') = 0 then raise exception '시험이 비어 있음 — 취소함'; end if;
-  if pg_temp.zv_md5('before') is distinct from pg_temp.zv_md5('after') then
-    raise exception '계정마다 읽기·고치기·지우기 결과가 달라짐 (전 % · 뒤 %) — 전체 취소함', pg_temp.zv_md5('before'), pg_temp.zv_md5('after'); end if;
+do $$ declare b text := current_setting('zv.before', true); a text := pg_temp.zv_capture(); begin
+  if coalesce(b, '') = '' then raise exception '바꾸기 전 시험 결과가 없음 — 전체 취소함'; end if;
+  if a is distinct from b then raise exception '계정마다 읽기·고치기·지우기 결과가 달라짐 (전 % / 뒤 %) — 전체 취소함', b, a; end if;
   if pg_temp.zv_multi() <> 0 then raise exception '겹친 정책 %곳 (0이어야 함) — 전체 취소함', pg_temp.zv_multi(); end if;
+  raise notice '같음: %', a;
 end $$;
 
 commit;
