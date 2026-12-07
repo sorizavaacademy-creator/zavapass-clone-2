@@ -22,7 +22,7 @@ function make(opt = {}) {
   const ctx = vm.createContext({ sb, state, document, console: { warn: (...a) => warns.push(a.join(' ')), log() {} },
     setTimeout: clock.setTimeout, setInterval: clock.setInterval, clearInterval: clock.clearInterval,
     Activity: { hb: 7 }, stopLiveRefresh: () => log.push('stopLive'), interviewInProgress: () => env.busy,
-    handleLogout: async () => { log.push('logout'); state.currentUser = null; }, showScreen: s => log.push('screen:' + s), showToast: (m, k) => toasts.push([k, m]) });
+    handleLogout: async (o) => { log.push('logout' + (o && o.quiet ? ':quiet' : '')); state.currentUser = null; }, showScreen: s => log.push('screen:' + s), showToast: (m, k) => toasts.push([k, m]) });
   vm.runInContext(SRC + '\nthis.A = AuthWatch; AuthWatch.init();', ctx);
   return { A: ctx.A, ctx, clock, els, toasts, warns, log, state, env, fire: (ev, ses) => cb && cb(ev, ses) };
 }
@@ -56,7 +56,7 @@ const shown = t => !!(banner(t) && !banner(t).hidden);
   console.log('[4] 다시 로그인');
   { const t = make(); t.fire('SIGNED_OUT', null); await wait(t, 2000);
     await banner(t).btn.onclick(); await flush();
-    ok(t.log.includes('logout') && !shown(t) && !t.A.lost && t.A._iv === null, '"다시 로그인" → 원래 로그아웃 절차(handleLogout)로 로그인 화면, 띠 닫고 반복 멈춤');
+    ok(t.log.includes('logout:quiet') && !shown(t) && !t.A.lost && t.A._iv === null, '"다시 로그인" → 원래 로그아웃 절차(handleLogout, 조용히)로 로그인 화면, 띠 닫고 반복 멈춤');
     ok(t.toasts.some(([, m]) => /다시 로그인해 주세요/.test(m)), '"다시 로그인해 주세요" 알림 (확인 창 없음)'); }
   { const t = make(); t.ctx.handleLogout = async () => { throw new Error('x'); }; t.fire('SIGNED_OUT', null); await wait(t, 2000);
     await banner(t).btn.onclick(); await flush();
@@ -81,6 +81,22 @@ const shown = t => !!(banner(t) && !banner(t).hidden);
     ok(at > 0 && initAt > at, 'AuthWatch.init()은 객체 뒤에서 한 번 (읽히는 즉시는 sb만 씀)');
     const cbSrc = SRC.slice(SRC.indexOf('onAuthStateChange('), SRC.indexOf('this._sub ='));
     ok(!/await/.test(cbSrc), '알림을 받는 자리 안에서 sb를 기다리지 않음 (supabase-js가 멈출 수 있음 → setTimeout으로 미룸)'); }
+
+  // 2026-12-07 '다시 로그인'·기간 만료 때 '로그아웃했어요'와 안내가 두 개 겹치던 것 → handleLogout({ quiet:true })
+  console.log('[8] 로그아웃 알림은 하나만 (handleLogout opt.quiet)');
+  { const { fnSrc } = finders(L); const HL = fnSrc('async function handleLogout(opt){');
+    async function logout(arg) { const toasts = [], calls = [];
+      const c = vm.createContext({ state: { currentUser: { id: 'u1' } }, toasts, calls, accessWatchTimer: null, clearInterval() {},
+        PrepSync: { _t: 0 }, userScopeReset() {}, MicStream: { close() {} }, RealReport: { reset() {} }, Notice: { reset() {} }, DocQ: {}, AnswerAudio: { clear() {} }, SelfCam: { reset() {} },
+        Activity: { log: async () => {}, offline: async () => {} }, stopLiveRefresh() {}, SessionGuard: { stop() {} }, Map,
+        sb: { auth: { signOut: async () => { calls.push('signOut'); return {}; } } }, showScreen: s => calls.push(s), showToast: (m) => toasts.push(m) });
+      vm.runInContext(HL + '\nthis.go = handleLogout;', c); await c.go(arg); return { toasts, calls, user: c.state.currentUser }; }
+    const a = await logout(); ok(a.toasts.join() === '로그아웃했어요' && a.calls.includes('screen-login') && a.user === null, '로그아웃 버튼(인자 없음) → 예전처럼 "로그아웃했어요" 하나');
+    const b = await logout({ quiet: true }); ok(b.toasts.length === 0 && b.calls.includes('signOut') && b.calls.includes('screen-login') && b.user === null, 'quiet → 로그아웃 절차는 같고 알림만 띄우지 않음');
+    const ui = L.filter(l => /handleLogout\(/.test(l) && /onclick=|k === 'out'/.test(l));
+    ok(ui.length >= 5 && ui.every(l => /handleLogout\(\)/.test(l)), `화면의 로그아웃 버튼(${ui.length}곳)은 그대로 인자 없음 → 알림 그대로`);
+    const exp = L.filter(l => /await handleLogout\(.*\);/.test(l) && (/ACCESS_EXPIRED_MSG/.test(l) || /기간 만료 안내/.test(l)));
+    ok(exp.length === 2 && exp.every(l => /handleLogout\(\{ quiet:true \}\)/.test(l)), `기간 만료로 로그아웃하는 두 곳은 조용히 → 기간 만료 안내 하나만 (${exp.length}곳)`); }
 
   // 실제로 앱이 쓰는 supabase-js 2.118.0이 로그인 갱신 실패에 SIGNED_OUT을 보내는지 (가짜 서버로)
   console.log('[7] 실제 supabase-js 2.118.0 — 갱신 실패 → SIGNED_OUT');

@@ -371,7 +371,7 @@ function userScopeReset(nextUid){
   try{ Inbody.d = null; Inbody.peers = null; Inbody.loaded = false; Inbody._p = null; }catch(_){}
   try{ document.getElementById('modal-flow').classList.remove('active'); }catch(_){}
 }
-async function handleLogout(){
+async function handleLogout(opt){   // 2026-12-07 opt.quiet: 뒤에서 따로 안내를 띄우는 곳(로그인 끊김·기간 만료)은 '로그아웃했어요'를 띄우지 않음 — 알림이 두 개 겹치던 것
   try{ if(PrepSync._t){ clearTimeout(PrepSync._t); PrepSync._t = 0; if(state.currentUser) await PrepSync.flush(); } }catch(_){}   // 저장 대기분은 지금 학생 계정에 먼저 저장
   userScopeReset(null);
   try{ MicStream.close(); }catch(_){}
@@ -387,7 +387,7 @@ async function handleLogout(){
   try{ await sb.auth.signOut({ scope:'local' }); }catch(_){ try{ await sb.auth.signOut(); }catch(__){} }   // 이 기기만 로그아웃
   state.currentUser = null;
   showScreen('screen-login');
-  showToast('로그아웃했어요');
+  if(!(opt && opt.quiet)) showToast('로그아웃했어요');
 }
 /** 2026-12-02 이메일 확인을 켠 프로젝트: 가입 순간에는 로그인 세션이 없어 profiles를 저장할 수 없었음(→ 계정만 남고 '등록 정보가 없는 계정'으로 못 들어옴)
     가입할 때 정보를 계정(user_metadata.zv_signup)에 같이 남겨 두고, 이메일 확인 뒤 처음 로그인할 때 그 정보로 profiles를 만듦. 관리용 열은 DB(042)가 기본값으로 되돌림 */
@@ -1566,7 +1566,7 @@ const AuthWatch = {
     document.body.appendChild(b); b.querySelector('#ab-go').onclick = ()=>this.relogin(); return b; },
   async relogin(){
     this.reset();
-    try{ await handleLogout(); }catch(_){ state.currentUser = null; try{ showScreen('screen-login'); }catch(__){} }
+    try{ await handleLogout({ quiet:true }); }catch(_){ state.currentUser = null; try{ showScreen('screen-login'); }catch(__){} }
     showToast('다시 로그인해 주세요.', 'info');
   },
   reset(){ this.lost = false; if(this._iv){ clearInterval(this._iv); this._iv = null; } const b = document.getElementById('auth-banner'); if(b) b.hidden = true; },

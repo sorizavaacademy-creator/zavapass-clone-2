@@ -480,7 +480,7 @@ async function checkPendingApproval(manual){
     const { data: p, error } = await sb.from('profiles').select('allowed_fields, access_until, status, is_admin, note').eq('id', state.currentUser.id).single();
     if(error || !p) throw error || new Error('no profile');
     Object.assign(state.currentUser, { allowed: p.allowed_fields || [], accessUntil: p.access_until || null, status: p.status || state.currentUser.status, isAdmin: !!p.is_admin });
-    if(isAccessExpired(state.currentUser)){ if(isClosedExpired()){ showScreen('screen-pending'); return false; } await handleLogout(); showToast(ACCESS_EXPIRED_MSG); return false; }
+    if(isAccessExpired(state.currentUser)){ if(isClosedExpired()){ showScreen('screen-pending'); return false; } await handleLogout({ quiet:true }); showToast(ACCESS_EXPIRED_MSG); return false; }   // 2026-12-07 알림 하나만
     if(!isPendingUser()){
       showToast('연습이 열렸어요. 이제 면접 연습을 시작할 수 있어요.');
       try{ Activity.log('approved_enter'); }catch(_){}
@@ -507,7 +507,7 @@ function startAccessWatch(){
     if(typeof interviewInProgress === 'function' && interviewInProgress()) return;   // 진행 중인 면접은 끝까지
     clearInterval(accessWatchTimer); accessWatchTimer = null;
     if(isClosedExpired()){ document.querySelectorAll('.modal-overlay.active').forEach(m=>m.classList.remove('active')); showScreen('screen-pending'); showToast('이용 기간이 끝나 면접 연습이 닫혔어요.'); return; }
-    await handleLogout();
+    await handleLogout({ quiet:true });   // 2026-12-07 '로그아웃했어요'와 기간 만료 안내가 겹치던 것 → 하나만
     showToast(ACCESS_EXPIRED_MSG);
   }, 60000);
 }

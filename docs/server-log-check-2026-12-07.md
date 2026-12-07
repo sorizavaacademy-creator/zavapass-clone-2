@@ -133,3 +133,21 @@ Supabase는 한 번에 1,000행까지만 돌려줍니다. 12-02에 큰 목록은
 
 - `tests/045_rls_same_rows.sql` 다시 돌림: 정책 116 · 감싸지 않음 **0** · 감쌈 **45** · 감싼 것을 풀면 원래 정책과 같음 **true** · 계정 8개가 보이는 행 50 · 지문 `31d9aa6295c456a47d12b70c53a525b5` — 실행 전과 같음(감싼 것 말고 바뀐 것 없음, 계정마다 보이는 것 같음).
 - Supabase 성능 점검: 'auth_rls_initplan' 경고 45건 → **0건**. 남은 것: 같은 동작 정책 여러 개 32건(합쳐야 해서 따로 여쭤봄), 쓰이지 않은 색인 13건(정보 · 클론2에 자료가 거의 없어서 당연), 로그인 서버 연결 수 설정(정보).
+
+## 10. 로그인한 사람이 부를 수 있는 DB 함수 44개 — 확인만 함 (045 적용 뒤)
+
+보안 점검의 'Signed-In Users Can Execute SECURITY DEFINER Function' 44건을 함수 글을 읽어 하나씩 확인했습니다(읽기만 함).
+
+- 관리자용(`admin_fix_answers`·`admin_user_emails`·`ai_logs_summary`·`ai_usage_reset`·`reply_feedback`·`set_user_role`·`set_interviewer_voices` 등): 안에서 `is_admin()`·`is_manager()`로 막음.
+- 교직원용(`school_user_emails`·`ai_usage_admin_summary`): `is_school_staff()`·`can_see_user()`로 볼 수 있는 학생만.
+- 질문은행 불러오기(`qb_import_*`·`ic_import*`·`qb_additions_import`): 모두 첫 줄에서 `qb_can_import(p_token)`(관리자이거나 만료 기한 있는 토큰을 해시로 비교) — 아니면 '관리자만 할 수 있어요'.
+- 본인용(`save_set_review`·`student_fix_answer`·`feedback_reply_seen`·`session_*`·`ai_usage_*` 등): `auth.uid()`로 본인 것만.
+- 목록(`list_*`·`get_company_pack`·`get_gov_collection`): 로그인했는지(`auth.uid() is not null`)만 봄 — 모든 학생이 보는 공용 자료라 맞음.
+
+→ 고칠 것 없음. 새로 생긴 경고도 없음(로그인 없이 부를 수 있는 7개·정책 없는 `qb_import_tokens`(함수로만 씀)·유출 비밀번호 막기 꺼짐은 예전과 같음).
+
+## 11. 로그아웃 알림 하나만 (사용자 요청)
+
+- 예전: '다시 로그인'을 누르면 "로그아웃했어요"와 "다시 로그인해 주세요."가 둘 다, 이용 기간이 끝나 자동 로그아웃될 때도 "로그아웃했어요"와 기간 만료 안내가 둘 다 떴음.
+- 지금: `handleLogout(opt)`에 `{ quiet:true }`를 주면 "로그아웃했어요"만 띄우지 않음(로그아웃 절차는 같음). '다시 로그인'(`AuthWatch.relogin`)과 기간 만료 두 곳(`js/01`)만 이렇게 부르고, 화면의 로그아웃 버튼 7곳은 그대로(인자 없음 → 예전처럼 "로그아웃했어요").
+- 시험 `test_auth_watch.js` [8], 크롬: '다시 로그인' → "다시 로그인해 주세요." 하나, 로그아웃 버튼 → "로그아웃했어요" 하나, 오류 0.
