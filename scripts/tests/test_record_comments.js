@@ -10,13 +10,14 @@
 //  [10] 2026-12-08 한마디 읽음(052): 교직원 기록 창 '읽음/아직 안 읽음' · 학생이 읽으면 서버 표시(안 읽은 것만, 실패해도 멈추지 않음) · 다른 기기에서 읽었으면 알림 없음 · 못 적은 것 다시 적기 · 학교 관리 학생 상세 목록
 //  [11] 2026-12-08 이용 보고서 '교직원 피드백' 절: 기간 숫자(남긴 한마디·받은 학생·읽음·받은 뒤 다시 연습·점수) · 학교 관리에 보이는 학생만 · 표 없음이면 절 없음 · 못 읽음·일부만 · 늦은 결과 버림 · 엑셀 줄
 //  [12] 2026-12-08 한마디 틀(자주 쓰는 문장): 교직원 쓰는 칸에만 · 커서 자리에 띄어 넣기 · 안 눌렀으면 끝에 · 같은 문장 두 번 안 넣음 · 500자 넘으면 알림 · 서버에 안 보냄 · 펼친 채 다시 그림 · HTML 글자로
+//  [13] 2026-12-08 한마디 뒤 다시 연습했는지: 질문 한마디만 · 한마디 뒤 기록에서 같은 질문(띄어쓰기 무시·꼬리질문 빼기) · 첫 기록 점수와 처음 점수 · 몇 번 · 아직 안 함 · 모르면 안 보임 · 다른 학생 것 빼기 · 못 읽으면 null(예전 그대로) · 1,000행 넘음 · 창이 닫히면 안 붙임 · 다시 그려도 보임 · HTML 글자로
 //  [9] 2026-12-08 한마디에서 이 질문 다시 연습: 질문에 남긴 것만(꼬리질문 빼고) · 그 질문 하나로 복습 면접 · 질문 글 못 읽으면 버튼만 없음 · 교직원 화면엔 없음
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
 const { obj, fnSrc } = finders(L);
 const { ok, done } = checker();
-const SRC = [fnSrc('function escapeHtml(s)'), obj('RecordComments'), 'this.RecordComments = RecordComments;'].join('\n');
+const SRC = [fnSrc('function escapeHtml(s)'), fnSrc('async function sbAll(make, max)'), fnSrc('async function sbAllIn(make, col, ids, max)'), obj('RecordComments'),'this.RecordComments = RecordComments;'].join('\n');
 
 /** 아주 작은 가짜 화면 요소: innerHTML을 넣으면 그 안의 버튼·칸을 찾을 수 있게 만듦 */
 function el(tag = 'div') {
@@ -311,7 +312,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
   }
   { // 교직원 화면에는 다시 연습 버튼 없음
     const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : q.table === 'interview_answers' ? { data: ANS, error: null } : { data: [cm({ id: 1, answer_index: 0, edited_at: null })], error: null } }), host = el();
-    await c.RecordComments.mountStaff(host, 'r1', [0]); ok(!/data-rcretry/.test(host.children[0].innerHTML) && !c.sb.calls.some(q => q.table === 'interview_answers'), '교직원 기록 창: 다시 연습 버튼 없음 · 질문 글을 따로 읽지 않음');
+    await c.RecordComments.mountStaff(host, 'r1', [0]); ok(!/data-rcretry/.test(host.children[0].innerHTML) && !c.sb.calls.some(q => q.table === 'interview_answers' && (q.ops.find(o => o[0] === 'select') || [])[1] === 'question_index,question_text,kind'), '교직원 기록 창: 다시 연습 버튼 없음 · 학생용 질문 글 읽기는 안 함 (12-08부터 다시 연습했는지는 읽음 — [13])');
   }
 
   console.log('[10] 한마디 읽음 (2026-12-08 사용자 요청, 052)');
@@ -468,6 +469,61 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     const h = R.tplHtml(false); ok(!/<b>굵게/.test(h) && /&lt;b&gt;굵게/.test(h) && !/title="<i>"/.test(h), '문장·제목에 HTML이 섞여도 글자로');
   }
   { ok(APP.includes("(()=>{ try{ return this.tplHtml(box._tpl); }catch(_){ return ''; } })()"), '쓰는 칸: try로 감쌈 (틀이 깨져도 한마디는 쓸 수 있음)');
+  }
+  console.log('[13] 한마디 뒤 다시 연습했는지 (2026-12-08 사용자 요청)');
+  { const T = '2026-12-01T03:00:00Z', later = d => `2026-12-0${d}T03:00:00Z`;
+    const ORIG = [{ id: 'a0', record_id: 'r1', question_index: 0, question_text: '자기소개 해 주세요.', score: 70, kind: 'question' }, { id: 'a1', record_id: 'r1', question_index: 1, question_text: '최근 관심 있는 사회 이슈는?', score: 59, kind: 'question' }, { id: 'a1f', record_id: 'r1', question_index: 2, question_text: '꼬리 질문', score: 50, kind: 'followup' }];
+    const RECS = [{ id: 'rB', created_at: later(3), purpose: 'review' }, { id: 'rC', created_at: later(5), purpose: null }, { id: 'rD', created_at: later(6), purpose: null }];
+    const LA = [{ id: 'b1', record_id: 'rB', question_text: '  최근 관심 있는\n사회 이슈는? ', score: 72, kind: 'question' }, { id: 'c1', record_id: 'rC', question_text: '최근 관심 있는 사회 이슈는?', score: 80, kind: 'question' }, { id: 'd1', record_id: 'rD', question_text: '최근 관심 있는 사회 이슈는?', score: 90, kind: 'followup' }, { id: 'd2', record_id: 'rD', question_text: '꼬리 질문', score: 99, kind: 'question' }];
+    const route = (o = {}) => q => { const sel = arg(q, 'select');
+      if (q.table === 'interview_answers' && /question_index/.test(sel)) return o.origErr ? { data: null, error: { message: 'x' } } : { data: (o.orig || ORIG).filter(a => (arg(q, 'in') === 'record_id' ? (q.ops.find(x => x[0] === 'in') || [])[2] : []).includes(a.record_id)), error: null };
+      if (q.table === 'interview_records') return o.recErr ? { data: null, error: { message: 'y' } } : { data: o.recs || RECS, error: null };
+      if (q.table === 'interview_answers') { if (o.laErr) return { data: null, error: { message: 'z' } }; const ids = (q.ops.find(x => x[0] === 'in') || [])[2] || []; const [fr, to] = (q.ops.find(x => x[0] === 'range') || []).slice(1); const rows = (o.la || LA).filter(a => ids.includes(a.record_id)); return { data: rows.slice(fr || 0, (to == null ? rows.length : to + 1)), error: null }; }
+      return { data: [], error: null }; };
+    const C = [cm({ id: 11, record_id: 'r1', student_id: 'stu1', answer_index: 1, created_at: T }), cm({ id: 12, record_id: 'r1', student_id: 'stu1', answer_index: 0, created_at: T }), cm({ id: 13, record_id: 'r1', student_id: 'stu1', answer_index: null, created_at: T }),
+      cm({ id: 14, record_id: 'r1', student_id: 'stu1', answer_index: 2, created_at: T }), cm({ id: 15, record_id: 'r1', student_id: 'stu2', answer_index: 1, created_at: T }), cm({ id: 16, record_id: 'r1', student_id: 'stu1', answer_index: 1, created_at: later(4) })];
+    const c = mk({ sb: route() }), R = c.RecordComments;
+    const m = await R.afterFor('stu1', C);
+    ok(m[11] && m[11].at === later(3) && m[11].score === 72 && m[11].prev === 59 && m[11].n === 2 && m[11].review === true, 'Q2 한마디: 첫 다시 연습 12.03 복습 72점 · 처음 59점 · 모두 2번 (띄어쓰기·줄바꿈 무시, 꼬리질문으로 나온 같은 글은 안 셈)');
+    ok(m[12] && m[12].none === true, 'Q1 한마디: 그 뒤 같은 질문 없음 → 아직 안 함');
+    ok(!(13 in m), '면접 전체에 남긴 한마디는 셈하지 않음');
+    ok(!(14 in m), '꼬리질문에 남긴 한마디(질문 글을 모름)는 아무것도 안 보임');
+    ok(!(15 in m), '다른 학생 한마디는 빼기');
+    ok(m[16] && m[16].at === later(5) && m[16].score === 80 && m[16].n === 1, '한마디보다 앞선 기록은 안 셈 (12-04 한마디 → 12-05 기록만)');
+    const recQ = c.sb.calls.find(q => q.table === 'interview_records');
+    ok(recQ && arg(recQ, 'eq') === 'user_id' && (recQ.ops.find(o => o[0] === 'eq') || [])[2] === 'stu1' && (recQ.ops.find(o => o[0] === 'gt') || [])[2] === T, '그 학생 기록 중 가장 이른 한마디 뒤 것만 읽음');
+    ok(!c.sb.calls.some(q => ['insert', 'update', 'delete', 'upsert'].some(k => has(q, k))), '읽기만 함');
+    ok(Object.keys(await R.afterFor('stu1', [])).length === 0 && Object.keys(await R.afterFor('', C)).length === 0 && Object.keys(await R.afterFor('stu1', [C[2]])).length === 0, '질문 한마디가 없으면 서버에 묻지 않고 빈 결과');
+    for (const [nm, o] of [['처음 답 못 읽음', { origErr: true }], ['기록 못 읽음', { recErr: true }], ['뒤 기록 답 못 읽음', { laErr: true }]]) { const x = mk({ sb: route(o) }); ok(await x.RecordComments.afterFor('stu1', C) === null, `${nm} → null (아무것도 안 보임)`); }
+    { const x = mk({ sb: () => { throw new Error('boom'); } }); ok(await x.RecordComments.afterFor('stu1', C) === null, '서버 부르기가 던져도 null'); }
+    { const many = Array.from({ length: 150 }, (_, i) => ({ id: 'm' + i, created_at: later(2), purpose: null })), la = [];
+      many.forEach((r, i) => { for (let k = 0; k < 8; k++) la.push({ id: r.id + '-' + k, record_id: r.id, question_text: k === 7 && i === 149 ? '최근 관심 있는 사회 이슈는?' : '다른 질문 ' + k, score: 66, kind: 'question' }); });
+      const x = mk({ sb: route({ recs: many, la }) }); const mm = await x.RecordComments.afterFor('stu1', [C[0]]);
+      ok(mm[11] && mm[11].score === 66 && mm[11].n === 1, '뒤 기록 150개·답 1,200개 (100개씩 나눠 1,000행 넘게) — 마지막 것도 찾음');
+    }
+    // 글
+    ok(R.afterHtml({ at: later(3), score: 72, prev: 59, n: 2 }) === '<p class="rc-after on">학생이 이 질문을 다시 연습했어요 · 12-03 · 59점 → 72점 (▲ 13) · 모두 2번</p>', '다시 연습: 날짜 · 처음 → 다시 (차이) · 몇 번');
+    ok(/72점 → 60점 \(▼ 12\)/.test(R.afterHtml({ at: later(3), score: 60, prev: 72, n: 1 })) && /(같음)/.test(R.afterHtml({ at: later(3), score: 60, prev: 60, n: 1 })) && !/모두/.test(R.afterHtml({ at: later(3), score: 60, prev: 60, n: 1 })), '내려가면 ▼ · 같으면 같음 · 1번이면 횟수 안 붙임');
+    ok(/연습했어요 · 12-03 · 72점<\/p>$/.test(R.afterHtml({ at: later(3), score: 72, prev: null, n: 1 })) && /연습했어요 · 12-03<\/p>$/.test(R.afterHtml({ at: later(3), score: null, prev: 59, n: 1 })), '점수가 없으면 있는 것만');
+    ok(R.afterHtml({ none: true }) === '<p class="rc-after">아직 이 질문을 다시 연습하지 않았어요.</p>' && R.afterHtml(null) === '' && R.afterHtml(undefined) === '', '아직 안 함 · 없으면 빈 글');
+    ok(!/<b>/.test(R.afterHtml({ at: '<b>x</b>', score: 1, prev: 1, n: 1 })), '날짜 칸에 HTML이 와도 글자로');
+    ok(R.afterShort({ at: later(3), score: 72, prev: 59, n: 1 }) === ' · 다시 연습함 59→72점' && R.afterShort({ none: true }) === ' · 아직 다시 연습 안 함' && R.afterShort(undefined) === '', '학생 상세 목록용 짧은 글');
+    // 교직원 기록 창에 붙이기
+    const lis = [11, 12, 13].map(id => ({ dataset: { rcid: String(id) }, html: '', querySelector() { return this.html ? {} : null; }, insertAdjacentHTML(_, h) { this.html += h; } }));
+    const box = { isConnected: true, querySelectorAll: sel => sel === 'li.rc-item[data-rcid]' ? lis : [] };
+    const y = mk({ sb: route() }); await y.RecordComments.afterMount(box, 'stu1', C);
+    ok(/59점 → 72점/.test(lis[0].html) && /아직 이 질문을/.test(lis[1].html) && lis[2].html === '' && box._after && box._after[11], '다 읽으면 그린 줄에 덧붙임 (면접 전체 한마디엔 없음) · 다음 그리기용으로 기억');
+    await y.RecordComments.afterMount(box, 'stu1', C); ok((lis[0].html.match(/rc-after/g) || []).length === 1, '두 번 불려도 한 줄');
+    const gone = { isConnected: false, querySelectorAll: () => lis.map(l => Object.assign(l, { html: '' })) }; lis.forEach(l => { l.html = ''; });
+    const z = mk({ sb: route() }); await z.RecordComments.afterMount(gone, 'stu1', C); ok(lis.every(l => l.html === '') && !gone._after, '읽는 사이 창을 닫으면 붙이지 않음');
+    const w = mk({ sb: route({ recErr: true }) }), wb = { isConnected: true, querySelectorAll: () => lis }; await w.RecordComments.afterMount(wb, 'stu1', C); ok(lis.every(l => l.html === '') && !wb._after, '못 읽으면 아무것도 안 붙임 (예전 그대로)');
+    // 다시 그려도
+    const host = el(); host._after = { 11: { at: later(3), score: 72, prev: 59, n: 1 } };
+    R.paintStaff(host, 'r1', 'stu1', [C[0], C[2]], ['0', '1']);
+    ok(/data-rcid="11"/.test(host.innerHTML) && /59점 → 72점/.test(host.innerHTML) && (host.innerHTML.match(/rc-after/g) || []).length === 1, '남기기·지우기 뒤 다시 그려도 보임 (기억한 것으로)');
+    const stu = R.item(C[0], false, null, '최근 관심 있는 사회 이슈는?', false, null); ok(!/data-rcid/.test(stu) && !/rc-after/.test(stu), '학생 화면엔 없음');
+    // 이어 붙인 자리
+    ok(APP.includes("try{ this.afterMount(box, sid, r.data || []); }catch(_){}") && APP.includes("try{ const m = await this.afterFor(sid, L.slice(0, 12));"), '기록 창·학생 상세에서 try로 부름 (기다리지 않거나 목록을 먼저 그림)');
   }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });
