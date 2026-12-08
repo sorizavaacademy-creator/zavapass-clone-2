@@ -868,6 +868,7 @@ const InterviewDraft = {
       followups: state.dialogFollowups, timedMode: state.timedMode,
       reviewQuestions: (state.selectedField && state.selectedField.id === 'review') ? (state.reviewQuestions || null) : null,
       questions: part.questions || null, doneQ: part.doneQ || 0, setLeftMs: part.setLeftMs, asks,
+      flowCtx: state.flowCtx ? JSON.parse(JSON.stringify(state.flowCtx)) : null,   // 2026-12-07 새로고침·브라우저가 꺼진 뒤 '이어서 연습'하면 면접 준비에서 고른 것(면접관·면접 종류·기관)이 없어져 목소리가 자막으로만 나오고 기록의 면접 종류·기관이 비던 것: 같이 보관
     };
     try{ localStorage.setItem(this.key(), JSON.stringify(d)); }catch(_){}
   },
@@ -904,6 +905,8 @@ const InterviewDraft = {
     state.dialogPressure = d.pressure || state.dialogPressure; if(d.followups != null) state.dialogFollowups = d.followups;
     state.timedMode = d.timedMode || 'free'; state.realSet = !!d.realSet; state.interviewStyle = 'dialog';
     if(d.reviewQuestions) state.reviewQuestions = d.reviewQuestions;
+    if('flowCtx' in d){ state.flowCtx = d.flowCtx || null; CompanyData.cur = null; state.companyPackP = null;   // 2026-12-07 면접 준비에서 고른 것 되살림 (예전에 보관한 것은 flowCtx가 없어 예전 그대로)
+      const fc = state.flowCtx; if(fc && fc.purpose === 'job' && fc.job && fc.job.companyId){ try{ state.companyPackP = CompanyData.pack(fc.job.companyId).then(p=>{ CompanyData.cur = p; return p; }); }catch(_){} } }   // 기관 맞춤이면 기관 자료도 다시 (저장할 때 기관이 같이 남게)
     return true;
   },
 };
@@ -928,6 +931,7 @@ async function draftShowResult(){
     state.answerScores=[]; state.answerFeedback=[]; state.answerTexts=[]; state.answerDelivery=[];
     StenoLoop.stats = { setTimeUp:false };
     try{ Activity.log('draft_result', { answered: d.asks.length }); }catch(_){}
+    if(state.companyPackP){ try{ await Promise.race([state.companyPackP, new Promise(r=>setTimeout(r, 5000))]); }catch(_){} }   // 2026-12-07 바로 저장하니 기관 자료를 잠깐(최대 5초) 기다림 — 못 받아도 저장은 그대로
     await finishDialogInterview(d.asks.map(a=>Object.assign({}, a)), []);
   }catch(e){ console.error(e); showToast('결과를 만들지 못했어요. '+friendlyErr(e), 'warn'); }
 }
