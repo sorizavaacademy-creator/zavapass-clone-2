@@ -1313,6 +1313,67 @@ const RecordComments = {
       + (L.length > 12 ? `<p class="schl-dim">그 밖 ${L.length - 12}개는 연습 기록에서 볼 수 있어요.</p>` : '');
     box.querySelectorAll('[data-rcrec]').forEach(b=>b.onclick = ()=>{ try{ School.openRecord(b.dataset.rcrec, sid); }catch(e){ console.warn('[한마디]', e); } });
   },
+  /* 2026-12-08 이용 보고서 '교직원 피드백' 절(사용자 요청 3번, DB 변경 없음): 기간 안에 남긴 한마디 · 받은 학생 · 학생이 읽은 비율(052) · 받은 뒤 다시 연습한 학생.
+     School.rpBuild·rpCsv에서 try로 한 줄씩 부름. 표가 없으면(050 전) 절 없음. 학교 관리에 보이는 학생(테스트 계정 빼기·맡은 학과)만 셈.
+     한마디는 비교 기간 시작부터 보고서 기간 끝까지 한 번에 읽어 두고(sbAll — 1,000개 넘어도), 다 읽으면 보고서를 다시 그림 */
+  rpKey(P){ return [P.ps.getTime(), P.e.getTime(), (School.d && School.d.at) || '', (state.currentUser && state.currentUser.id) || ''].join('|'); },
+  async rpLoad(P, force){
+    const key = this.rpKey(P); if(!force && this._rp && this._rp.key === key) return;
+    const me = this._rp = { key, loading: true, list: null, err: '', missing: false, partial: false };
+    let r; try{ r = await sbAll(()=>sb.from('record_comments').select('*').gte('created_at', P.ps.toISOString()).lt('created_at', P.e.toISOString()).order('id')); }catch(e){ r = { error: e }; }
+    if(this._rp !== me) return;   // 그사이 기간·계정·학교 관리 자료가 바뀌었으면 버림
+    me.loading = false; me.at = Date.now();
+    if(!r || (r.error && !(r.data && r.data.length))){ const e = (r && r.error) || {}; if(this.missing(e)) me.missing = true; else me.err = String(e.message || e || '알 수 없는 오류'); }
+    else { me.list = r.data || []; me.partial = !!r.partial; }
+    try{ if(School.d && !School.sel && state.adminView === 'sch-report' && School.view === 'report') School.render(); }catch(e){ console.warn('[교직원 피드백]', e); }
+  },
+  /** 숫자 계산. 다시 연습 = 그 기간에 처음 받은 한마디 뒤(지금까지) 그 학생의 면접 기록이 있음 · 점수 = 한마디를 받은 기록 점수 → 그 뒤 첫 점수 */
+  rpCalc(P, L){
+    const S = School, sm = S.d.sMap, T = x=>new Date(x).getTime(), inR = (c, a, b)=>{ const x = T(c.created_at); return x >= a.getTime() && x < b.getTime(); };
+    const mine = (L || []).filter(c=>sm[c.student_id]), A = mine.filter(c=>inR(c, P.s, P.e)), B = mine.filter(c=>inR(c, P.ps, P.pe));
+    const hasSeen = mine.some(c=>'seen_at' in c) || (L || []).some(c=>'seen_at' in c), avg = a=>a.length ? Math.round(a.reduce((x, y)=>x + y, 0) / a.length) : null;
+    const recBy = {}, recOf = {}; (S.d.recs || []).forEach(r=>{ recBy[r.id] = r; (recOf[r.user_id] = recOf[r.user_id] || []).push(r); });
+    const stu = {}; A.forEach(c=>{ const o = stu[c.student_id] = stu[c.student_id] || { first: c, n: 0 }; o.n++; if(T(c.created_at) < T(o.first.created_at)) o.first = c; });
+    const before = [], after = []; let again = 0;
+    Object.entries(stu).forEach(([sid, o])=>{ const at = T(o.first.created_at), later = (recOf[sid] || []).filter(r=>T(r.created_at) > at).sort((a, b)=>T(a.created_at) - T(b.created_at));
+      if(later.length){ again++; o.again = true; }
+      const base = recBy[o.first.record_id], nx = later.find(r=>r.score != null); if(base && base.score != null && nx){ before.push(base.score); after.push(nx.score); } });
+    const dept = {}; A.forEach(c=>{ const p = sm[c.student_id], k = (p && p.dept) || '(학과 미입력)', o = dept[k] = dept[k] || { c: (p && p.college) || '', d: k, n: 0, seen: 0, stu: new Set(), again: new Set() }; o.n++; if(c.seen_at) o.seen++; o.stu.add(c.student_id); if(stu[c.student_id].again) o.again.add(c.student_id); });
+    return { A, B, n: A.length, bn: B.length, stu: Object.keys(stu).length, bstu: new Set(B.map(c=>c.student_id)).size, authors: new Set(A.map(c=>c.author_id).filter(Boolean)).size,
+      hasSeen, seen: A.filter(c=>c.seen_at).length, again, pairs: before.length, before: avg(before), after: avg(after), up: before.filter((x, i)=>after[i] > x).length,
+      dept: Object.values(dept).sort((a, b)=>(a.c || '').localeCompare(b.c || '', 'ko') || b.n - a.n || a.d.localeCompare(b.d, 'ko')) };
+  },
+  rpSec(P){
+    if(!School.d) return ''; const R = this._rp;
+    if(!R || R.key !== this.rpKey(P)){ this.rpLoad(P); return '<section class="rp-sec" id="rp-fb"><h2>교직원 피드백 (한마디)</h2><p class="rp-empty">교직원 한마디를 불러오는 중…</p></section>'; }
+    if(R.missing) return '';   // 표가 없으면(050 전) 보고서는 예전 그대로
+    const head = '<section class="rp-sec" id="rp-fb"><h2>교직원 피드백 (한마디)</h2>', E = s=>this.E(s), pct = (a, b)=>b ? Math.round(a / b * 100) : 0;
+    if(R.loading) return head + '<p class="rp-empty">교직원 한마디를 불러오는 중…</p></section>';
+    if(R.err && Date.now() - (R.at || 0) > 30000){ this.rpLoad(P, true); return head + '<p class="rp-empty">교직원 한마디를 다시 불러오는 중…</p></section>'; }   // 못 읽었으면 30초 뒤 보고서를 다시 열 때 다시 (바로 다시 부르면 그리기가 되풀이됨)
+    if(R.err) return head + `<p class="rp-note">교직원 한마디를 불러오지 못했어요 (${E(R.err)}). 잠시 뒤 보고서를 다시 열어 주세요.</p></section>`;
+    const C = this.rpCalc(P, R.list), warn = R.partial ? '<p class="rp-note">한마디를 일부만 받아 숫자가 실제보다 적을 수 있어요.</p>' : '';
+    if(!C.n) return head + warn + `<p class="rp-empty">이 기간에 학생에게 남긴 한마디가 없어요.${C.bn ? ` (${E(P.plabel)}에는 ${C.bn}개)` : ''}</p></section>`;
+    const kpi = (l, v, d, s)=>`<div class="rp-kpi"><span>${l}</span><b>${v}</b>${d || ''}${s ? `<small>${s}</small>` : ''}</div>`;
+    const sum = `이 기간 교직원 <b>${C.authors}명</b>이 학생 <b>${C.stu}명</b>에게 한마디 <b>${C.n}개</b>를 남겼어요.`
+      + (C.hasSeen ? ` 학생이 읽은 한마디는 <b>${pct(C.seen, C.n)}%</b>(${C.seen}개)예요.` : '')
+      + ` 한마디를 받은 학생 중 <b>${C.again}명(${pct(C.again, C.stu)}%)</b>이 그 뒤 다시 연습했어요.`
+      + (C.pairs ? ` 한마디를 받은 연습은 평균 ${C.before}점, 그 뒤 첫 연습은 평균 <b>${C.after}점</b>이에요 (${C.pairs}명 중 ${C.up}명 점수 오름).` : '');
+    return head + warn + `<div class="rp-sum"><p>${sum}</p></div>`
+      + `<div class="rp-kpis">${kpi('남긴 한마디', `${C.n}개`, School.rpDelta(C.n, C.bn, '개'), `남긴 교직원 ${C.authors}명`)}${kpi('한마디를 받은 학생', `${C.stu}명`, School.rpDelta(C.stu, C.bstu, '명'), '')}${kpi('학생이 읽음', C.hasSeen ? `${pct(C.seen, C.n)}%` : '–', '', C.hasSeen ? `${C.seen}개 / ${C.n}개` : '읽음 기록 전')}${kpi('받은 뒤 다시 연습', `${C.again}명`, '', `받은 학생의 ${pct(C.again, C.stu)}%`)}</div>`
+      + (C.dept.length ? `<h3 class="rp-h3">학과별</h3><table class="rp-t"><thead><tr><th>단과대학</th><th>학과</th><th class="r">받은 학생</th><th class="r">한마디</th><th class="r">읽음</th><th class="r">다시 연습</th></tr></thead><tbody>${C.dept.map(o=>`<tr><td>${E(o.c)}</td><td><b>${E(o.d)}</b></td><td class="r">${o.stu.size}명</td><td class="r">${o.n}개</td><td class="r">${C.hasSeen ? pct(o.seen, o.n) + '%' : '–'}</td><td class="r">${o.again.size}명</td></tr>`).join('')}</tbody></table>` : '')
+      + `<p class="rp-empty">기준: 보고서 기간에 남긴 한마디(학교 관리에 보이는 학생 것만). 읽음은 학생이 지금까지 읽은 것, 다시 연습은 그 기간에 처음 받은 한마디 뒤 지금까지 한 면접 연습(복습 면접 포함)이에요.</p></section>`;
+  },
+  csvRows(P){
+    if(!School.d) return []; const R = this._rp, out = [[], ['교직원 피드백 (한마디)']];
+    if(!R || R.key !== this.rpKey(P) || R.loading){ this.rpLoad(P); out.push(['교직원 피드백', '아직 다 불러오지 못했어요. 화면에 교직원 피드백 절이 다 보인 뒤 다시 내려받아 주세요.']); return out; }
+    if(R.missing) return [];
+    if(R.err){ out.push(['교직원 피드백', `불러오지 못했어요 (${R.err})`]); return out; }
+    const C = this.rpCalc(P, R.list), pct = (a, b)=>b ? Math.round(a / b * 100) : 0;
+    out.push(['항목', '이번 기간', '비교 기간'], ['남긴 한마디', C.n, C.bn], ['한마디를 받은 학생', C.stu, C.bstu], ['남긴 교직원', C.authors, ''], ['학생이 읽음(%)', C.hasSeen && C.n ? pct(C.seen, C.n) : '', ''], ['받은 뒤 다시 연습한 학생', C.again, ''], ['받은 연습 평균 점수', C.before == null ? '' : C.before, ''], ['그 뒤 첫 연습 평균 점수', C.after == null ? '' : C.after, '']);
+    if(R.partial) out.push(['주의', '한마디를 일부만 받아 숫자가 실제보다 적을 수 있어요']);
+    if(C.dept.length){ out.push([], ['단과대학', '학과', '받은 학생', '한마디', '읽음(%)', '다시 연습한 학생']); C.dept.forEach(o=>out.push([o.c, o.d, o.stu.size, o.n, C.hasSeen ? pct(o.seen, o.n) : '', o.again.size])); }
+    return out;
+  },
   /** 학생 홈: 아직 안 본 한마디가 있으면 맨 위에 알림 한 줄 */
   homeHide(){ const el = document.getElementById('hz-rc'); if(el){ el.hidden = true; el.innerHTML = ''; } },
   async homeLoad(){

@@ -8,6 +8,7 @@
 //  [6] 이어 붙인 자리: js/03·05·09 한 줄씩 try로
 //  [8] 2026-12-08 한마디 고치기(051): 051 전엔 버튼 없음 · 내 것만 · 취소 · 빈 글·안 바뀜은 안 보냄 · 권한 없음·0행·끊김·던짐 → 고친 글 그대로 · 두 번 누름 · 글만 보냄 · 창 닫힘 · 학생은 "고침"만
 //  [10] 2026-12-08 한마디 읽음(052): 교직원 기록 창 '읽음/아직 안 읽음' · 학생이 읽으면 서버 표시(안 읽은 것만, 실패해도 멈추지 않음) · 다른 기기에서 읽었으면 알림 없음 · 못 적은 것 다시 적기 · 학교 관리 학생 상세 목록
+//  [11] 2026-12-08 이용 보고서 '교직원 피드백' 절: 기간 숫자(남긴 한마디·받은 학생·읽음·받은 뒤 다시 연습·점수) · 학교 관리에 보이는 학생만 · 표 없음이면 절 없음 · 못 읽음·일부만 · 늦은 결과 버림 · 엑셀 줄
 //  [9] 2026-12-08 한마디에서 이 질문 다시 연습: 질문에 남긴 것만(꼬리질문 빼고) · 그 질문 하나로 복습 면접 · 질문 글 못 읽으면 버튼만 없음 · 교직원 화면엔 없음
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
@@ -370,6 +371,64 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     const nb = mk({}); let threw = false; try { await nb.RecordComments.stuLoad('stu1', () => true); } catch (_) { threw = true; } ok(!threw && !nb.sb.calls.length, '칸이 없으면 읽지 않음');
     const h = s => APP.includes(s);
     ok(h("try{ RecordComments.stuLoad(p.id, ()=>this.sel === p.id); }catch(_){}") && h('<section id="schl-rc-sec"><h3>학생에게 남긴 한마디'), '학교 관리 학생 상세(js/04): 칸 한 줄 · try로 한 줄');
+  }
+
+  console.log('[11] 이용 보고서 교직원 피드백 절 (2026-12-08 사용자 요청 3번)');
+  { const P = { s: new Date('2026-12-01T00:00:00+09:00'), e: new Date('2027-01-01T00:00:00+09:00'), ps: new Date('2026-11-01T00:00:00+09:00'), pe: new Date('2026-12-01T00:00:00+09:00'), plabel: '11월' };
+    const sMap = { stu1: { id: 'stu1', dept: '심리학과', college: '사회과학대학' }, stu2: { id: 'stu2', dept: '경제학과', college: '사회과학대학' } };
+    const recs = [{ id: 'r4', user_id: 'stu1', created_at: '2026-12-06T01:00:00Z', score: 80 }, { id: 'r2', user_id: 'stu1', created_at: '2026-12-04T01:00:00Z', score: 70 }, { id: 'r3', user_id: 'stu2', created_at: '2026-12-02T01:00:00Z', score: 50 }, { id: 'r1', user_id: 'stu1', created_at: '2026-12-01T03:00:00Z', score: 60 }];
+    const C = (id, sid, rid, at, au, seen, x) => Object.assign({ id, student_id: sid, record_id: rid, created_at: at, author_id: au, author_name: 'n', answer_index: null, body: 'b', edited_at: null, seen_at: seen }, x || {});
+    const ROWS = [C(1, 'stu1', 'r1', '2026-12-02T01:00:00Z', 'a1', '2026-12-02T05:00:00Z'), C(2, 'stu1', 'r2', '2026-12-05T01:00:00Z', 'a2', null), C(3, 'stu2', 'r3', '2026-12-03T01:00:00Z', 'a1', null), C(4, 'stuX', 'rX', '2026-12-04T01:00:00Z', 'a1', null), C(5, 'stu2', 'r3', '2026-11-15T01:00:00Z', 'a1', null)];
+    const mkR = (handler, o = {}) => { const out = { renders: 0, warns: [] };
+      const School = { d: o.noD ? null : { sMap, recs, at: 1 }, sel: null, view: 'report', render() { out.renders++; }, rpDelta: (a, b, u) => a === b ? '[같음]' : `[${a - b > 0 ? '+' : ''}${a - b}${u}]` };
+      const ctx = vm.createContext({ Promise, console: { warn: (...a) => out.warns.push(a.join(' ')), log() {} }, Set, Date, Math, JSON, Object, Array, String, Number, Proxy, setTimeout, School,
+        state: { adminView: 'sch-report', currentUser: { id: 'staff1', role: 'staff' } }, sb: fakeSb(handler), formatDateShort: x => x });
+      vm.runInContext([fnSrc('function escapeHtml(s)'), fnSrc('async function sbAll(make, max)'), obj('RecordComments'), 'this.RecordComments = RecordComments;'].join('\n'), ctx);
+      return Object.assign(ctx, { out }); };
+    const r = mkR(() => ({ data: ROWS, error: null })), R = r.RecordComments;
+    const h0 = R.rpSec(P); ok(/교직원 피드백/.test(h0) && /불러오는 중/.test(h0), '처음엔 "불러오는 중" 절');
+    await tick(); await tick();
+    const q = r.sb.calls[0]; ok(q.table === 'record_comments' && q.ops.some(o => o[0] === 'gte' && o[2] === P.ps.toISOString()) && q.ops.some(o => o[0] === 'lt' && o[2] === P.e.toISOString()) && has(q, 'range'), '비교 기간 시작 ~ 보고서 기간 끝을 한 번에 · 1,000개씩 나눠 받음(sbAll)');
+    ok(r.out.renders === 1, '다 읽으면 보고서를 한 번 다시 그림');
+    const h = R.rpSec(P), txt = h.replace(/<[^>]+>/g, '');
+    ok(/교직원 2명이 학생 2명에게 한마디 3개/.test(txt), '요약: 남긴 교직원·받은 학생·한마디 수 (학교 관리에 없는 학생·비교 기간 것은 빼고)');
+    ok(/읽은 한마디는 33%\(1개\)/.test(txt) && /학생이 읽음33%/.test(txt), '학생이 읽은 비율');
+    ok(/1명\(50%\)이 그 뒤 다시 연습/.test(txt) && /받은 뒤 다시 연습1명/.test(txt), '받은 뒤 다시 연습한 학생 (처음 받은 한마디 뒤 기록이 있는 학생)');
+    ok(/평균 60점, 그 뒤 첫 연습은 평균 70점/.test(txt) && /1명 중 1명 점수 오름/.test(txt), '한마디 받은 연습 점수 → 그 뒤 첫 점수');
+    ok(/남긴 한마디3개\[\+2개\]/.test(txt) && /한마디를 받은 학생2명\[\+1명\]/.test(txt), '비교 기간 대비 (보고서와 같은 rpDelta)');
+    const rowsTxt = (h.match(/<tbody>([\s\S]*?)<\/tbody>/) || [])[1].split('</tr>').map(x => x.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|')).filter(x => x.length > 1);
+    ok(rowsTxt.length === 2 && /심리학과\|1명\|2개\|50%\|1명/.test(rowsTxt[0]) && /경제학과\|1명\|1개\|0%\|0명/.test(rowsTxt[1]), '학과별: 받은 학생·한마디·읽음·다시 연습');
+    R.rpSec(P); R.rpSec(P); ok(r.sb.calls.length === 1 && r.out.renders === 1, '다시 그려도 다시 읽지 않음');
+    const csv = R.csvRows(P), find = k => (csv.find(x => x[0] === k) || []);
+    ok(csv[1][0] === '교직원 피드백 (한마디)' && find('남긴 한마디').join() === '남긴 한마디,3,1' && find('학생이 읽음(%)')[1] === 33 && find('받은 뒤 다시 연습한 학생')[1] === 1 && csv.some(x => x[1] === '심리학과' && x[2] === 1 && x[3] === 2), '엑셀 줄: 항목·학과별');
+    r.School.d.at = 2; R.rpSec(P); await tick(); await tick(); ok(r.sb.calls.length === 2, '학교 관리 자료를 새로 읽으면(테스트 계정 빼기 등) 다시 읽음');
+  }
+  { const P = { s: new Date('2026-12-01'), e: new Date('2027-01-01'), ps: new Date('2026-11-01'), pe: new Date('2026-12-01'), plabel: '11월' };
+    const mkR = (handler, o = {}) => { const out = { renders: 0, warns: [] };
+      const School = { d: o.noD ? null : { sMap: { stu1: { dept: '심리학과' } }, recs: [], at: 1 }, sel: null, view: 'report', render() { out.renders++; }, rpDelta: () => '' };
+      const ctx = vm.createContext({ Promise, console: { warn: (...a) => out.warns.push(a.join(' ')), log() {} }, Set, Date, Math, JSON, Object, Array, String, Number, Proxy, setTimeout, School,
+        state: { adminView: o.view || 'sch-report', currentUser: { id: 'staff1' } }, sb: fakeSb(handler), formatDateShort: x => x });
+      vm.runInContext([fnSrc('function escapeHtml(s)'), fnSrc('async function sbAll(make, max)'), obj('RecordComments'), 'this.RecordComments = RecordComments;'].join('\n'), ctx);
+      return Object.assign(ctx, { out }); };
+    const load = async x => { x.RecordComments.rpSec(P); await tick(); await tick(); return x.RecordComments.rpSec(P); };
+    const m = mkR(() => ({ data: null, error: MISSING })); ok(await load(m) === '' && JSON.stringify(m.RecordComments.csvRows(P)) === '[]', '표 없음(050 전): 절·엑셀 줄 없음 (보고서 예전 그대로)');
+    const e = mkR(() => ({ data: null, error: { message: 'Failed to fetch' } })), he = await load(e);
+    ok(/불러오지 못했어요 \(Failed to fetch\)/.test(he) && e.out.renders === 1, '못 읽음: 알림 · 다시 그리기 되풀이 없음');
+    e.RecordComments.rpSec(P); e.RecordComments.rpSec(P); ok(e.sb.calls.length === 1, '못 읽은 뒤 바로는 다시 부르지 않음');
+    e.RecordComments._rp.at = Date.now() - 31000; ok(/다시 불러오는 중/.test(e.RecordComments.rpSec(P)) && e.sb.calls.length === 2, '30초 지나 보고서를 다시 열면 다시 읽음');
+    const th = mkR(() => { throw new Error('x'); }); let threw = false; try { await load(th); } catch (_) { threw = true; } ok(!threw && /불러오지 못했어요/.test(th.RecordComments.rpSec(P)), '던져도 멈추지 않음');
+    let n = 0; const pa = mkR(q => { n++; return n === 1 ? { data: Array.from({ length: 1000 }, (_, i) => ({ id: i + 1, student_id: 'stu1', record_id: 'r', created_at: '2026-12-02T00:00:00Z', author_id: 'a', seen_at: null })), error: null } : { data: null, error: { message: 'x' } }; });
+    const hp = await load(pa); ok(/일부만 받아/.test(hp) && /한마디 1000개/.test(hp.replace(/<[^>]+>/g, '')), '1,000개 넘게 받다 끊기면: 받은 만큼 세고 "일부만" 알림');
+    const z = mkR(() => ({ data: [{ id: 1, student_id: 'stu1', record_id: 'r', created_at: '2026-11-10T00:00:00Z', author_id: 'a', seen_at: null }], error: null })); ok(/남긴 한마디가 없어요\. \(11월에는 1개\)/.test(await load(z)), '이 기간에 없으면 안내 (비교 기간 개수)');
+    const old = mkR(() => ({ data: [{ id: 1, student_id: 'stu1', record_id: 'r', created_at: '2026-12-10T00:00:00Z', author_id: 'a' }], error: null })), ho = await load(old);
+    ok(/학생이 읽음<\/span><b>–/.test(ho) && /읽음 기록 전/.test(ho) && !/읽은 한마디는/.test(ho), '052 전(읽은 때 칸 없음): 읽음은 "–"');
+    let rel; const st = mkR(() => new Promise(res => { rel = () => res({ data: [], error: null }); })); st.RecordComments.rpSec(P); await tick();
+    st.School.d.at = 9; st.RecordComments.rpSec(P); await tick(); rel(); await tick(); await tick(); ok(st.RecordComments._rp.key.includes('|9|'), '읽는 사이 자료가 바뀌면 앞 결과는 버림');
+    const nd = mkR(() => ({ data: [], error: null }), { noD: true }); ok(nd.RecordComments.rpSec(P) === '' && JSON.stringify(nd.RecordComments.csvRows(P)) === '[]' && !nd.sb.calls.length, '학교 관리 자료가 없으면 아무것도 안 함');
+    const cv = mkR(() => ({ data: [], error: null })), c0 = cv.RecordComments.csvRows(P); ok(/아직 다 불러오지 못했어요/.test(JSON.stringify(c0)) && cv.sb.calls.length === 1, '엑셀을 먼저 누르면: 아직이라고 적고 읽기 시작');
+    const away = mkR(() => ({ data: [], error: null }), { view: 'sch-tasks' }); await load(away); ok(away.out.renders === 0, '다른 화면으로 옮겼으면 다시 그리지 않음');
+    const h = s => APP.includes(s);
+    ok(h("      ${(()=>{ try{ return RecordComments.rpSec(P); }catch(e){ console.warn('[교직원 피드백]', e); return ''; } })()}") && h("    try{ RecordComments.csvRows(P).forEach(r=>rows.push(r)); }catch(e){ console.warn('[교직원 피드백]', e); }") && APP.indexOf('RecordComments.rpSec(P)') > APP.indexOf('SchoolTasks.rpSec(P)'), '보고서(js/04): 연습 과제 절 다음에 try로 한 줄 · 엑셀도 한 줄');
   }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });

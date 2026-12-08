@@ -3,6 +3,7 @@
 //   home   학생 홈: 새 한마디 알림 · 과제 카드(점수 기준·기관 이름) · 카드를 누르면 그 기관이 골라진 면접 준비 · 지난 기록 한마디
 //   debate 토론 연습: AI 없이 주제 → 말하기 → 예상 반론 → 다시 말하기 → 기본 점검 피드백 (토론·토의·발표)
 //   staff  교직원: 새 과제 양식의 점수 기준 칸 · 잘못된 값 막기 · 학생 기록 창의 한마디 칸(표 있음 흉내)
+//   comment-report (12-08) 이용 보고서 '교직원 피드백' 절: 학교 관리 자료·한마디를 흉내 내 진짜 rpPeriod·rpDelta로 그림 → 보고서 모양에 넣어 봄 · 엑셀 줄
 //   comment-seen  (12-08) 한마디 읽음(052 흉내): 교직원 기록 창 '학생이 읽음 · 날짜'/'아직 안 읽음' · 학교 관리 학생 상세 목록 · 학생이 읽으면 읽음 함수를 부름(안 읽은 것만)
 //   comment-retry (12-08) 학생: 질문에 남긴 한마디의 '이 질문 다시 연습하기' → 그 질문 하나로 복습 면접 준비 화면 (꼬리질문·면접 전체엔 버튼 없음)
 //   comment-edit  (12-08) 교직원 한마디 고치기: 051 뒤 흉내(고친 때 칸 있음) · 고치기 → 글 칸 → 저장 → '고침' · 취소 · 051 전(칸 없음)엔 버튼 없음 · 학생 쪽 '고침'
@@ -155,6 +156,23 @@ if (ARGS[0] === 'comment-seen') {
   T.record_comments = rows(uid); const h3 = document.createElement('div'); document.body.appendChild(h3);
   await RecordComments.mountStudent(h3, 'rec-5'); await sleep(300);
   out.student = { rpc: got, seenTags: h3.querySelectorAll('.rc-seen').length, items: h3.querySelectorAll('.rc-item').length }; h3.remove(); delete R.record_comments_seen;
+}
+if (ARGS[0] === 'comment-report') {
+  const P = School.rpPeriod('d30'), d = n => new Date(Date.now() - n * 86400000).toISOString();
+  const keep = { d: School.d, view: School.view, sel: School.sel, render: School.render, av: state.adminView }; let renders = 0;
+  School.d = { at: 'e2e', sMap: { s1: { id: 's1', dept: '심리학과', college: '사회과학대학' }, s2: { id: 's2', dept: '경제학과', college: '사회과학대학' } }, students: [], recs: [{ id: 'q1', user_id: 's1', created_at: d(10), score: 62 }, { id: 'q2', user_id: 's1', created_at: d(3), score: 78 }, { id: 'q3', user_id: 's2', created_at: d(9), score: 55 }] };
+  School.view = 'report'; School.sel = null; state.adminView = 'sch-report'; School.render = () => { renders++; };
+  T.record_comments = [{ id: 51, record_id: 'q1', student_id: 's1', author_id: 'a1', author_name: '김교수', answer_index: 0, body: 'x', created_at: d(9), edited_at: null, seen_at: d(8) },
+    { id: 52, record_id: 'q3', student_id: 's2', author_id: 'a2', author_name: '박교수', answer_index: null, body: 'y', created_at: d(8), edited_at: null, seen_at: null },
+    { id: 53, record_id: 'q0', student_id: 's1', author_id: 'a1', author_name: '김교수', answer_index: null, body: 'z', created_at: d(40), edited_at: null, seen_at: d(39) }];
+  try {
+    RecordComments._rp = null; const h0 = RecordComments.rpSec(P); await sleep(500); const h = RecordComments.rpSec(P);
+    const host = document.createElement('div'); host.className = 'rp-wrap'; host.style.cssText = 'position:fixed;inset:40px;z-index:9999;overflow:auto;background:#f4f4f2;padding:20px'; host.innerHTML = '<article class="rp-doc">' + h + '</article>'; document.body.appendChild(host);
+    const sec = host.querySelector('#rp-fb'), kp = [...host.querySelectorAll('#rp-fb .rp-kpi')];
+    out.report = { loadingFirst: /불러오는 중/.test(h0), renders, sum: (sec.querySelector('.rp-sum') || {}).innerText, kpis: kp.map(k => k.innerText.replace(/s+/g, ' ')), kpiTop: [...new Set(kp.map(k => Math.round(k.getBoundingClientRect().top)))].length, rows: [...sec.querySelectorAll('tbody tr')].map(t => t.innerText.replace(/s+/g, ' ')), secW: Math.round(sec.getBoundingClientRect().width) };
+    out.csv = RecordComments.csvRows(P).filter(r => r.length).slice(0, 6).map(r => r.join(','));
+    if (!ARGS.includes('keep')) host.remove();
+  } finally { School.d = keep.d; School.view = keep.view; School.sel = keep.sel; School.render = keep.render; state.adminView = keep.av; RecordComments._rp = null; }
 }
 out.sent = sent.map(x => x.join(':')).filter((x, i, a) => a.indexOf(x) === i);
 return out;

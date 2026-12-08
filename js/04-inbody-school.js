@@ -811,6 +811,7 @@ const School = {
       <section class="rp-sec"><h2>많이 연습한 기업·기관 TOP 10</h2>${coRows.length ? `<table class="rp-t"><thead><tr><th class="r" style="width:36px">순위</th><th>기업·기관</th><th class="r">횟수</th><th class="r">학생</th><th class="r">평균 점수</th></tr></thead><tbody>${coRows.map(([k, o], i)=>`<tr><td class="r">${i + 1}</td><td>${esc(k)}</td><td class="r">${o.n}</td><td class="r">${o.u.size}</td><td class="r">${A.avgF(o.sc) != null ? A.avgF(o.sc) + '점' : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="rp-empty">기업·직무 맞춤 면접 기록이 없어요.</p>'}</section>
       ${(()=>{ try{ return SchoolGrowth.rpSec(P, B); }catch(e){ console.warn('[역량별 성장]', e); return ''; } })()}
       ${(()=>{ try{ return SchoolTasks.rpSec(P); }catch(e){ console.warn('[연습 과제]', e); return ''; } })()}
+      ${(()=>{ try{ return RecordComments.rpSec(P); }catch(e){ console.warn('[교직원 피드백]', e); return ''; } })()}
       ${this.rpDebate(A, B)}
       <footer class="rp-foot">학생 계정의 연습만 셌어요 (관리자·교직원·학과 담당 연습 제외). 위 숫자(연습 횟수·평균 점수 등)는 AI 모의면접 기준이고, 토론·토의·발표 연습은 따로 셌어요. 점수는 AI 채점 100점 기준이고, 점수가 나오지 않은 연습은 평균에서 빠져요. 이용률 = 연습한 학생 ÷ 기간 끝까지 가입한 학생.</footer>
     </article>`;
@@ -871,6 +872,7 @@ const School = {
       rows.push([], ['기관 주제', '횟수', '학생']); Object.entries(D.orgs).sort((a, b)=>b[1].n - a[1].n).forEach(([k, o])=>rows.push([k, o.n, o.u.size])); }
     try{ SchoolGrowth.csvRows(P).forEach(r=>rows.push(r)); }catch(e){ console.warn('[역량별 성장]', e); }   // 2026-12-03
     try{ SchoolTasks.csvRows(P).forEach(r=>rows.push(r)); }catch(e){ console.warn('[연습 과제]', e); }   // 2026-12-07 DEV-04 2단계
+    try{ RecordComments.csvRows(P).forEach(r=>rows.push(r)); }catch(e){ console.warn('[교직원 피드백]', e); }   // 2026-12-08 교직원 피드백(한마디) 절 (js/05 끝)
     downloadCsv(`AI모의면접_보고서_${P.label.replace(/[^\w가-힣]+/g, '_')}.csv`, rows);
   },
   bind(main){

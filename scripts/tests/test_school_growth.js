@@ -26,7 +26,8 @@ const mk = () => {
     localStorage: { getItem: () => null, setItem() {} }, state: { currentUser: { id: 'me', role: 'staff', name: '담당' }, adminView: 'sch-growth' },
     FIELDS: [{ id: 'eng', name: '공학 기술' }, { id: 'biz', name: '경영' }], UNIV_DEPTS: { '공과대학': ['컴퓨터공학과'], '경영대학': ['경영학과'] },
     formatDateShort: s => String(s).slice(5, 10), showToast() {}, document: { getElementById: () => null }, window: { scrollTo() {} }, sb: null,
-    SchoolTasks: { rpSec: () => '', csvRows: () => [] } });   // 2026-12-07 보고서의 '연습 과제' 절은 test_practice_tasks.js [8]에서 봄 — 여기서는 빈 절로
+    SchoolTasks: { rpSec: () => '', csvRows: () => [] },   // 2026-12-07 보고서의 '연습 과제' 절은 test_practice_tasks.js [8]에서 봄 — 여기서는 빈 절로
+    RecordComments: { rpSec: () => '', csvRows: () => [] } });   // 2026-12-08 '교직원 피드백' 절은 test_record_comments.js [11]에서 봄 — 여기서는 빈 절로
   vm.runInContext(src, ctx);
   return ctx;
 };
