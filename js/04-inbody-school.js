@@ -483,6 +483,7 @@ const School = {
     students.forEach(p=>{ if(!p.n){ if(now - new Date(p.created_at) > 7 * D) help.push([p, '가입 후 연습 없음', 'none']); }
       else if(now - new Date(p.lastAt) > 14 * D) help.push([p, `${Math.floor((now - new Date(p.lastAt)) / D)}일째 연습 없음`, 'idle']);
       else if(p.recent3 != null && p.recent3 < 60) help.push([p, `최근 평균 ${p.recent3}점`, 'low']); });
+    try{ SchoolHelp.kick(); SchoolHelp.more(students, help); }catch(e){ console.warn('[상담 참고]', e); }   // 2026-12-08 점수 떨어짐·과제 0회·한마디 안 읽음 더함 (js/04 끝 SchoolHelp)
     const maxW = Math.max(1, ...weeks.map(w=>w.n)), lastW = weeks[weeks.length - 1];
     const W = 640, H = 170, pb = 26, pt = 18, bw = 44, gap = (W - 40 - bw * 8) / 7;
     const bars = weeks.map((w, i)=>{ const h = w.n ? Math.max(3, (H - pb - pt) * w.n / maxW) : 0, x = 20 + i * (bw + gap), y = H - pb - h, d = new Date(w.k), lab = `${d.getMonth() + 1}/${d.getDate()}`, a = w.s.length ? Math.round(w.s.reduce((p, c)=>p + c, 0) / w.s.length) : null;
@@ -491,8 +492,8 @@ const School = {
       return `<g class="schl-bar" tabindex="0" aria-label="${lab} 주: ${w.n}회${a != null ? `, 평균 ${a}점` : ''}"><title>${lab} 주 · 연습 ${w.n}회${a != null ? ` · 평균 ${a}점` : ''}</title><rect x="${x - gap / 2}" y="${pt}" width="${bw + gap}" height="${H - pb - pt}" fill="transparent"/>${path ? `<path d="${path}"/>` : ''}${show && w.n ? `<text x="${x + bw / 2}" y="${y - 5}" text-anchor="middle" class="v">${w.n}</text>` : ''}<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" class="t">${lab}</text></g>`; }).join('');
     return this.ph('학생들의 연습 흐름을 확인해요', '교직원용 · 담당 범위의 학생 연습만 모아 보여 줘요.') + `<div class="schl-head"><div><h2>현황</h2><p>${sc ? `맡은 학과(${escapeHtml([...sc].join(', '))}) 학생만 보여요.` : '학생 계정만 셌어요 (관리자·교직원 연습은 빠져요).'} 숫자는 관리 화면을 연 시점 기준이에요.</p></div><div class="schl-headr"><label class="schl-tog"><input type="checkbox" data-hidetest ${this.hideTest ? 'checked' : ''}> 테스트 계정 빼고 보기</label><button type="button" class="schl-btn" data-reload="1">새로 불러오기</button></div></div>
       <div class="schl-kpis">${this.kpi('학생', `${students.length}명`, newM ? `최근 30일 새로 가입 ${newM}명` : '')}${this.kpi('최근 7일 연습한 학생', `${act7}명`, students.length ? `전체의 ${Math.round(act7 / students.length * 100)}%` : '')}${this.kpi('최근 30일 연습', `${r30.length}회`, r60.length ? `그 전 30일 ${r60.length}회` : '')}${this.kpi('최근 30일 평균 점수', a30 != null ? `${a30}점` : '–', a30 != null && a60 != null ? `그 전 30일보다 ${a30 >= a60 ? '+' : ''}${a30 - a60}점` : '')}</div>
-      <div class="schl-pg"><div><section class="schl-card"><div class="schl-card-h"><h3>다음 상담에 참고 <span class="schl-count">${help.length}</span></h3><small>가입 후 7일 넘게 연습 없음 · 14일 넘게 쉬는 중 · 최근 3회 평균 60점 미만</small></div>
-        ${help.length ? `<ul class="schl-help">${help.slice(0, 10).map(([p, why, k])=>`<li><button type="button" class="schl-link" data-stu="${p.id}"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.dept || '')}</small></button><span class="schl-tag ${k}">${escapeHtml(why)}</span><span class="schl-dim">${p.n ? `연습 ${p.n}회 · 마지막 ${this.ago(p.lastAt)}` : `가입 ${this.ago(p.created_at)}`}</span></li>`).join('')}</ul>${help.length > 10 ? `<button type="button" class="schl-btn ghost" data-gochip="help">${help.length - 10}명 더 보기</button>` : ''}` : '<p class="schl-empty">지금은 따로 챙길 학생이 없어요.</p>'}</section>
+      <div class="schl-pg"><div><section class="schl-card"><div class="schl-card-h"><h3>다음 상담에 참고 <span class="schl-count">${help.length}</span></h3><small>가입 후 7일 넘게 연습 없음 · 14일 넘게 쉬는 중 · 최근 3회 평균 60점 미만${(()=>{ try{ return SchoolHelp.sub(); }catch(_){ return ''; } })()}</small></div>
+        ${help.length ? `<ul class="schl-help">${help.slice(0, 10).map(([p, why, k, ex])=>`<li><button type="button" class="schl-link" data-stu="${p.id}"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.dept || '')}</small></button><span class="schl-tags"><span class="schl-tag ${k}">${escapeHtml(why)}</span>${ex ? SchoolHelp.tags(ex) : ''}</span><span class="schl-dim">${p.n ? `연습 ${p.n}회 · 마지막 ${this.ago(p.lastAt)}` : `가입 ${this.ago(p.created_at)}`}</span></li>`).join('')}</ul>${help.length > 10 ? `<button type="button" class="schl-btn ghost" data-gochip="help">${help.length - 10}명 더 보기</button>` : ''}` : '<p class="schl-empty">지금은 따로 챙길 학생이 없어요.</p>'}${(()=>{ try{ return SchoolHelp.note(); }catch(_){ return ''; } })()}</section>
       </div><aside class="zp-aside schl-aside"><b>이용 결과 공유</b><p>기간·학과·집계 기준을 확인하고 이용 보고서를 내려받아요.</p><div class="schl-acts"><button type="button" class="btn btn-outline" onclick="School.open('report')">보고서 만들기</button></div></aside></div>
       <details class="schl-more"><summary>학과별·주별 이용과 관심 기관</summary>
       <section class="schl-card"><div class="schl-card-h"><h3>주별 연습 횟수</h3><small>최근 8주 · 막대에 마우스를 올리면 그 주 평균 점수</small></div>
@@ -510,15 +511,16 @@ const School = {
   vGrowth(){ return SchoolGrowth.view(); },   // 2026-12-03 DEV-03 역량 성장 (아래 SchoolGrowth)
   vTasks(){ return SchoolTasks.view(); },   // 2026-12-07 DEV-04 연습 과제 (아래 SchoolTasks)
   /* ── 학생 ── */
-  needHelp(p){ const now = Date.now(), D = 86400000; return (!p.n && now - new Date(p.created_at) > 7 * D) || (p.n && now - new Date(p.lastAt) > 14 * D) || (p.recent3 != null && p.recent3 < 60); },
+  needHelp(p){ const now = Date.now(), D = 86400000; return (!p.n && now - new Date(p.created_at) > 7 * D) || (p.n && now - new Date(p.lastAt) > 14 * D) || (p.recent3 != null && p.recent3 < 60) || (()=>{ try{ return SchoolHelp.extra(p).length > 0; }catch(_){ return false; } })(); },   // 2026-12-08 새 사유도 '도움 필요'에
   filtered(){
     const f = this.f, q = f.q.trim().toLowerCase(), now = Date.now(), D = 86400000;
     return this.d.students.filter(p=>(!q || (p.name + ' ' + p.email + ' ' + p.dept).toLowerCase().includes(q)) && (!f.college || p.college === f.college) && (!f.dept || p.dept === f.dept)
-      && (!f.chip || (f.chip === 'none' ? !p.n : f.chip === 'idle' ? (p.n && now - new Date(p.lastAt) > 14 * D) : f.chip === 'low' ? (p.recent3 != null && p.recent3 < 60) : f.chip === 'docs' ? !!(p.docs && (p.docs.file_name || p.docs.cv_file_name) && (p.docs.share_staff || this.can('admin'))) : f.chip === 'ib' ? !!p.ib : f.chip === 'help' ? this.needHelp(p) : true)));
+      && (!f.chip || (f.chip === 'none' ? !p.n : f.chip === 'idle' ? (p.n && now - new Date(p.lastAt) > 14 * D) : f.chip === 'low' ? (p.recent3 != null && p.recent3 < 60) : f.chip === 'docs' ? !!(p.docs && (p.docs.file_name || p.docs.cv_file_name) && (p.docs.share_staff || this.can('admin'))) : f.chip === 'ib' ? !!p.ib : f.chip === 'help' ? this.needHelp(p) : SchoolHelp.chipOk(f.chip, p))));
   },
   vStudents(){
     const f = this.f, list = this.filtered(), ds = this.depts(), cols = [...new Set(ds.map(x=>x[0]))];
     const chips = [['', '전체'], ['help', '도움 필요'], ['none', '연습 없음'], ['idle', '2주 넘게 쉼'], ['low', '점수 낮음'], ['docs', '서류 볼 수 있음'], ['ib', '인바디 있음']];
+    try{ SchoolHelp.kick(); SchoolHelp.chips(chips); }catch(e){ console.warn('[상담 참고]', e); }   // 2026-12-08 점수 떨어짐·과제 0회·한마디 안 읽음 칩 (과제·읽음은 읽은 뒤에만)
     return this.ph('학생 찾기', '담당 학과·역할의 열람 범위를 유지합니다.', "School.open('overview')") + `<div class="schl-head"><div><h2>학생</h2><p>이름을 누르면 점수 추이·기록·인바디·서류·상담 메모를 볼 수 있어요.${this.role() === 'dept' ? ' 맡은 학과 학생만 보여요.' : ''}</p></div><div class="schl-headr"><label class="schl-tog"><input type="checkbox" data-hidetest ${this.hideTest ? 'checked' : ''}> 테스트 계정 빼고 보기</label></div></div>
       <div class="schl-tools"><input type="search" id="schl-q" placeholder="이름·이메일·학과 찾기" value="${escapeHtml(f.q)}" aria-label="학생 찾기">
         <select id="schl-col" aria-label="단과대학"><option value="">단과대학 전체</option>${cols.map(c=>`<option${f.college === c ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select>
@@ -1941,7 +1943,7 @@ const SchoolTasks = {
   isMissing(e){ const c = e && e.code, m = String((e && e.message) || ''); return c === '42P01' || c === 'PGRST205' || /relation "?(public\.)?practice_tasks"? does not exist|Could not find the table '?public\.practice_tasks/i.test(m); },
   uid(){ return (state.currentUser && state.currentUser.id) || ''; },
   canEdit(t){ return School.can('manage') || (!!t.created_by && t.created_by === this.uid()); },
-  repaint(){ try{ if(School.d && !School.sel && ((state.adminView === 'sch-tasks' && School.view === 'tasks') || (state.adminView === 'sch-report' && School.view === 'report'))) School.render(); }catch(e){ console.warn('[연습 과제]', e); } },   // 2026-12-07 보고서의 '연습 과제' 절도 다 읽으면 다시 그림
+  repaint(){ try{ if(School.d && !School.sel && ((state.adminView === 'sch-tasks' && School.view === 'tasks') || (state.adminView === 'sch-report' && School.view === 'report'))) School.render(); }catch(e){ console.warn('[연습 과제]', e); } try{ SchoolHelp.repaint(); }catch(_){} },   // 2026-12-08 현황 '다음 상담에 참고'·학생 목록도 (SchoolHelp) · 2026-12-07 보고서의 '연습 과제' 절도 다 읽으면 다시 그림
   /** 학교 관리 자료를 새로 읽었거나 계정이 바뀌었으면 과제를 처음부터 (목록 화면·보고서 절이 같이 씀) */
   sync(){
     const S = School;
@@ -2196,4 +2198,62 @@ const SchoolTasks = {
     all('[data-sptall]', b=>b.onchange = ()=>{ this.grab(); if(!b.checked) this.form.depts = []; School.render(); });
     all('[data-sptdept]', b=>b.onchange = ()=>{ this.grab(); School.render(); });
   },
+};
+
+/* ══════════════════════════════════════════════════════════════════
+   2026-12-08 '다음 상담에 참고'에 더한 사유 셋 (사용자 "2번 진행해")
+   현황의 목록(가입 후 연습 없음·쉬는 중·점수 낮음)에 점수 떨어짐·과제 0회·한마디 안 읽음을 더하고, 학생 목록 거르기 칩도 같이.
+   점수 떨어짐은 이미 읽은 학교 관리 자료로 셈. 과제는 SchoolTasks가 읽은 과제·기록을 같이 씀(표가 없으면 칩·사유 없음).
+   한마디 안 읽음은 052(seen_at) 뒤에만 — 칸·표가 없으면 사유·칩 없음. DB 변경 없음.
+   ══════════════════════════════════════════════════════════════════ */
+const SchoolHelp = {
+  D: 86400000, DROP: 10, TASK_AGE: 3, TASK_NEAR: 3, UN_AGE: 3, UN_DAYS: 60,
+  key:'', un:null, unErr:'', unOff:false, unBusy:false,
+  uid(){ return (state.currentUser && state.currentUser.id) || ''; },
+  sync(){ const k = School.d ? School.d.at + '|' + this.uid() : ''; if(k !== this.key){ this.key = k; this.un = null; this.unErr = ''; this.unOff = false; } return k; },
+  /** 화면을 그릴 때 부름: 과제·한마디 읽음을 아직 안 읽었으면 읽기 시작 (다 읽으면 repaint) */
+  kick(){ if(!School.d) return; this.sync();
+    try{ const T = SchoolTasks; T.sync(); if(!T.list && !T.loading && !T.missing && !T.err) T.load(); else if(T.list && !T.recs && !T.recBusy && !T.recErr) T.loadRecs(); }catch(e){ console.warn('[상담 참고 · 과제]', e); }
+    if(!this.un && !this.unBusy && !this.unErr && !this.unOff) this.loadUn(); },
+  repaint(){ try{ const S = School; if(!S.d || S.sel) return; const a = document.activeElement, typing = a && /^(schl-q|schl-col|schl-dept)$/.test(a.id || '');
+    if((state.adminView === 'sch-overview' && S.view === 'overview') || (state.adminView === 'sch-students' && S.view === 'students' && !typing)) S.render(); }catch(e){ console.warn('[상담 참고]', e); } },
+  /** 아직 안 읽은 한마디 (최근 60일, 남긴 지 3일 넘은 것) — 학생별 { n, first } */
+  async loadUn(){
+    const k = this.key, now = Date.now(); this.unBusy = true;
+    let r; try{ r = await sbAll(()=>sb.from('record_comments').select('id,student_id,created_at,seen_at').is('seen_at', null).gte('created_at', new Date(now - this.UN_DAYS * this.D).toISOString()).lt('created_at', new Date(now - this.UN_AGE * this.D).toISOString()).order('id')); }catch(e){ r = { error: e }; }
+    this.unBusy = false;
+    if(k !== this.sync()){ this.repaint(); return; }   // 읽는 사이 계정·자료가 바뀌면 앞 결과는 버림
+    const e = r && r.error;
+    if(!r || e){ const c = e && e.code, m = String((e && e.message) || e || ''); if(c === '42703' || /seen_at/.test(m) || RecordComments.missing(e)) this.unOff = true; else { this.unErr = m || '알 수 없는 오류'; console.warn('[상담 참고 · 한마디 읽음]', m); } }
+    else { const by = {}, sm = School.d.sMap || {}; (r.data || []).forEach(c=>{ if(c.seen_at || !sm[c.student_id]) return; const o = by[c.student_id] = by[c.student_id] || { n: 0, first: c.created_at }; o.n++; if(c.created_at < o.first) o.first = c.created_at; }); this.un = by; }
+    this.repaint();
+  },
+  avg(a){ return a.length ? Math.round(a.reduce((s, v)=>s + v, 0) / a.length) : null; },
+  /** 최근 3회 평균이 그 전 3회(2회 이상)보다 10점 넘게 낮음 */
+  drop(p){ const sc = (p.recs || []).filter(r=>r.score != null).map(r=>r.score); if(sc.length < 5) return null; const a = this.avg(sc.slice(0, 3)), b = this.avg(sc.slice(3, 6)); return b - a >= this.DROP ? { a, b } : null; },
+  taskOn(){ const T = SchoolTasks; return !!(T.list && T.recs && !T.recErr); },
+  /** 진행 중인 과제(시작한 지 3일 넘었거나 마감 3일 안)를 받고 아직 0회 — 마감 가까운 순 */
+  tasks(p){ if(!this.taskOn()) return []; const T = SchoolTasks, today = TaskCalc.ymd(), t0 = TaskCalc.day(today);
+    return T.list.filter(t=>TaskCalc.stateOf(t, today) === 'on' && TaskCalc.forMe(t, p.dept) && (TaskCalc.left(t, today) <= this.TASK_NEAR || (t0 - TaskCalc.day(t.starts_on)) / this.D >= this.TASK_AGE) && !TaskCalc.hits(t, T.recs[p.id]).length)
+      .sort((a, b)=>a.due_on < b.due_on ? -1 : a.due_on > b.due_on ? 1 : 0); },
+  unOn(){ return !!this.un; },
+  /** 학생 하나의 새 사유들 [[글, 종류]] */
+  extra(p){ const out = [];
+    const d = this.drop(p); if(d) out.push([`점수 떨어짐 ${d.b}→${d.a}점`, 'drop']);
+    const ts = this.tasks(p); if(ts.length){ const lf = TaskCalc.left(ts[0]); out.push([`${ts.length > 1 ? `과제 ${ts.length}개` : '과제'} 0회 · ${lf === 0 ? '오늘 마감' : `마감 ${lf}일 남음`}`, 'task']); }
+    const u = this.un && this.un[p.id]; if(u) out.push([`한마디 ${u.n}개 안 읽음 · ${Math.max(this.UN_AGE, Math.floor((Date.now() - new Date(u.first)) / this.D))}일째`, 'unread']);
+    return out; },
+  /** 현황 목록에 더함: 이미 있는 학생은 사유를 덧붙이고, 없는 학생은 새로 — 사유 많은 학생이 위로(같으면 예전 순서) */
+  more(students, help){ const at = new Map(help.map((h, i)=>[h[0].id, i]));
+    students.forEach(p=>{ const ex = this.extra(p); if(!ex.length) return; if(at.has(p.id)){ const h = help[at.get(p.id)]; h[3] = ex; } else { at.set(p.id, help.length); help.push([p, ex[0][0], ex[0][1], ex.slice(1)]); } });
+    const n = h=>1 + (h[3] ? h[3].length : 0), idx = new Map(help.map((h, i)=>[h, i])); help.sort((a, b)=>n(b) - n(a) || idx.get(a) - idx.get(b)); return help; },
+  tags(ex){ return (ex || []).map(([w, k])=>`<span class="schl-tag ${k}">${escapeHtml(w)}</span>`).join(''); },
+  sub(){ return ' · 최근 3회가 그 전보다 10점 이상 낮음' + (this.taskOn() ? ' · 진행 중 과제 0회' : '') + (this.unOn() ? ' · 한마디 3일 넘게 안 읽음' : ''); },
+  note(){ const T = SchoolTasks, w = [];
+    if(T.list && T.recErr) w.push('과제 진행'); if(T.err && !T.list) w.push('연습 과제'); if(this.unErr) w.push('한마디 읽음');
+    const busy = (!T.missing && !T.err && (!T.list || (!T.recs && !T.recErr))) || this.unBusy;
+    return (w.length ? `<p class="schl-dim schl-help-note">${escapeHtml(w.join('·'))}을(를) 불러오지 못해 그 사유는 빠졌어요. 위 ‘새로 불러오기’로 다시 읽어요.</p>` : '') + (busy ? '<p class="schl-dim schl-help-note">과제·한마디 사유를 세는 중…</p>' : ''); },
+  /** 학생 목록 거르기 칩 */
+  chips(chips){ const k = chips.findIndex(c=>c[0] === 'low') + 1, add = [['drop', '점수 떨어짐']]; if(this.taskOn()) add.push(['task', '과제 0회']); if(this.unOn()) add.push(['unread', '한마디 안 읽음']); chips.splice(k || chips.length, 0, ...add); return chips; },
+  chipOk(chip, p){ return chip === 'drop' ? !!this.drop(p) : chip === 'task' ? this.tasks(p).length > 0 : chip === 'unread' ? !!(this.un && this.un[p.id]) : true; },
 };

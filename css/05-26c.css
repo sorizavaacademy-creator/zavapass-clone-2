@@ -2446,3 +2446,7 @@ button.sgw-hr{border:0;background:transparent;padding:0;font:inherit;color:var(-
 .rc-editing textarea{display:block;width:100%;box-sizing:border-box;margin:6px 0 0;border:1px solid var(--c-line,#e6e4e0);border-radius:10px;padding:9px 11px;font:inherit;font-size:14px;background:#fff;resize:vertical} .rc-editing .rc-warn{margin-top:6px} .rc-editing .rc-acts{gap:8px;margin-top:8px}
 .rc-home{margin:18px 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #dceadf;background:#f7faf8;border-radius:14px;padding:12px 16px}
 .rc-home p{margin:0;font-size:14px;color:var(--c-ink-2,#45454a)}
+/* 2026-12-08 '다음 상담에 참고'에 더한 사유 (js/04 SchoolHelp): 한 학생에 사유가 여럿이면 줄바꿈해 나란히 */
+.schl-tags{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end} .schl-tag.drop{background:#FDECEC;color:#A12B2B} .schl-tag.task{background:#E6EEFB;color:#1F4E9A} .schl-tag.unread{background:#FFF6D6;color:#7A5A00}
+.schl-help-note{margin:8px 0 0;font-size:12.5px}
+@media(max-width:560px){ .schl-tags{justify-content:flex-start} }

@@ -6,6 +6,7 @@
 //   comment-report (12-08) 이용 보고서 '교직원 피드백' 절: 학교 관리 자료·한마디를 흉내 내 진짜 rpPeriod·rpDelta로 그림 → 보고서 모양에 넣어 봄 · 엑셀 줄
 //   comment-seen  (12-08) 한마디 읽음(052 흉내): 교직원 기록 창 '학생이 읽음 · 날짜'/'아직 안 읽음' · 학교 관리 학생 상세 목록 · 학생이 읽으면 읽음 함수를 부름(안 읽은 것만)
 //   comment-retry (12-08) 학생: 질문에 남긴 한마디의 '이 질문 다시 연습하기' → 그 질문 하나로 복습 면접 준비 화면 (꼬리질문·면접 전체엔 버튼 없음)
+//   school-help   (12-08) 학교 관리 › 현황 '다음 상담에 참고'에 더한 사유(점수 떨어짐·과제 0회·한마디 안 읽음): 학교 관리 자료를 흉내 내 진짜 School.load → 현황 → 학생 목록 칩
 //   comment-edit  (12-08) 교직원 한마디 고치기: 051 뒤 흉내(고친 때 칸 있음) · 고치기 → 글 칸 → 저장 → '고침' · 취소 · 051 전(칸 없음)엔 버튼 없음 · 학생 쪽 '고침'
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const vis = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -173,6 +174,23 @@ if (ARGS[0] === 'comment-report') {
     out.csv = RecordComments.csvRows(P).filter(r => r.length).slice(0, 6).map(r => r.join(','));
     if (!ARGS.includes('keep')) host.remove();
   } finally { School.d = keep.d; School.view = keep.view; School.sel = keep.sel; School.render = keep.render; state.adminView = keep.av; RecordComments._rp = null; }
+}
+if (ARGS[0] === 'school-help') {
+  const sc = (u, n, list) => list.map((v, i) => ({ id: u + '-' + i, user_id: u, field_id: null, field_name: '전공', company_id: null, company_name: null, score: v, question_count: 5, duration_label: '', created_at: ago(n + i), mode: 'practice', set_kind: null, purpose: 'major' }));
+  const P = [['s1', '김가영', '심리학과', 60], ['s2', '이나래', '경제학과', 60], ['s3', '박다온', '심리학과', 20], ['s4', '최라희', '경제학과', 60]].map(([id, name, dept, j]) => ({ id, name, note: '', role: 'student', college: '사회과학대학', dept, scope_depts: null, status: null, created_at: ago(j), phone: '', is_test: false }));
+  const recs = [].concat(sc('s1', 1, [40, 40, 40, 70, 70]), sc('s2', 1, [70, 72, 68, 90, 92]), sc('s4', 1, [85, 88])).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+  Object.assign(T, { profiles: P, interview_records: recs, career_inbody: [], user_resumes: [], prep_state: [], activity_log: [], debate_practice: [],
+    practice_tasks: [{ id: 7, title: '이번 주 3회', memo: null, kind: 'any', company_id: null, company_name: null, need: 3, min_score: null, starts_on: ymd(-4), due_on: ymd(2), depts: null, active: true, created_by: uid }],
+    record_comments: [{ id: 61, student_id: 's2', created_at: ago(6), seen_at: null }] });
+  R.school_user_emails = () => [];
+  School.d = null; SchoolTasks.reset(); SchoolTasks.sel = null; SchoolTasks.form = null; SchoolHelp.key = '';
+  await School.open('overview'); await sleep(2000);
+  const card = [...document.querySelectorAll('#schl-main .schl-card')].find(c => /다음 상담에 참고/.test(c.innerText));
+  out.overview = card ? { sub: (card.querySelector('small') || {}).innerText, rows: [...card.querySelectorAll('.schl-help li')].map(li => li.innerText.replace(/s+/g, ' ')), tagTops: [...card.querySelectorAll('.schl-help li')].map(li => [...new Set([...li.querySelectorAll('.schl-tag')].map(t => Math.round(t.getBoundingClientRect().top)))].length), note: [...card.querySelectorAll('.schl-help-note')].map(x => x.innerText) } : null;
+  await School.open('students'); await sleep(800);
+  out.chips = [...document.querySelectorAll('#schl-main [data-chip]')].map(b => b.innerText);
+  out.byChip = {}; for (const k of ['help', 'drop', 'task', 'unread']) { const b = document.querySelector('#schl-main [data-chip="' + k + '"]'); if (!b) { out.byChip[k] = null; continue; } b.click(); await sleep(150); out.byChip[k] = [...document.querySelectorAll('#schl-main .schl-stu tbody tr b')].map(x => x.innerText); }
+  if (!ARGS.includes('keep')) { const b = document.querySelector('#schl-main [data-chip=""]'); if (b) b.click(); await School.open('overview'); }
 }
 out.sent = sent.map(x => x.join(':')).filter((x, i, a) => a.indexOf(x) === i);
 return out;
