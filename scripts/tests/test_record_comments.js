@@ -1,0 +1,182 @@
+// 실행: node scripts/tests/test_record_comments.js index.html   (Node가 없으면 Cursor·VS Code 실행 파일을 ELECTRON_RUN_AS_NODE=1로)
+// 2026-12-08 DEV-04 2단계: 교직원 한마디 (js/05 끝 RecordComments, 표 record_comments = supabase/clone/050)
+//  [1] 교직원 기록 창: 표 없음(050 전)이면 안 보임 · 못 읽음 · 내 기록/주인 모름이면 쓰는 칸 없음 · 창이 닫힌 뒤 늦은 결과 버림 · HTML은 글자로만
+//  [2] 남기기: 빈 글 · 권한 없음(42501) · 인터넷 끊김 · 표 없음 → 적은 것 그대로 · 두 번 누름 · 500자 · 보낸 줄
+//  [3] 지우기: 확인 창 없음 · 실패 · 0행(남의 것) · 성공
+//  [4] 학생: 내 한마디만 · 없음/실패면 아무것도 · 두 번 불려도 하나 · 본 것 기억(계정별·깨진 값·300개)
+//  [5] 학생 홈 알림: 학생만 · 표 없음/실패면 없음 · 안 본 것만 · 늦은 결과 버림 · 보러 가기
+//  [6] 이어 붙인 자리: js/03·05·09 한 줄씩 try로
+const vm = require('vm');
+const { readApp, finders, checker } = require('./lib/app');
+const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
+const { obj, fnSrc } = finders(L);
+const { ok, done } = checker();
+const SRC = [fnSrc('function escapeHtml(s)'), obj('RecordComments'), 'this.RecordComments = RecordComments;'].join('\n');
+
+/** 아주 작은 가짜 화면 요소: innerHTML을 넣으면 그 안의 버튼·칸을 찾을 수 있게 만듦 */
+function el(tag = 'div') {
+  const e = { tag, children: [], className: '', attrs: {}, hidden: false, isConnected: true, parent: null, _html: '', _ctl: {},
+    setAttribute(k, v) { this.attrs[k] = v; },
+    appendChild(c) { c.parent = this; c.isConnected = this.isConnected; this.children.push(c); return c; },
+    insertAdjacentHTML(_, h) { const m = h.match(/id="([^"]+)"/); const c = el('section'); c.id = m && m[1]; c.hidden = /\shidden[\s>]/.test(h); this.children.unshift(c); c.parent = this; },
+    remove() { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); this.isConnected = false; },
+    find(p) { for (const c of this.children) { if (p(c)) return c; const r = c.find(p); if (r) return r; } return null; },
+    querySelector(sel) { if (sel === '.rc-student') return this.find(c => /\brc-student\b/.test(c.className)); return this._ctl[sel] || null; },
+    querySelectorAll(sel) { return sel === '[data-rcdel]' ? (this._ctl.dels || []) : []; },
+    get innerHTML() { return this._html; },
+    set innerHTML(h) { this._html = h; const ctl = {};
+      if (/data-rcadd/.test(h)) ctl['[data-rcadd]'] = { disabled: false, textContent: '' };
+      const ta = h.match(/<textarea data-rcbody[^>]*>([\s\S]*?)<\/textarea>/); if (ta) ctl['[data-rcbody]'] = { value: ta[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&') };
+      if (/data-rcq/.test(h)) { const sel = h.match(/<option value="([^"]*)" selected>/); ctl['[data-rcq]'] = { value: sel ? sel[1] : '' }; }
+      const g = h.match(/data-rcgo="([^"]*)"/); if (g) ctl['[data-rcgo]'] = { dataset: { rcgo: g[1] } };
+      ctl.dels = [...h.matchAll(/data-rcdel="([^"]*)"/g)].map(m => ({ dataset: { rcdel: m[1] } }));
+      this._ctl = ctl; } };
+  return e;
+}
+/** 가짜 supabase: 표·사슬을 남기고 handler(q)의 값을 돌려줌 */
+function fakeSb(handler) {
+  const calls = [];
+  const mkq = table => { const q = { table, ops: [] }; calls.push(q);
+    const p = new Proxy({}, { get(_, k) { if (k === 'then') { const r = Promise.resolve().then(() => handler(q)); return r.then.bind(r); } return (...a) => { q.ops.push([k, ...a]); return p; }; } });
+    return p; };
+  return { from: mkq, calls };
+}
+const has = (q, k) => q.ops.some(o => o[0] === k);
+const arg = (q, k) => (q.ops.find(o => o[0] === k) || [])[1];
+const MISSING = { code: 'PGRST205', message: "Could not find the table 'public.record_comments' in the schema cache" };
+
+function mk(o = {}) {
+  const out = { toasts: [], opened: [], logs: [] }, store = new Map(Object.entries(o.ls || {}));
+  const home = el('main'); home.id = 'd3-home';
+  const ctx = vm.createContext({ Promise, console, Set, Date, Math, JSON, Object, Array, String, Number, Proxy, setTimeout,
+    state: { currentUser: o.user === null ? null : Object.assign({ id: 'staff1', name: '김담당', role: 'staff', isStaff: true, isAdmin: false }, o.user || {}) },
+    sb: fakeSb(o.sb || (() => ({ data: [], error: null }))),
+    localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { if (o.lsFail) throw new Error('quota'); store.set(k, String(v)); } },
+    document: { createElement: t => el(t), getElementById: id => id === 'd3-home' ? (o.noHome ? null : home) : home.find(c => c.id === id) },
+    showToast: m => out.toasts.push(m), formatDateShort: s => String(s).slice(5, 10), openRecordDetail: (id, f) => out.opened.push([id, f]),
+    Activity: { log: (k, d) => out.logs.push([k, d]) } });
+  vm.runInContext(SRC, ctx);
+  return Object.assign(ctx, { out, store, home });
+}
+const cm = (x = {}) => Object.assign({ id: 1, record_id: 'r1', student_id: 'stu1', author_id: 'staff1', author_name: '김담당', answer_index: null, body: '좋았어요', created_at: '2026-12-08T03:00:00Z' }, x);
+const tick = () => new Promise(r => setTimeout(r, 0));
+
+(async () => {
+  console.log('[1] 교직원 기록 창');
+  { const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : { data: null, error: MISSING } }), host = el();
+    await c.RecordComments.mountStaff(host, 'r1', [0, 1]); ok(host.children.length === 0, '표 없음(050 전, PGRST205): 아무것도 안 보임 (예전 기록 창 그대로)');
+    const c2 = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : { data: null, error: { code: '42P01', message: 'relation "public.record_comments" does not exist' } } }), h2 = el();
+    await c2.RecordComments.mountStaff(h2, 'r1', []); ok(h2.children.length === 0, '표 없음(42P01)도 같음');
+  }
+  { const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : { data: null, error: { message: 'Failed to fetch' } } }), host = el();
+    await c.RecordComments.mountStaff(host, 'r1', []); ok(host.children.length === 1 && /불러오지 못했어요/.test(host.children[0].innerHTML) && !/data-rcadd/.test(host.children[0].innerHTML), '못 읽음(인터넷 끊김): 다시 열어 달라는 글 · 쓰는 칸 없음 (빈 목록인 척 안 함)');
+  }
+  { const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'staff1' }, error: null } : { data: [], error: null } }), host = el();
+    await c.RecordComments.mountStaff(host, 'r1', []); ok(host.children.length === 0, '내 기록이면 쓰는 칸 없음');
+    const c2 = mk({ sb: q => q.table === 'interview_records' ? { data: null, error: { message: 'x' } } : { data: [], error: null } }), h2 = el();
+    await c2.RecordComments.mountStaff(h2, 'r1', []); ok(h2.children.length === 0, '기록 주인을 못 읽으면 쓰는 칸 없음 (누구에게 남길지 모름)');
+    const c3 = mk({ sb: q => q.table === 'interview_records' ? { data: null, error: null } : { data: [], error: null } }), h3 = el();
+    await c3.RecordComments.mountStaff(h3, 'r1', []); ok(h3.children.length === 0, '기록이 없으면(지워짐) 쓰는 칸 없음');
+  }
+  { let release; const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : new Promise(r => { release = () => r({ data: [cm()], error: null }); }) }), host = el();
+    const p = c.RecordComments.mountStaff(host, 'r1', []); await tick(); await tick(); const box = host.children[0]; box.remove(); release(); await p;
+    ok(box.innerHTML === '', '그사이 기록 창을 닫았으면 늦은 결과로 그리지 않음');
+  }
+  { const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : { data: [cm({ id: 1, body: '<img src=x onerror=alert(1)>' }), cm({ id: 2, author_id: 'other', author_name: '<b>박</b>', answer_index: 2 })], error: null } }), host = el();
+    await c.RecordComments.mountStaff(host, 'r1', [0, 1, 2]); const h = host.children[0].innerHTML;
+    ok(/&lt;img src=x/.test(h) && !/<img src=x/.test(h) && /&lt;b&gt;박/.test(h), '한마디·쓴 사람 이름의 HTML은 글자로만');
+    ok((h.match(/data-rcdel=/g) || []).length === 1 && /data-rcdel="1"/.test(h), '지우기 버튼은 내가 쓴 것에만');
+    ok(/Q3 답변에/.test(h) && /면접 전체에/.test(h) && (h.match(/<option value="\d+"/g) || []).length === 3, '어디에 남겼는지 보임 · 질문 고르기 칸');
+    const lq = c.sb.calls.find(q => q.table === 'record_comments'); ok(arg(lq, 'eq') === 'record_id' && arg(lq, 'limit') === 200, '이 기록 것만 · 200개까지 읽음');
+  }
+
+  console.log('[2] 남기기');
+  { let mode = 'ok', ins = 0; const c = mk({ sb: q => { if (q.table === 'interview_records') return { data: { user_id: 'stu1' }, error: null };
+      if (!has(q, 'insert')) return { data: [], error: null }; ins++;
+      return mode === 'ok' ? { data: Object.assign({ id: 50 + ins, created_at: '2026-12-08T04:00:00Z' }, arg(q, 'insert')), error: null }
+        : mode === 'rls' ? { data: null, error: { code: '42501', message: 'new row violates row-level security policy for table "record_comments"' } }
+        : mode === 'missing' ? { data: null, error: MISSING } : { data: null, error: { message: 'Failed to fetch' } }; } }), host = el(), R = c.RecordComments;
+    await R.mountStaff(host, 'r1', [0, 1]); const box = host.children[0];
+    box._ctl['[data-rcbody]'].value = '   '; box._ctl['[data-rcadd]'].onclick ? null : null; await R.add(box, 'r1', 'stu1', [], [0, 1]);
+    ok(ins === 0 && /적어 주세요/.test(box.innerHTML), '빈 글이면 보내지 않고 알림');
+    for (const [m, re, what] of [['rls', /맡은 학과 학생에게만/, '권한 없음(42501)'], ['net', /남기지 못했어요[\s\S]*그대로/, '인터넷 끊김'], ['missing', /아직 준비되지 않았어요/, '표 없음']]) {
+      mode = m; box._ctl['[data-rcbody]'].value = '결론을 <먼저>'; box._ctl['[data-rcq]'].value = '1'; await R.add(box, 'r1', 'stu1', [], [0, 1]);
+      ok(re.test(box.innerHTML) && box._ctl['[data-rcbody]'].value === '결론을 <먼저>' && box._ctl['[data-rcq]'].value === '1', `${what}: 알리고 적은 글·고른 질문 그대로`);
+    }
+    mode = 'ok'; const L = []; const before = ins; box._ctl['[data-rcbody]'].value = '  ' + 'ㄱ'.repeat(600) + '  '; box._ctl['[data-rcq]'].value = '1';
+    const p1 = R.add(box, 'r1', 'stu1', L, [0, 1]), p2 = R.add(box, 'r1', 'stu1', L, [0, 1]); await p1; await p2;
+    ok(ins === before + 1, '남기는 중에 두 번 눌러도 한 번만 보냄');
+    const row = arg(c.sb.calls.filter(q => has(q, 'insert')).pop(), 'insert');
+    ok(row.record_id === 'r1' && row.student_id === 'stu1' && row.author_id === 'staff1' && row.author_name === '김담당' && row.answer_index === 1 && row.body.length === 500 && !/^\s/.test(row.body), '보낸 줄: 기록·학생·쓴 사람·질문 번호(숫자) · 앞뒤 빈칸 빼고 500자');
+    ok(L.length === 1 && /data-rcdel="51"|data-rcdel="5\d"/.test(box.innerHTML) && c.out.toasts.some(t => /남겼어요/.test(t)) && c.out.logs.length === 1, '성공: 목록에 들어감 · 지우기 버튼 · 알림 · 활동 기록');
+    box._ctl['[data-rcbody]'].value = '전체'; box._ctl['[data-rcq]'].value = ''; await R.add(box, 'r1', 'stu1', L, [0, 1]);
+    ok(arg(c.sb.calls.filter(q => has(q, 'insert')).pop(), 'insert').answer_index === null, "'면접 전체'면 질문 번호 null");
+  }
+  { const c = mk({ sb: () => { throw new Error('sb 없음'); } }), box = el(); box.innerHTML = '<textarea data-rcbody>글</textarea><select data-rcq></select><button data-rcadd>';
+    let threw = false; try { await c.RecordComments.add(box, 'r1', 'stu1', [], []); } catch (_) { threw = true; } ok(!threw && /남기지 못했어요/.test(box.innerHTML), 'supabase가 던져도 멈추지 않고 알림');
+  }
+
+  console.log('[3] 지우기');
+  { let mode = 'ok'; const c = mk({ sb: q => !has(q, 'delete') ? { data: [], error: null } : mode === 'ok' ? { data: [{ id: 7 }], error: null } : mode === 'zero' ? { data: [], error: null } : { data: null, error: { message: 'Failed to fetch' } } }), R = c.RecordComments, box = el();
+    const L = [cm({ id: 7 }), cm({ id: 8 })];
+    mode = 'net'; await R.del(box, 'r1', 'stu1', L, [], '7'); ok(L.length === 2 && /지우지 못했어요/.test(box.innerHTML), '실패: 목록 그대로 · 알림');
+    mode = 'zero'; await R.del(box, 'r1', 'stu1', L, [], '7'); ok(L.length === 2 && /내가 쓴 한마디만/.test(box.innerHTML), '0행(남이 쓴 것·이미 지워짐): 그대로 · 알림 (지운 척 안 함)');
+    mode = 'ok'; await R.del(box, 'r1', 'stu1', L, [], '7'); ok(L.length === 1 && L[0].id === 8 && c.out.toasts.some(t => /지웠어요/.test(t)), '성공: 목록에서 빠짐 · 알림');
+    const dq = c.sb.calls.filter(q => has(q, 'delete')).pop(); ok(arg(dq, 'eq') === 'id' && has(dq, 'select'), '지운 행을 돌려받아 확인 (select)');
+    ok(!/confirm\(/.test(obj('RecordComments')), '지우기 전에 확인 창을 띄우지 않음 (사용자 동작 뒤 확인 창 금지)');
+  }
+
+  console.log('[4] 학생');
+  { const c = mk({ user: { id: 'stu1', role: 'student', isStaff: false, name: '학생' }, sb: () => ({ data: [cm({ id: 3 }), cm({ id: 4, student_id: 'stu2' }), cm({ id: 5, body: '<script>' })], error: null }) }), host = el();
+    c.home.insertAdjacentHTML('afterbegin', '<section class="rc-home" id="hz-rc" aria-label="x"></section>');
+    await c.RecordComments.mountStudent(host, 'r1'); const b = host.children[0];
+    ok(host.children.length === 1 && /2개/.test(b.innerHTML) && !/data-rcdel/.test(b.innerHTML) && !/<script>/.test(b.innerHTML), '내 한마디만(다른 학생 것 빼고) · 지우기 없음 · HTML은 글자로');
+    ok(JSON.parse(c.store.get('zp_rc_seen:stu1')).sort().join() === '3,5', '본 한마디 번호를 계정별로 기억');
+    ok(c.home.find(x => x.id === 'hz-rc').hidden === true, '읽으면 홈 알림을 내림');
+    await c.RecordComments.mountStudent(host, 'r1'); ok(host.children.length === 1, '다시 그려도 하나만');
+    let rel = []; const c2 = mk({ user: { id: 'stu1', role: 'student' }, sb: () => new Promise(r => rel.push(() => r({ data: [cm()], error: null }))) }), h2 = el();
+    const p1 = c2.RecordComments.mountStudent(h2, 'r1'), p2 = c2.RecordComments.mountStudent(h2, 'r1'); await tick(); rel.forEach(f => f()); await p1; await p2;
+    ok(h2.children.length === 1, '거의 같이 두 번 불려도(화면 다시 그림) 하나만');
+  }
+  { for (const [what, sb] of [['한마디 없음', () => ({ data: [], error: null })], ['표 없음', () => ({ data: null, error: MISSING })], ['못 읽음', () => ({ data: null, error: { message: 'x' } })]]) {
+      const c = mk({ user: { id: 'stu1', role: 'student' }, sb }), host = el(); await c.RecordComments.mountStudent(host, 'r1'); ok(host.children.length === 0, `${what}: 아무것도 안 보임`); }
+    const c = mk({ user: null }), host = el(); await c.RecordComments.mountStudent(host, 'r1'); ok(host.children.length === 0 && c.sb.calls.length === 0, '로그인 안 함: 읽지 않음');
+  }
+  { const c = mk({ user: { id: 'stu1', role: 'student' }, ls: { 'zp_rc_seen:stu1': '{깨짐' } }); ok(c.RecordComments.seen().size === 0, '기억한 값이 깨져도 멈추지 않음 (빈 것으로)');
+    c.RecordComments.markSeen(Array.from({ length: 400 }, (_, i) => i + 1)); const v = JSON.parse(c.store.get('zp_rc_seen:stu1')); ok(v.length === 300 && v[0] === 400, '본 것은 최근 300개만 기억');
+    const c2 = mk({ user: { id: 'stu1', role: 'student' }, lsFail: true }); let threw = false; try { c2.RecordComments.markSeen([1]); } catch (_) { threw = true; } ok(!threw, '기기 저장이 막혀도 멈추지 않음');
+  }
+
+  console.log('[5] 학생 홈 알림');
+  { for (const u of [{ role: 'staff' }, { role: 'dept' }, { role: 'admin', isAdmin: true }]) { const c = mk({ user: u }); await c.RecordComments.homeLoad(); ok(c.sb.calls.length === 0, `${u.role}: 읽지 않음`); }
+    const z = mk({ user: null }); await z.RecordComments.homeLoad(); ok(z.sb.calls.length === 0, '로그인 안 함: 읽지 않음');
+    for (const [what, sb] of [['표 없음', () => ({ data: null, error: MISSING })], ['못 읽음', () => ({ data: null, error: { message: 'x' } })], ['던짐', () => { throw new Error('x'); }]]) {
+      const c = mk({ user: { id: 'stu1', role: 'student' }, sb }); await c.RecordComments.homeLoad(); ok(!c.home.find(x => x.id === 'hz-rc'), `${what}: 알림 없이 예전 홈`); }
+  }
+  { const c = mk({ user: { id: 'stu1', role: 'student' }, ls: { 'zp_rc_seen:stu1': '[9]' }, sb: () => ({ data: [cm({ id: 10, record_id: 'rA', author_name: '<i>이</i>' }), cm({ id: 9, record_id: 'rB' }), cm({ id: 8, student_id: 'stu2' })], error: null }) });
+    await c.RecordComments.homeLoad(); const n = c.home.find(x => x.id === 'hz-rc');
+    ok(n && !n.hidden && /&lt;i&gt;이/.test(n.innerHTML) && !/새 한마디 \d+개/.test(n.innerHTML), '안 본 한마디 1개: 알림 · 쓴 사람 이름은 글자로 (본 것·다른 학생 것은 안 셈)');
+    const q = c.sb.calls[0]; ok(arg(q, 'eq') === 'student_id' && arg(q, 'limit') === 20, '내 것만 최근 20개 읽음');
+    n._ctl['[data-rcgo]'].onclick(); ok(c.out.opened[0][0] === 'rA' && c.out.opened[0][1] === false, "'보러 가기' → 그 기록 열기");
+    c.RecordComments.markSeen([10]); await c.RecordComments.homeLoad(); ok(n.hidden, '다 봤으면 알림 내림');
+    const c2 = mk({ user: { id: 'stu1', role: 'student' }, sb: () => ({ data: [cm({ id: 1 }), cm({ id: 2 }), cm({ id: 3 })], error: null }) }); await c2.RecordComments.homeLoad();
+    ok(/새 한마디 3개/.test(c2.home.find(x => x.id === 'hz-rc').innerHTML), '여러 개면 개수');
+    const c3 = mk({ user: { id: 'stu1', role: 'student' }, noHome: true, sb: () => ({ data: [cm()], error: null }) }); let threw = false; try { await c3.RecordComments.homeLoad(); } catch (_) { threw = true; } ok(!threw, '홈 자리가 없어도 멈추지 않음');
+  }
+  { let rel; const c = mk({ user: { id: 'stu1', role: 'student' }, sb: () => new Promise(r => { rel = () => r({ data: [cm()], error: null }); }) });
+    const p = c.RecordComments.homeLoad(); await tick(); c.state.currentUser = { id: 'stu9', role: 'student' }; rel(); await p;
+    ok(!c.home.find(x => x.id === 'hz-rc'), '읽는 사이 계정이 바뀌면 앞 사람 알림을 띄우지 않음');
+    let r1, r2; const d = mk({ user: { id: 'stu1', role: 'student' }, sb: q => new Promise(r => { if (!r1) r1 = () => r({ data: [cm({ id: 1 })], error: null }); else r2 = () => r({ data: [], error: null }); }) });
+    const a = d.RecordComments.homeLoad(); await tick(); const b = d.RecordComments.homeLoad(); await tick(); r2(); await b; r1(); await a;
+    ok(!d.home.find(x => x.id === 'hz-rc'), '홈을 다시 그렸으면 늦게 온 앞 결과는 버림');
+  }
+
+  console.log('[6] 이어 붙인 자리');
+  { const h = s => APP.includes(s);
+    ok(h("  try{ RecordComments.homeLoad(); }catch(e){ console.warn('[한마디]', e); }"), '홈(js/03): try로 한 줄');
+    ok(h("  try{ if(other) RecordComments.mountStaff(body, recordId, data.map((a, i)=>a.question_index ?? i)); else RecordComments.mountStudent(body, recordId); }catch(_){}"), '기록 창(js/05): 다른 사람 기록이면 교직원 칸, 내 기록이면 학생 칸 · try로');
+    ok(h("try{ if(state.histView && state.histView.id && typeof RecordComments !== 'undefined') RecordComments.mountStudent(box, state.histView.id); }catch(_){}"), '지난 결과 화면(js/09): 저장된 기록일 때만 · try로');
+    ok(APP.indexOf('const RecordComments = {') > APP.indexOf('async function openRecordDetailOld('), 'js/05 끝에 둠 (읽히는 즉시 부르지 않음)');
+  }
+  done();
+})().catch(e => { console.error(e); process.exitCode = 1; });

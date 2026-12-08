@@ -2425,3 +2425,19 @@ button.sgw-hr{border:0;background:transparent;padding:0;font:inherit;color:var(-
 .hzt-ok{color:#1F6B3F}
 .hzt-warn{margin:8px 0 0;font-size:12.5px;color:var(--c-ink-3,#66666c)}
 .spt-dh{margin:4px 0 12px} .spt-dh h2{margin:2px 0 4px;font-size:21px} .spt-dh > p{margin:4px 0 0;font-size:13.5px;color:var(--schl-ink2);line-height:1.6}
+/* 2026-12-08 DEV-04 2단계: 교직원이 학생 면접 기록에 남기는 한마디 (js/05 끝 RecordComments) — 기록 창·지난 결과 화면·학생 홈 알림 */
+.rc-wrap{margin:18px 0 0;border:1px solid var(--c-line,#e6e4e0);border-radius:14px;padding:14px 16px;background:#fff}
+.rc-h{margin:0 0 8px;font-size:15.5px;color:var(--c-ink,#1c1c1e)} .rc-h small{margin-left:6px;font-weight:500;font-size:12.5px;color:var(--c-ink-3,#66666c)}
+.rc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rc-item{background:var(--c-surface,#f6f5f3);border-radius:10px;padding:9px 12px}
+.rc-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--c-ink-3,#66666c)} .rc-meta b{color:var(--c-ink,#1c1c1e);font-size:13px}
+.rc-item p{margin:4px 0 0;font-size:14px;line-height:1.6;color:var(--c-ink-2,#45454a);white-space:pre-wrap;overflow-wrap:anywhere}
+.rc-del{margin-left:auto;border:0;background:none;color:var(--c-ink-3,#66666c);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer;padding:4px}
+.rc-empty{margin:0;font-size:13px;color:var(--c-ink-3,#66666c)}
+.rc-form{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.rc-lbl{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--c-ink-2,#45454a)} .rc-lbl select{min-height:36px;border:1px solid var(--c-line,#e6e4e0);border-radius:8px;padding:0 8px;font:inherit;background:#fff}
+.rc-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--c-line,#e6e4e0);border-radius:10px;padding:9px 11px;font:inherit;font-size:14px;resize:vertical}
+.rc-acts{display:flex;justify-content:flex-end}
+.rc-warn{margin:0;font-size:13px;color:var(--danger,#c0392b)}
+.rc-home{margin:18px 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #dceadf;background:#f7faf8;border-radius:14px;padding:12px 16px}
+.rc-home p{margin:0;font-size:14px;color:var(--c-ink-2,#45454a)}

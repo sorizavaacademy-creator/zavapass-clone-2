@@ -411,7 +411,7 @@ const HomeTasks = {
     const my = ++this.seq;
     if(!this.isStudent()){ this.list = []; this.hide(); return; }
     const u = state.currentUser, today = TaskCalc.ymd();
-    let t; try{ t = await sb.from('practice_tasks').select('id,title,memo,kind,company_id,company_name,need,starts_on,due_on,depts,active').eq('active', true).lte('starts_on', today).gte('due_on', today).order('due_on').limit(20); }catch(e){ t = { error: e }; }
+    let t; try{ t = await sb.from('practice_tasks').select('*').eq('active', true).lte('starts_on', today).gte('due_on', today).order('due_on').limit(20); }catch(e){ t = { error: e }; }   // 2026-12-08 '*': 점수 기준 칸(min_score, 049)이 있으면 같이 받고 없으면 예전 칸만 (칸 이름을 적으면 049 전에는 읽기가 막힘)
     if(my !== this.seq) return;   // 그사이 다시 불렀으면(다른 계정·홈 다시 그림) 늦은 결과는 버림
     if(!t || t.error){ this.list = []; this.hide(); return; }   // 표 없음(047 전)·서버 안 됨·로그인 끊김: 카드 없이 예전 홈
     const L = (t.data || []).filter(x=>TaskCalc.span(x) && TaskCalc.stateOf(x, today) === 'on' && TaskCalc.forMe(x, u.dept));   // DB가 거른 것을 기기에서도 한 번 더 (닫힘·기간 밖·다른 학과 과제는 카드로 안 보임)
@@ -425,18 +425,18 @@ const HomeTasks = {
   card(t, today){
     const E = s=>this.E(s), h = TaskCalc.hits(t, this.recs), n = Math.min(h.length, t.need), ok = n >= t.need, lf = TaskCalc.left(t, today), last = h[h.length - 1];
     return `<article class="hzt-card${ok ? ' done' : ''}"><div class="hzt-top"><span>학교에서 낸 연습 과제</span><span class="hzt-left">${ok ? `${E(TaskCalc.dateK(t.due_on))} 마감` : lf === 0 ? '오늘 마감' : `${lf}일 남음`}</span></div>`
-      + `<h3>${E(t.title)}</h3><p>${E(TaskCalc.what(t))} ${t.need}번 · ${E(TaskCalc.dateK(t.due_on))}까지</p>`
+      + `<h3>${E(t.title)}</h3><p>${E(TaskCalc.whatMs(t))} ${t.need}번 · ${E(TaskCalc.dateK(t.due_on))}까지</p>`
       + `<div class="hzt-dots" role="img" aria-label="${t.need}번 중 ${n}번 함">${Array.from({ length: t.need }, (_, i)=>`<i${i < n ? ' class="on"' : ''}></i>`).join('')}</div>`
       + (t.memo ? `<p class="hzt-memo">“${E(t.memo)}”</p>` : '')
       + `<div class="hzt-ft">${ok ? '<b class="hzt-ok">✓ 다 했어요</b><small>마감일이 지나면 카드가 사라져요</small>'
-        : `<div><b>${n} / ${t.need}회</b>${last ? `<small>마지막 연습 ${E(formatDateShort(last.created_at))}${last.score != null ? ` · ${E(last.score)}점` : ''}</small>` : ''}</div><button type="button" class="hzt-go" data-hzt="${t.kind === 'job' ? 'job' : 'major'}">${n ? '이어서 연습하기' : '연습 시작하기'}</button>`}</div>`
-      + (!ok && t.kind === 'job' && t.company_name ? `<small class="hzt-hint">면접 준비에서 ‘${E(t.company_name)}’을(를) 골라 주세요.</small>` : '') + '</article>';
+        : `<div><b>${n} / ${t.need}회</b>${last ? `<small>마지막 연습 ${E(formatDateShort(last.created_at))}${last.score != null ? ` · ${E(last.score)}점` : ''}</small>` : ''}</div><button type="button" class="hzt-go" data-hzt="${t.kind === 'job' ? 'job' : 'major'}"${t.kind === 'job' && t.company_id ? ` data-hztco="${E(t.company_id)}" data-hztcn="${E(t.company_name || '')}"` : ''}>${n ? '이어서 연습하기' : '연습 시작하기'}</button>`}</div>`
+      + (!ok && t.kind === 'job' && t.company_name ? `<small class="hzt-hint">${t.company_id ? `‘${E(t.company_name)}’이(가) 골라진 채로 면접 준비가 열려요.` : `면접 준비에서 ‘${E(t.company_name)}’을(를) 골라 주세요.`}</small>` : '') + '</article>';
   },
   paint(){
     if(!this.list.length){ this.hide(); return; }
     const el = this.slot(); if(!el) return; const today = TaskCalc.ymd();
     el.innerHTML = `<div class="hzt-in">${this.list.map(t=>this.card(t, today)).join('')}</div>` + (this.recErr ? '<p class="hzt-warn">연습 횟수를 불러오지 못해 0회로 보일 수 있어요. 잠시 뒤 홈을 다시 열어 주세요.</p>' : '');
     el.hidden = false;
-    el.querySelectorAll('[data-hzt]').forEach(b=>b.onclick = ()=>{ try{ StartFlow.pickFromHome(b.dataset.hzt); }catch(e){ console.warn('[학교 과제]', e); } });
+    el.querySelectorAll('[data-hzt]').forEach(b=>b.onclick = ()=>{ try{ StartFlow.pickFromHome(b.dataset.hzt, b.dataset.hztco ? { id: b.dataset.hztco, name: b.dataset.hztcn || '' } : null); }catch(e){ console.warn('[학교 과제]', e); } });   // 2026-12-08 기관을 정한 과제는 그 기관을 골라 둔 채로
   },
 };

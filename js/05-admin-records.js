@@ -1061,6 +1061,7 @@ async function openRecordDetailOld(recordId, fromList){
       </div>`;
   }).join('');
   { const pb = document.getElementById('record-pdf-btn'); if(pb && state.currentUser && state.currentUser.isAdmin) pb.style.display = ''; }
+  try{ if(other) RecordComments.mountStaff(body, recordId, data.map((a, i)=>a.question_index ?? i)); else RecordComments.mountStudent(body, recordId); }catch(_){}   // 2026-12-08 교직원 한마디 (표가 없으면 안 보임)
 }
 /* 2026-10-22r: 관리자 — 면접 기록 상세를 PDF로 내려받기.
    html2pdf(html2canvas + jsPDF)로 화면에 보이는 그대로 A4에 담음(한글 글꼴 걱정 없음). 라이브러리를 못 불러오면 인쇄 창(PDF로 저장)으로 대신함 */
@@ -1176,3 +1177,88 @@ function renderFeedbackBlock(fb){
   return `<div class="record-a record-fb"><b>${label}</b><span class="record-fb-text">${escapeHtml(body)}</span>${chips}</div>`;
 }
 
+/* 2026-12-08 DEV-04 2단계: 교직원이 학생 면접 기록에 남기는 한마디 (표 record_comments, supabase/clone/050_record_comments.sql)
+   교직원·학과 담당·관리자: 학생 기록 창(예전 기록 창) 아래에서 면접 전체 또는 한 질문에 한마디를 남기고, 내가 쓴 것을 지움
+   학생: 지난 결과 화면(ResultView 요약) 아래에서 읽음 · 홈 맨 위에 새 한마디 알림 (본 것은 기기에 계정별로 기억)
+   표가 없거나(050 전)·서버가 안 되면 아무것도 보이지 않고 예전 화면 그대로. 지우기는 묻지 않고 바로(확인 창을 덧붙이지 않는 규칙) */
+const RecordComments = {
+  E(s){ return escapeHtml(s == null ? '' : String(s)); },
+  missing(e){ const c = e && e.code, m = String((e && e.message) || ''); return c === '42P01' || c === 'PGRST205' || /record_comments/.test(m) && /does not exist|Could not find the table/i.test(m); },
+  seenKey(){ return 'zp_rc_seen:' + ((state.currentUser && state.currentUser.id) || ''); },
+  seen(){ try{ const v = JSON.parse(localStorage.getItem(this.seenKey()) || '[]'); return new Set(Array.isArray(v) ? v.map(Number) : []); }catch(_){ return new Set(); } },   // 본 한마디 번호들 (기록마다 따로 보므로 가장 큰 번호 하나로는 안 됨)
+  markSeen(ids){ try{ if(!(state.currentUser && state.currentUser.id)) return; const S = this.seen(); (ids || []).forEach(i=>S.add(+i)); localStorage.setItem(this.seenKey(), JSON.stringify([...S].sort((x, y)=>y - x).slice(0, 300))); }catch(_){} },
+  async list(rid){ let r; try{ r = await sb.from('record_comments').select('id,record_id,student_id,author_id,author_name,answer_index,body,created_at').eq('record_id', rid).order('created_at', { ascending:true }).limit(200); }catch(e){ r = { error: e }; } return r || { error: {} }; },
+  where(c){ return c.answer_index != null ? `Q${+c.answer_index + 1} 답변에` : '면접 전체에'; },
+  item(c, mine){ const E = s=>this.E(s);
+    return `<li class="rc-item"><div class="rc-meta"><b>${E(c.author_name || '학교 담당자')}</b><span>${E(this.where(c))} · ${E(formatDateShort(c.created_at))}</span>${mine ? `<button type="button" class="rc-del" data-rcdel="${E(c.id)}">지우기</button>` : ''}</div><p>${E(c.body)}</p></li>`; },
+  /** 교직원이 보는 학생 기록 창: 목록 + 쓰는 칸. qs = 질문 번호(question_index) 목록 */
+  async mountStaff(host, rid, qs){
+    if(!host || !rid) return; const u = state.currentUser; if(!u) return;
+    const box = document.createElement('section'); box.className = 'rc-wrap rc-staff'; box.setAttribute('aria-label', '학생에게 남기는 한마디'); host.appendChild(box);
+    let sid = null; try{ const x = await sb.from('interview_records').select('user_id').eq('id', rid).maybeSingle(); sid = x && !x.error && x.data ? x.data.user_id : null; }catch(_){}
+    const r = await this.list(rid);
+    if(!box.isConnected) return;
+    if(r.error){ if(this.missing(r.error)){ box.remove(); return; } box.innerHTML = `<p class="rc-warn">학생에게 남긴 한마디를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>`; return; }
+    if(!sid || sid === u.id){ box.remove(); return; }   // 내 기록이거나 기록 주인을 모르면 쓰는 칸을 두지 않음
+    this.paintStaff(box, rid, sid, r.data || [], qs || []);
+  },
+  paintStaff(box, rid, sid, L, qs, msg, draft){
+    const E = s=>this.E(s), me = state.currentUser && state.currentUser.id;
+    box.innerHTML = `<h4 class="rc-h">학생에게 한마디 <small>학생도 이 기록에서 봐요</small></h4>`
+      + (L.length ? `<ul class="rc-list">${L.map(c=>this.item(c, c.author_id === me)).join('')}</ul>` : '<p class="rc-empty">아직 남긴 한마디가 없어요.</p>')
+      + `<div class="rc-form"><label class="rc-lbl"><span>어디에</span><select data-rcq><option value="">면접 전체</option>${qs.map(i=>`<option value="${E(i)}"${draft && String(draft.q) === String(i) ? ' selected' : ''}>Q${+i + 1} 답변</option>`).join('')}</select></label>`
+      + `<textarea data-rcbody maxlength="500" rows="3" placeholder="예: 두 번째 답에서 경험을 숫자로 말한 점이 좋았어요. 결론을 먼저 말해 보세요.">${E(draft ? draft.body : '')}</textarea>`
+      + (msg ? `<p class="rc-warn" role="alert">${E(msg)}</p>` : '') + `<div class="rc-acts"><button type="button" class="btn btn-solid" data-rcadd>한마디 남기기</button></div></div>`;
+    const add = box.querySelector('[data-rcadd]'); if(add) add.onclick = ()=>this.add(box, rid, sid, L, qs);
+    box.querySelectorAll('[data-rcdel]').forEach(b=>b.onclick = ()=>this.del(box, rid, sid, L, qs, b.dataset.rcdel));
+  },
+  async add(box, rid, sid, L, qs){
+    if(box._busy) return; const ta = box.querySelector('[data-rcbody]'), qe = box.querySelector('[data-rcq]');
+    const body = String(ta ? ta.value : '').trim(), q = qe && qe.value !== '' ? +qe.value : null, draft = { body, q: q == null ? '' : q };
+    if(!body) return this.paintStaff(box, rid, sid, L, qs, '한마디를 적어 주세요.', draft);
+    const u = state.currentUser; box._busy = true; const b = box.querySelector('[data-rcadd]'); if(b){ b.disabled = true; b.textContent = '남기는 중…'; }
+    let r; try{ r = await sb.from('record_comments').insert({ record_id: rid, student_id: sid, author_id: u.id, author_name: String(u.name || u.username || '').slice(0, 40) || null, answer_index: q, body: body.slice(0, 500) }).select().single(); }catch(e){ r = { error: e }; }
+    box._busy = false;
+    if(!r || r.error || !r.data){ const e = (r && r.error) || {};
+      const m = e.code === '42501' || /row-level security/i.test(e.message || '') ? '이 학생에게는 한마디를 남길 수 없어요. (맡은 학과 학생에게만 남길 수 있어요)' : this.missing(e) ? '한마디 기능이 아직 준비되지 않았어요. (DB 준비 전)' : `남기지 못했어요 (${e.message || '인터넷 연결을 확인해 주세요'}). 적은 내용은 그대로 있어요.`;
+      return this.paintStaff(box, rid, sid, L, qs, m, draft); }
+    L.push(r.data); this.paintStaff(box, rid, sid, L, qs); try{ showToast('한마디를 남겼어요. 학생이 이 기록에서 볼 수 있어요.'); }catch(_){}
+    try{ Activity.log('record_comment_add', { record: rid, student: sid }); }catch(_){}
+  },
+  async del(box, rid, sid, L, qs, id){
+    if(box._busy) return; box._busy = true;
+    let r; try{ r = await sb.from('record_comments').delete().eq('id', id).select('id'); }catch(e){ r = { error: e }; }
+    box._busy = false;
+    if(!r || r.error || !(r.data || []).length) return this.paintStaff(box, rid, sid, L, qs, r && r.error ? `지우지 못했어요 (${r.error.message || '인터넷 연결을 확인해 주세요'})` : '지우지 못했어요. (내가 쓴 한마디만 지울 수 있어요)');
+    const i = L.findIndex(c=>String(c.id) === String(id)); if(i >= 0) L.splice(i, 1);
+    this.paintStaff(box, rid, sid, L, qs); try{ showToast('한마디를 지웠어요.'); }catch(_){}
+  },
+  /** 학생이 보는 내 지난 기록: 받은 한마디만 (없으면 아무것도 안 보임) */
+  async mountStudent(host, rid){
+    if(!host || !rid || !state.currentUser) return;
+    const old = host.querySelector('.rc-student'); if(old) old.remove();
+    const r = await this.list(rid);
+    if(r.error || !(r.data || []).length || !host.isConnected) return;
+    const L = r.data.filter(c=>c.student_id === state.currentUser.id); if(!L.length) return;
+    const box = document.createElement('section'); box.className = 'rc-wrap rc-student'; box.setAttribute('aria-label', '선생님이 남긴 한마디');
+    box.innerHTML = `<h4 class="rc-h">선생님이 남긴 한마디 <small>${L.length}개</small></h4><ul class="rc-list">${L.map(c=>this.item(c, false)).join('')}</ul>`;
+    { const o2 = host.querySelector('.rc-student'); if(o2) o2.remove(); }   // 그사이 화면을 다시 그려 두 번 불렸으면 하나만
+    host.appendChild(box); this.markSeen(L.map(c=>c.id)); this.homeHide();
+  },
+  /** 학생 홈: 아직 안 본 한마디가 있으면 맨 위에 알림 한 줄 */
+  homeHide(){ const el = document.getElementById('hz-rc'); if(el){ el.hidden = true; el.innerHTML = ''; } },
+  async homeLoad(){
+    const u = state.currentUser, my = (this._hseq = (this._hseq || 0) + 1);
+    if(!u || u.isAdmin || (u.role || 'student') !== 'student'){ this.homeHide(); return; }
+    let r; try{ r = await sb.from('record_comments').select('id,record_id,student_id,author_name,answer_index,created_at').eq('student_id', u.id).order('id', { ascending:false }).limit(20); }catch(e){ r = { error: e }; }
+    if(my !== this._hseq || !state.currentUser || state.currentUser.id !== u.id) return;
+    const seen = this.seen(), L = (r && !r.error && r.data || []).filter(c=>c.student_id === u.id && !seen.has(+c.id));
+    if(!L.length){ this.homeHide(); return; }
+    let el = document.getElementById('hz-rc'); const home = document.getElementById('d3-home');
+    if(!el){ if(!home) return; home.insertAdjacentHTML('afterbegin', '<section class="rc-home" id="hz-rc" hidden aria-label="선생님이 남긴 새 한마디"></section>'); el = document.getElementById('hz-rc'); }
+    const c = L[0], E = s=>this.E(s);
+    el.innerHTML = `<p><b>${E(c.author_name || '학교 담당자')}</b>님이 면접 기록에 한마디를 남겼어요${L.length > 1 ? ` (새 한마디 ${L.length}개)` : ''}.</p><button type="button" class="btn btn-solid" data-rcgo="${E(c.record_id)}">보러 가기</button>`;
+    el.hidden = false;
+    const go = el.querySelector('[data-rcgo]'); if(go) go.onclick = ()=>{ try{ openRecordDetail(go.dataset.rcgo, false); }catch(e){ console.warn('[한마디]', e); } };
+  },
+};

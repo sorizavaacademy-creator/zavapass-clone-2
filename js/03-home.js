@@ -350,6 +350,7 @@ async function renderDashboard(){
   state.historyRecords = history;
   try{ HomeApp.pcCard(history.length, isAdmin); }catch(_){}
   try{ HomeSimple.renderMode(); }catch(e){ console.warn('[홈 처음/다시 방문]', e); }
+  try{ RecordComments.homeLoad(); }catch(e){ console.warn('[한마디]', e); }   // 2026-12-08 선생님이 남긴 새 한마디 알림 (js/05 끝, 표가 없거나 없으면 안 보임)
   try{ HomeTasks.load(); }catch(e){ console.warn('[학교 과제]', e); }   // 2026-12-07 DEV-04 학교에서 낸 연습 과제 카드 (js/16 끝 HomeTasks) — 과제가 없거나 서버가 안 되면 카드 없이 예전 홈
 
   // 이용 기간

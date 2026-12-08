@@ -1052,7 +1052,13 @@ const StartFlow = {
     this.s.step = 1; this.s.sub = ''; this.s.typed = false; document.getElementById('modal-flow').classList.add('active'); this.render();
   },
   /** 2026-11-02p 홈 목적 카드: 누른 카드에 '선택됨' 표시를 잠깐 보여 준 뒤 준비 창을 엶 */
-  pickFromHome(kind){ this.markHome(kind); clearTimeout(this._pt); this._pt = setTimeout(()=>{ try{ AppUpdate.gateStart(()=>this.open(null, kind)); }catch(_){ this.open(null, kind); } }, 220); },   // 2026-11-05c 예전 화면으로 열려 있으면 새로고침부터
+  pickFromHome(kind, co){ this.markHome(kind); clearTimeout(this._pt); this._pt = setTimeout(()=>{ try{ AppUpdate.gateStart(()=>{ this.open(null, kind); this.preCo(co); }); }catch(_){ this.open(null, kind); this.preCo(co); } }, 220); },
+  /** 2026-12-08 DEV-04 2단계: 학교 과제 카드에서 기관을 정한 과제로 열면 그 기관을 골라 둔 채로 (목록에서 고른 것과 같이 분야도 맞춤). 없거나 실패하면 예전처럼 빈칸 */
+  preCo(co){ try{ const s = this.s; if(!co || !co.id || !s || s.kind !== 'job' || !s.job || s.job.companyId) return;
+    const id = String(co.id); s.job.companyId = id; s.job.company = String(co.name || ''); this.render();
+    const fit = L=>{ const r = (L || []).find(x=>String(x.id) === id); if(!r || !this.s || this.s !== s || s.job.companyId !== id) return false; const fid = CompanyData.fieldFor(r.category); s.job.company = r.name || s.job.company;
+      if(FIELDS.some(x=>x.id === fid) && s.job.field !== fid){ s.job.field = fid; s.job.cat = ''; } this.render(); return true; };
+    if(!fit(CompanyData._list)) Promise.resolve(CompanyData.list()).then(()=>fit(CompanyData._list)).catch(()=>{}); }catch(_){} },   // 2026-11-05c 예전 화면으로 열려 있으면 새로고침부터
   markHome(kind){ document.querySelectorAll('[data-hm-kind]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.hmKind === kind))); },
   back(){ const s = this.s;
     if(s.hub){ this.close(); return; }
@@ -1907,6 +1913,7 @@ const TaskCalc = {
   left(t, today){ const a = this.day(today || this.ymd()), b = this.day(t.due_on); return a && b ? Math.round((b - a) / 86400000) : null; },
   /** 이 기록이 과제 종류에 맞는지: any = 복습 빼고 모두 · major = 전공·경험 · job = 기관·직무(기관을 정했으면 그 기관만) */
   match(t, r){ if(!r) return false; const p = r.purpose || null;
+    if(this.ms(t) && !(r.score != null && Number(r.score) >= this.ms(t))) return false;   // 2026-12-08 점수 기준이 있으면 그 점수 이상인 연습만 (점수 없는 기록은 세지 않음)
     if(t.kind === 'major') return p === 'major';
     if(t.kind === 'job') return (p === 'job' || !!r.company_id) && (!t.company_id || r.company_id === t.company_id);
     return p !== 'review'; },
@@ -1916,6 +1923,10 @@ const TaskCalc = {
   forMe(t, dept){ return !t.depts || !t.depts.length ? true : !!dept && t.depts.includes(dept); },
   dateK(s){ const d = this.day(s); return d ? `${d.getMonth() + 1}월 ${d.getDate()}일(${'일월화수목금토'[d.getDay()]})` : ''; },
   what(t){ return t.kind === 'job' && t.company_name ? `${t.company_name} 맞춤 면접` : this.KIND[t.kind] || '면접'; },
+  /** 2026-12-08 점수 기준(1~100, 없으면 0) — 049 전 과제·DB에는 칸이 없음 */
+  ms(t){ const v = t && t.min_score != null && t.min_score !== '' ? Number(t.min_score) : 0; return Number.isInteger(v) && v >= 1 && v <= 100 ? v : 0; },
+  /** 화면에 쓰는 이름: 종류 + 점수 기준 (예: '전공·경험 면접 (70점 이상)') */
+  whatMs(t){ return this.what(t) + (this.ms(t) ? ` (${this.ms(t)}점 이상)` : ''); },
 };
 /* ── 학교 관리 › 연습 과제 (목록 · 새 과제 · 상세) ── */
 const SchoolTasks = {
@@ -1999,14 +2010,14 @@ const SchoolTasks = {
     if(!show.length) return h + `<section class="schl-card"><p class="schl-empty">${this.tab === 'on' ? '지금 진행 중인 과제가 없어요.' : this.tab === 'soon' ? '시작 전인 과제가 없어요.' : '끝난 과제가 없어요.'}</p></section>`;
     return h + `<section class="schl-card spt-wrap"><table class="schl-table spt-table"><thead><tr><th>과제</th><th>대상</th><th>기간</th><th>다 한 학생</th><th class="r">상태</th></tr></thead><tbody>${show.map(t=>{
       const P = ready ? this.prog(t) : null, [tc, tl] = this.stTxt(t, today), lf = TaskCalc.left(t, today);
-      return `<tr class="schl-click" data-spt="${E(t.id)}" tabindex="0"><td><b>${E(t.title)}</b><small>${E(TaskCalc.what(t))} · ${t.need}회</small></td><td>${E(this.whoTxt(t))}<small>${P ? `대상 학생 ${P.n}명` : ''}</small></td>`
+      return `<tr class="schl-click" data-spt="${E(t.id)}" tabindex="0"><td><b>${E(t.title)}</b><small>${E(TaskCalc.whatMs(t))} · ${t.need}회</small></td><td>${E(this.whoTxt(t))}<small>${P ? `대상 학생 ${P.n}명` : ''}</small></td>`
         + `<td class="spt-nw">${E(TaskCalc.dateK(t.starts_on))} ~ ${E(TaskCalc.dateK(t.due_on))}<small>${tc === 'on' || tc === 'near' ? (lf === 0 ? '오늘 마감' : `${lf}일 남음`) : tc === 'soon' ? `${TaskCalc.left({ due_on: t.starts_on }, today)}일 뒤 시작` : ''}</small></td>`
         + `<td>${P ? `<span class="schl-meter" aria-hidden="true"><i style="width:${P.pct}%"></i></span><span class="schl-num">${P.done.length}명 · ${P.pct}%</span><small>하는 중 ${P.doing.length}명 · 아직 0회 ${P.zero.length}명</small>` : this.recErr ? '<span class="schl-dim">–</span>' : '<span class="schl-dim">세는 중…</span>'}</td>`
         + `<td class="r"><span class="spt-tag ${tc}">${tl}</span></td></tr>`; }).join('')}</tbody></table></section>`;
   },
   detailHtml(t){
     const S = School, E = s=>this.E(s), today = TaskCalc.ymd(), [tc, tl] = this.stTxt(t, today), lf = TaskCalc.left(t, today), P = this.recs && !this.recBusy ? this.prog(t) : null, mine = this.canEdit(t);
-    let h = `<div class="spt-dh"><button type="button" class="schl-link spt-back" data-sptback>← 연습 과제</button><h2>${E(t.title)}</h2><p>${E(TaskCalc.what(t))} ${t.need}회 · ${E(this.whoTxt(t))} · ${E(TaskCalc.dateK(t.starts_on))} ~ ${E(TaskCalc.dateK(t.due_on))} · <span class="spt-tag ${tc}">${tl}</span>${tc === 'on' || tc === 'near' ? ` <b>${lf === 0 ? '오늘 마감' : `${lf}일 남음`}</b>` : ''}</p>${t.memo ? `<p class="spt-memo">“${E(t.memo)}”</p>` : ''}</div>`   // 제목 칸은 .schl-head 밖에 (첫 칸이 숨겨지므로)
+    let h = `<div class="spt-dh"><button type="button" class="schl-link spt-back" data-sptback>← 연습 과제</button><h2>${E(t.title)}</h2><p>${E(TaskCalc.whatMs(t))} ${t.need}회 · ${E(this.whoTxt(t))} · ${E(TaskCalc.dateK(t.starts_on))} ~ ${E(TaskCalc.dateK(t.due_on))} · <span class="spt-tag ${tc}">${tl}</span>${tc === 'on' || tc === 'near' ? ` <b>${lf === 0 ? '오늘 마감' : `${lf}일 남음`}</b>` : ''}</p>${t.memo ? `<p class="spt-memo">“${E(t.memo)}”</p>` : ''}</div>`   // 제목 칸은 .schl-head 밖에 (첫 칸이 숨겨지므로)
       + `<div class="schl-head"><div></div><div class="schl-headr">${mine ? '<button type="button" class="schl-btn ghost" data-sptedit>고치기</button>' : ''}<button type="button" class="schl-btn ghost" data-sptagain title="같은 내용으로 오늘부터 새 과제를 내요">이 과제 다시 내기</button><button type="button" class="schl-btn ghost" data-sptcsv${P ? '' : ' disabled'}>엑셀로 내려받기</button>${mine ? `<button type="button" class="schl-btn ghost" data-sptact${this.saving ? ' disabled' : ''}>${t.active ? '과제 닫기' : '다시 열기'}</button>` : ''}</div></div>` + this.recNote();
     if(!P) return h + `<section class="schl-card"><p class="schl-empty">${this.recErr ? '진행을 세지 못했어요.' : '학생 연습 기록을 세는 중…'}</p></section>`;
     if(!P.n) return h + `<section class="schl-card"><p class="schl-empty">대상 학생이 없어요. ${t.depts ? '이 학과에 학과를 입력한 학생이 없거나, 맡은 학과 밖이에요.' : ''}</p></section>`;
@@ -2019,13 +2030,14 @@ const SchoolTasks = {
         + `<div class="schl-acts">${L.length > 30 ? `<button type="button" class="schl-btn ghost sm" data-sptmore aria-expanded="${this.more}">${this.more ? '30명만 보기' : `${L.length}명 모두 보기`}</button>` : ''}<button type="button" class="schl-btn ghost sm" data-sptcopy>이름 복사</button></div>`
         : `<p class="schl-empty">${cur[0] === 'zero' ? '모두 한 번 이상 연습했어요.' : cur[0] === 'doing' ? '하는 중인 학생이 없어요.' : '아직 다 한 학생이 없어요.'}</p>`)
       + '<p class="schl-dim">알림은 따로 보내지 않아요. 이름을 복사해 학과 단체방 등에 알려 주세요. 이름을 누르면 학생 상세가 열려요.</p></section></div>';
-    return h + `<p class="schl-dim spt-foot">세는 기준: ${E(TaskCalc.dateK(t.starts_on))} 0시부터 ${E(TaskCalc.dateK(t.due_on))} 끝까지 학생이 한 ${t.kind === 'any' ? '면접 연습(복습 면접 빼고)' : E(TaskCalc.what(t))}. 학생마다 ${t.need}회까지만 세요.</p>`;
+    return h + `<p class="schl-dim spt-foot">세는 기준: ${E(TaskCalc.dateK(t.starts_on))} 0시부터 ${E(TaskCalc.dateK(t.due_on))} 끝까지 학생이 한 ${t.kind === 'any' ? '면접 연습(복습 면접 빼고)' + (TaskCalc.ms(t) ? ` 중 ${TaskCalc.ms(t)}점 이상` : '') : E(TaskCalc.whatMs(t))}. 학생마다 ${t.need}회까지만 세요.</p>`;
   },
   /* ── 새 과제 · 고치기 ── */
   newForm(t, again){
     const d = new Date(), e = new Date(); e.setDate(e.getDate() + 7);
     this.form = t ? { id: t.id, title: t.title || '', kind: t.kind || 'any', co: t.company_name || '', need: t.need || 1, s: t.starts_on, e: t.due_on, depts: t.depts && t.depts.length ? t.depts.slice() : null, memo: t.memo || '', msg: '' }
       : { id: null, title: '', kind: 'any', co: '', need: 3, s: TaskCalc.ymd(d), e: TaskCalc.ymd(e), depts: School.can('manage') ? null : [], memo: '', msg: '' };
+    this.form.ms = t && TaskCalc.ms(t) ? String(TaskCalc.ms(t)) : '';   // 2026-12-08 점수 기준 (비우면 횟수만)
     if(t && again){ const f = this.form, n = Math.max(0, Math.round((TaskCalc.day(t.due_on) - TaskCalc.day(t.starts_on)) / 86400000)), x = new Date(d); x.setDate(x.getDate() + n);   // 2026-12-07 DEV-04 2단계 '이 과제 다시 내기': 같은 내용 · 오늘부터 같은 길이 · 새 과제
       f.id = null; f.s = TaskCalc.ymd(d); f.e = TaskCalc.ymd(x); if(!School.can('manage')){ const mine = School.depts().map(y=>y[1]); f.depts = (f.depts || []).filter(y=>mine.includes(y)); } }   // 학과 담당은 맡은 학과만 남김 (모든 학생 과제는 학과를 다시 고름)
     if(!this.coList) this.loadCo();
@@ -2051,6 +2063,7 @@ const SchoolTasks = {
         <small>복습 면접은 세지 않아요.${f.kind === 'job' ? ' 기관을 정하면 그 기관 맞춤 면접만 세요.' : ''}</small></div>
       <div class="spt-two"><label class="spt-f"><span>몇 번 하나요? (1~10회)</span><input id="spt-need" type="number" min="1" max="10" step="1" value="${E(f.need)}"></label>
         <div class="spt-f"><span>언제부터 언제까지?</span><div class="spt-dates"><input id="spt-s" type="date" value="${E(f.s)}" aria-label="시작일"><span>~</span><input id="spt-e" type="date" value="${E(f.e)}" aria-label="마감일"></div><small>시작일 전·마감일 뒤에 한 연습은 세지 않아요.</small></div></div>
+      <label class="spt-f"><span>점수 기준 <small>(안 써도 돼요 · 적으면 이 점수 이상인 연습만 세요)</small></span><input id="spt-ms" type="number" min="1" max="100" step="1" value="${E(f.ms || '')}" placeholder="예: 70"></label>
       <fieldset class="spt-f"><legend>누구에게 내나요?</legend><div class="spt-chips spt-depts">${all ? `<label class="spt-chk"><input type="checkbox" data-sptall${f.depts ? '' : ' checked'}> 모든 학생</label>` : ''}${ds.map(([c, d])=>`<label class="spt-chk"><input type="checkbox" data-sptdept="${E(d)}"${f.depts && f.depts.includes(d) ? ' checked' : ''}${!f.depts ? ' disabled' : ''}> ${E(d)}</label>`).join('')}</div>
         <small>${f.depts && !f.depts.length ? '받을 학과를 골라 주세요.' : `지금 고른 대상 학생 <b>${n}명</b>${School.hideTest ? '(테스트 계정 빼고)' : ''}.`} 학과를 입력하지 않은 학생은 '모든 학생'일 때만 받아요.${all ? '' : ' 맡은 학과에만 낼 수 있어요.'}</small></fieldset>
       <label class="spt-f"><span>학생에게 한마디 <small>(안 써도 돼요 · 300자까지)</small></span><textarea id="spt-memo" maxlength="300" rows="3">${E(f.memo)}</textarea></label>
@@ -2061,7 +2074,7 @@ const SchoolTasks = {
   grab(){
     const f = this.form, m = document.getElementById('schl-main'); if(!f || !m) return;
     const v = id=>{ const el = m.querySelector('#' + id); return el ? el.value : null; };
-    [['spt-title', 'title'], ['spt-co', 'co'], ['spt-need', 'need'], ['spt-s', 's'], ['spt-e', 'e'], ['spt-memo', 'memo']].forEach(([id, k])=>{ const x = v(id); if(x != null) f[k] = x; });
+    [['spt-title', 'title'], ['spt-co', 'co'], ['spt-need', 'need'], ['spt-s', 's'], ['spt-e', 'e'], ['spt-memo', 'memo'], ['spt-ms', 'ms']].forEach(([id, k])=>{ const x = v(id); if(x != null) f[k] = x; });
     const al = m.querySelector('[data-sptall]'); if(al && al.checked){ f.depts = null; return; }
     if(al || m.querySelector('[data-sptdept]')) f.depts = [...m.querySelectorAll('[data-sptdept]')].filter(x=>x.checked).map(x=>x.dataset.sptdept);
   },
@@ -2075,6 +2088,7 @@ const SchoolTasks = {
     if((TaskCalc.day(f.e) - TaskCalc.day(f.s)) / 86400000 > 366) return '기간은 1년 안으로 정해 주세요.';
     if(!f.depts && !canAll) return '과제를 받을 학과를 하나 이상 골라 주세요.';
     if(f.depts && !f.depts.length) return '과제를 받을 학과를 하나 이상 골라 주세요.';
+    if(String(f.ms == null ? '' : f.ms).trim() !== '' && !(Number.isInteger(Number(f.ms)) && Number(f.ms) >= 1 && Number(f.ms) <= 100)) return '점수 기준은 1~100점으로 적거나 비워 주세요.';   // 2026-12-08
     return '';
   },
   async save(){
@@ -2084,11 +2098,13 @@ const SchoolTasks = {
     if(msg){ f.msg = msg; S.render(); return; }
     const row = { title: String(f.title).trim().slice(0, 60), memo: String(f.memo || '').trim().slice(0, 300) || null, kind: f.kind, company_id: co ? String(co.id) : null, company_name: co ? co.name : null,
       need: Number(f.need), starts_on: f.s, due_on: f.e, depts: f.depts && f.depts.length ? f.depts.slice() : null };
+    { const ms = String(f.ms == null ? '' : f.ms).trim(); if(ms || (this.list || []).some(x=>x && 'min_score' in x)) row.min_score = ms ? Number(ms) : null; }   // 2026-12-08 점수 기준: 적었거나 DB에 칸이 있을 때만 보냄 (049 전 DB에 없는 칸을 보내 저장이 막히지 않게)
     this.saving = true; f.msg = ''; S.render();
     let r; try{ r = f.id ? await sb.from('practice_tasks').update(Object.assign(row, { updated_at: new Date().toISOString() })).eq('id', f.id).select().single() : await sb.from('practice_tasks').insert(row).select().single(); }catch(e){ r = { error: e }; }
     this.saving = false;
     if(!r || r.error || !r.data){ const e = (r && r.error) || {};
       f.msg = e.code === '42501' || /row-level security/i.test(e.message || '') ? '이 학과에는 과제를 낼 수 없어요. 맡은 학과에만 낼 수 있어요.' : e.code === 'PGRST116' ? '이 과제를 고칠 수 없어요. (내가 낸 과제만 고칠 수 있어요)' : this.isMissing(e) ? '연습 과제 기능이 아직 준비되지 않았어요. (DB 준비 전)' : `저장하지 못했어요 (${e.message || '인터넷 연결을 확인해 주세요'}). 적은 내용은 그대로 있어요.`;
+      if(/min_score/.test(String(e.message || '') + String(e.details || '')) && !this.isMissing(e)) f.msg = '점수 기준은 아직 준비되지 않았어요. (DB 준비 전) 점수 기준 칸을 비우고 저장해 주세요.';   // 2026-12-08 049 전 (칸 없음 PGRST204)
       S.render(); return; }
     const L = this.list || (this.list = []), i = L.findIndex(x=>String(x.id) === String(r.data.id)); if(i >= 0) L[i] = r.data; else L.unshift(r.data);
     this.form = null; this.sel = r.data.id; this.tab = TaskCalc.stateOf(r.data); this.stab = 'zero'; this.more = false;
@@ -2103,7 +2119,7 @@ const SchoolTasks = {
     Object.assign(t, r.data); try{ showToast(t.active ? '과제를 다시 열었어요.' : '과제를 닫았어요. 학생 홈에서 사라져요.'); }catch(_){} School.render();
   },
   csv(t){
-    const P = this.prog(t), rows = [['과제', t.title], ['종류', TaskCalc.what(t)], ['횟수', t.need], ['기간', `${t.starts_on} ~ ${t.due_on}`], ['대상', this.whoTxt(t)], ['대상 학생', P.n], ['다 한 학생', P.done.length], [], ['이름', '학과', '한 횟수', '상태', '마지막 연습', '평균 점수']];
+    const P = this.prog(t), rows = [['과제', t.title], ['종류', TaskCalc.whatMs(t)], ['횟수', t.need], ['기간', `${t.starts_on} ~ ${t.due_on}`], ['대상', this.whoTxt(t)], ['대상 학생', P.n], ['다 한 학생', P.done.length], [], ['이름', '학과', '한 횟수', '상태', '마지막 연습', '평균 점수']];
     P.rows.slice().sort((a, b)=>b.n - a.n || String(a.p.dept || '').localeCompare(String(b.p.dept || ''), 'ko')).forEach(x=>rows.push([x.p.name || '', x.p.dept || '', x.n, x.n >= t.need ? '다 함' : x.n ? '하는 중' : '0회', x.last ? String(x.last.created_at).slice(0, 10) : '', x.sc.length ? Math.round(x.sc.reduce((s, v)=>s + v, 0) / x.sc.length) : '']));
     downloadCsv(`연습과제_${String(t.title).replace(/[^\w가-힣]+/g, '_')}_${TaskCalc.ymd()}.csv`, rows);
   },
@@ -2129,7 +2145,7 @@ const SchoolTasks = {
     const kpi = (l, v, s)=>`<div class="rp-kpi"><span>${l}</span><b>${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
     const note = this.recErr ? `<p class="rp-note">학생 연습 기록을 불러오지 못해 진행을 세지 못했어요 (${E(this.recErr)}). 학교 관리 › 연습 과제에서 다시 불러온 뒤 보고서를 다시 열어 주세요.</p>` : this.recPartial ? '<p class="rp-note">연습 기록을 일부만 받아 숫자가 실제보다 적을 수 있어요.</p>' : '';
     const cell = g=>g ? [`<td class="r">${g.n}명</td>`, `<td class="r">${g.done.length}명</td>`, `<td class="r"><b>${g.n ? g.pct + '%' : '–'}</b></td>`] : [0, 1, 2].map(()=>`<td class="r">${this.recErr ? '–' : '…'}</td>`);
-    const rows = L.map((t, i)=>{ const g = R ? R.G[i].P : null; return `<tr><td><b>${E(t.title)}</b><br><small>${E(TaskCalc.what(t))} ${t.need}회</small></td><td>${E(this.whoTxt(t))}</td><td>${E(t.starts_on.slice(5).replace('-', '.'))} ~ ${E(t.due_on.slice(5).replace('-', '.'))}</td><td>${E(this.stTxt(t, today)[1])}</td>${cell(g).join('')}</tr>`; }).join('');
+    const rows = L.map((t, i)=>{ const g = R ? R.G[i].P : null; return `<tr><td><b>${E(t.title)}</b><br><small>${E(TaskCalc.whatMs(t))} ${t.need}회</small></td><td>${E(this.whoTxt(t))}</td><td>${E(t.starts_on.slice(5).replace('-', '.'))} ~ ${E(t.due_on.slice(5).replace('-', '.'))}</td><td>${E(this.stTxt(t, today)[1])}</td>${cell(g).join('')}</tr>`; }).join('');
     return head + warn + note
       + (R ? `<div class="rp-sum"><p>이 기간 연습 과제 <b>${L.length}개</b>를 학생 <b>${R.got}명</b>에게 냈고${R.avg != null ? `, 과제마다 평균 <b>${R.avg}%</b>의 학생이 다 했어요` : ''}.${R.zero ? ` 시작한 과제를 받고 아직 한 번도 연습하지 않은 학생은 <b>${R.zero}명</b>이에요.` : ''}</p></div>` : '')
       + `<div class="rp-kpis">${kpi('낸 과제', `${L.length}개`, on ? `지금 진행 중 ${on}개` : '')}${kpi('과제를 받은 학생', R ? `${R.got}명` : '–', R && S.d ? `학생 ${S.d.students.length}명 중` : '')}${kpi('평균 완료율', R && R.avg != null ? `${R.avg}%` : '–', '과제마다 다 한 학생 비율의 평균')}${kpi('아직 0회', R ? `${R.zero}명` : '–', '시작한 과제를 받고 한 번도 안 한 학생')}</div>`
@@ -2145,7 +2161,7 @@ const SchoolTasks = {
     if(!ready) out.push(['진행', this.recErr ? `학생 연습 기록을 불러오지 못했어요 (${this.recErr})` : '아직 다 세지 못했어요. 화면에 연습 과제 절이 다 보인 뒤 다시 내려받아 주세요.']);
     else out.push(['낸 과제', L.length], ['과제를 받은 학생', R.got], ['평균 완료율(%)', R.avg == null ? '' : R.avg], ['아직 0회 학생', R.zero]);
     out.push([], ['과제', '종류', '횟수', '대상', '시작일', '마감일', '상태', '대상 학생', '다 한 학생', '하는 중', '아직 0회', '완료율(%)']);
-    L.forEach((t, i)=>{ const g = R ? R.G[i].P : null; out.push([t.title, TaskCalc.what(t), t.need, this.whoTxt(t), t.starts_on, t.due_on, this.stTxt(t, today)[1]].concat(g ? [g.n, g.done.length, g.doing.length, g.zero.length, g.n ? g.pct : ''] : ['', '', '', '', ''])); });
+    L.forEach((t, i)=>{ const g = R ? R.G[i].P : null; out.push([t.title, TaskCalc.whatMs(t), t.need, this.whoTxt(t), t.starts_on, t.due_on, this.stTxt(t, today)[1]].concat(g ? [g.n, g.done.length, g.doing.length, g.zero.length, g.n ? g.pct : ''] : ['', '', '', '', ''])); });
     return out;
   },
   async copyNames(t){

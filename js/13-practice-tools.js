@@ -1392,7 +1392,7 @@ const Debate = {
   shuffle(){ this.s.seed = Math.random(); this.pickView(); },
   prep(id){
     const t = this.topics.find(x=>x.id === id); if(!t) return;
-    Object.assign(this.s, { topic: t, rounds: [], memo: '' }); if(t.pt) this.s.kind = 'pt';
+    Object.assign(this.s, { topic: t, rounds: [], memo: '', noAi: false }); if(t.pt) this.s.kind = 'pt';
     const k = this.s.kind, total = this.prepSec(); this.title(this.kn() + ' 준비'); this.stepNames(); this.step('prep');
     const memo = {
       debate: ['메모에 <b>입장(찬성/반대) · 이유 1 · 이유 2 · 예시</b>를 한 줄씩 적어 보세요.', '입장:\n이유 1:\n이유 2:\n예시:'],
@@ -1416,15 +1416,14 @@ const Debate = {
     if(grp && round === 1 && !s.rounds.some(r=>r.role === 'ai')){   // 토의: 다른 지원자 3명이 먼저 의견을 냄
       this.body(`${topicBox}<div class="pk-wait"><i></i>다른 지원자들이 첫 의견을 말하고 있어요</div>`); this.foot(`<button type="button" class="pk-btn ghost" onclick="Debate.pickView()">그만하고 주제 고르기</button>`);
       try{
-        if(!(await PracticeKit.aiOn())) throw new Error('지금은 AI 연습이 꺼져 있어요. 담당자에게 문의해 주세요.');
-        const d = await this.call('open'); if(this.s !== s || s.rounds.length) return;
-        (d.members || []).forEach(x=>s.rounds.push({ role: 'ai', who: x.who, view: x.view, text: x.text }));
+        const d = await this.ask('open'); if(this.s !== s || s.rounds.length) return;   // 2026-12-08 AI가 없거나 꺼져도 기기 안 예시 의견으로 이어 감
+        (d.members || []).forEach(x=>s.rounds.push({ role: 'ai', who: x.who, view: x.view, text: x.text, local: !!d.local || undefined }));
       }catch(e){ this.body(`${topicBox}<p class="pk-err">${escapeHtml(e.message || 'AI가 답하지 못했어요')}</p>`); this.foot(`<button type="button" class="pk-btn ghost" onclick="Debate.pickView()">주제 고르기</button><button type="button" class="pk-btn pri" onclick="Debate.speak(1)">다시 시도</button>`); return; }
     }
     const lastMe = s.rounds.map(r=>r.role).lastIndexOf('me'), ais = s.rounds.slice(lastMe + 1).filter(r=>r.role === 'ai');
     const aiHtml = !ais.length ? '' : grp
       ? `<div class="dbt-grp"><b class="dbt-grp-h">${round === 1 ? '다른 지원자들의 첫 의견' : '이어진 의견'}</b>${ais.map((r, i)=>`<div class="dbt-mem" data-i="${i}"><span class="dbt-av" data-w="${escapeHtml((r.who || '').slice(-1))}">${escapeHtml((r.who || '').slice(-1))}</span><div><b>${escapeHtml(r.who || '다른 지원자')}${r.view ? ` <small>${escapeHtml(r.view)}</small>` : ''}</b><p>${escapeHtml(r.text)}</p></div></div>`).join('')}</div>`
-      : `<div class="dbt-ai" data-i="0"><b>${pt ? '면접관 질문' : 'AI 반론'}</b><p>${escapeHtml(ais[ais.length - 1].text)}</p></div>`;
+      : `<div class="dbt-ai" data-i="0"><b>${pt ? '면접관 질문' : ais[ais.length - 1].local ? '예상 반론' : 'AI 반론'}</b><p>${escapeHtml(ais[ais.length - 1].text)}</p></div>`;
     const tip = round === 1
       ? { debate:'입장을 먼저 밝히고 1분 안팎으로 말해 보세요.', group:'다른 지원자 의견 하나를 짚고(예: "A님 말씀처럼…"), 내 의견과 이유를 1분 안팎으로 말해 보세요.', pt:'실제 발표처럼 2분 안팎으로 말해 보세요.' }[k]
       : { debate:'반론을 한 번 요약해 받고, 인정할 부분은 인정한 뒤 근거를 들어 다시 말해 보세요.', group:'나온 의견들의 공통점을 찾아 정리하고, 모두 받아들일 수 있는 방안을 제안해 보세요. (예: "정리하면 세 분 모두 …에는 동의하시니, …부터 하면 어떨까요?")', pt:'질문의 핵심에 먼저 답하고, 보완책을 덧붙여 보세요.' }[k];
@@ -1481,6 +1480,14 @@ const Debate = {
       }
     }, 1000);
   },
+  /* 2026-12-08 클론2처럼 debate-coach가 없거나 AI가 꺼져 있으면 첫 답에서 "AI가 답하지 못했어요"로 막히던 것:
+     AI를 먼저 해 보고, 꺼져 있거나 실패하면 기기 안 기본 점검(DebateLocal)으로 이어 감. 한 번 실패하면 그 주제 동안은 다시 기다리지 않음 */
+  async ask(action){
+    const s = this.s; let on = false;
+    try{ on = await PracticeKit.aiOn(); }catch(_){}
+    if(on && !s.noAi){ try{ return await this.call(action); }catch(e){ console.warn('[토론 AI → 기본 점검]', e && e.message); s.noAi = true; if(/횟수를 다 썼어요/.test((e && e.message) || '')) showToast('오늘 AI 연습 횟수를 다 써서 기본 점검으로 이어 가요'); } }
+    return DebateLocal.run(action, s);
+  },
   async call(action){
     const s = this.s;
     const call = sb.functions.invoke('debate-coach', { body: { action, kind: s.kind, org: s.topic.org, topic: s.topic.q, rounds: s.rounds.map(r=>({ role: r.role, who: r.who, text: r.text })) } });
@@ -1492,17 +1499,16 @@ const Debate = {
   async submit(round){
     const ta = document.getElementById('pk-ans'), btn = document.getElementById('dbt-next'); if(!ta) return;
     const text = ta.value.trim(); if(text.length < 15) return showToast('조금 더 말해 주세요 (15자 이상)');
-    if(!(await PracticeKit.aiOn())) return showToast('지금은 AI 연습이 꺼져 있어요. 담당자에게 문의해 주세요.');
     this.stopTimer(); PracticeKit.stopMic(); btn.disabled = true; btn.textContent = round === 1 ? '듣고 있어요…' : '피드백을 만드는 중…';
     this.s.rounds.push({ role: 'me', text });
     try{
       if(round === 1){
-        const d = await this.call('rebut');
-        if(this.s.kind === 'group') (d.remarks || []).forEach(x=>this.s.rounds.push({ role: 'ai', who: x.who, text: x.text }));
-        else this.s.rounds.push({ role: 'ai', text: d.rebut });
+        const d = await this.ask('rebut'), lc = !!d.local || undefined;
+        if(this.s.kind === 'group') (d.remarks || []).forEach(x=>this.s.rounds.push({ role: 'ai', who: x.who, text: x.text, local: lc }));
+        else this.s.rounds.push({ role: 'ai', text: d.rebut, local: lc });
         this.speak(2);
       }
-      else { const d = await this.call('feedback'); this.result(d); }
+      else { const d = await this.ask('feedback'); this.result(d); }
     }catch(e){ this.s.rounds.pop(); btn.disabled = false; btn.textContent = '다시 보내기'; showToast(e.message || 'AI가 답하지 못했어요'); }
   },
   result(d, opt){
@@ -1516,8 +1522,8 @@ const Debate = {
       ${(d.strengths || []).length ? `<div class="pk-fb dbt-good"><b>잘한 점</b><ul>${d.strengths.map(x=>`<li>${escapeHtml(x)}</li>`).join('')}</ul></div>` : ''}
       ${(d.improvements || []).length ? `<div class="pk-fb"><b>고칠 점</b><ul>${d.improvements.map(x=>`<li>${escapeHtml(x)}</li>`).join('')}</ul></div>` : ''}
       ${d.better_start ? `<div class="dbt-ex"><b>이렇게 시작해 보세요</b><p>${escapeHtml(d.better_start)}</p></div>` : ''}
-      <details class="dbt-log"><summary>${s.kind === 'group' ? '토의 내용 다시 보기' : `내 발언과 ${pt ? '질문' : '반론'} 다시 보기`}</summary><dl>${s.rounds.map(r=>`<dt>${r.role === 'ai' ? (s.kind === 'group' ? escapeHtml(r.who || '다른 지원자') : pt ? '면접관 질문' : 'AI 반론') : '나'}</dt><dd>${escapeHtml(r.text)}</dd>`).join('')}</dl></details>
-      <p class="hx-fine">AI 피드백은 연습용 참고예요. 주제는 연습용 예상 주제예요.</p>`);
+      <details class="dbt-log"><summary>${s.kind === 'group' ? '토의 내용 다시 보기' : `내 발언과 ${pt ? '질문' : '반론'} 다시 보기`}</summary><dl>${s.rounds.map(r=>`<dt>${r.role === 'ai' ? (s.kind === 'group' ? escapeHtml(r.who || '다른 지원자') : pt ? '면접관 질문' : r.local ? '예상 반론' : 'AI 반론') : '나'}</dt><dd>${escapeHtml(r.text)}</dd>`).join('')}</dl></details>
+      <p class="hx-fine">${d.local ? '기본 점검은 AI 채점이 아니에요. 말의 길이와 짜임(이유·예시·받아 주는 말)만 보고 매긴 연습용 참고예요.' : 'AI 피드백은 연습용 참고예요.'} 주제는 연습용 예상 주제예요.</p>`);
     this.foot(`${this.closeBtn()}<button type="button" class="pk-btn" onclick="Debate.pickView()">다른 주제</button>${s.topic.id ? `<button type="button" class="pk-btn pri" onclick="Debate.prep('${s.topic.id}')">같은 주제 다시</button>` : ''}`);
     if(old) return;
     sb.from('debate_practice').insert({ talent_id: s.topic.tid || null, org: s.topic.org, kind: s.kind, topic: s.topic.q.slice(0, 300), rounds: s.rounds, feedback: d, score: d.score })
@@ -1993,5 +1999,54 @@ const AiTopic = {
     });
     this.remember(picks.map(p=>p.id));
     return out;
+  },
+};
+
+/* ---------------- 2026-12-08 토론 연습 기본 점검 (DebateLocal) ----------------
+   AI(debate-coach)가 없거나 꺼져 있거나 실패해도 토론·토의·발표 연습이 끝까지 가게 함 (면접의 기기 안 채점 Rubric과 같은 생각)
+   반론·다른 지원자 의견은 정해 둔 예시 문장, 피드백은 말의 길이·이유·예시·받아 주는 말 같은 짜임만 봄 — 내용이 맞는지는 보지 않음 */
+const DebateLocal = {
+  AXES: { debate: ['claim', 'evidence', 'response', 'listening', 'attitude'], pt: ['claim', 'evidence', 'response', 'attitude'], group: ['claim', 'evidence', 'listening', 'coordination', 'attitude'] },
+  REBUT: {
+    debate: ['반대 입장에서는 그 방안이 오히려 부담을 키울 수 있다고 봅니다. 이에 대해 어떻게 생각하시나요?', '말씀하신 효과가 실제로 나타난다는 근거가 충분한지 의문입니다. 예상과 다르게 흘러가면 어떻게 하시겠어요?', '그 방안에 드는 비용과 시간을 생각하면 다른 방법이 더 낫지 않을까요? 왜 꼭 그 방안이어야 하나요?'],
+    pt: ['발표하신 방안을 실제로 실행할 때 가장 어려운 점은 무엇이고, 어떻게 보완하시겠어요?', '예산이나 인력이 부족하다면 발표하신 방안 중 무엇부터 하시겠어요?', '그 방안의 효과는 어떻게 확인하실 생각인가요? 기준을 하나 말씀해 주세요.'],
+  },
+  OPEN: [
+    { who: '지원자 A', view: '작게 먼저', text: '저는 비용을 적게 들이면서 바로 할 수 있는 방안부터 시작하는 게 좋다고 생각합니다. 작은 것부터 해 보고 효과를 본 뒤 넓혀 가면 어떨까요?' },
+    { who: '지원자 B', view: '이용자 입장', text: '저는 실제로 이용하는 분들의 의견을 먼저 듣는 게 중요하다고 봅니다. 현장에서 불편한 점을 모르면 좋은 방안도 잘 쓰이지 않을 것 같습니다.' },
+    { who: '지원자 C', view: '오래 가는 방안', text: '저는 한 번에 끝나는 행사보다 꾸준히 이어질 수 있는 제도를 만드는 쪽이 낫다고 생각합니다. 맡을 사람과 점검 방법을 같이 정해야 합니다.' },
+  ],
+  REPLY: [{ who: '지원자 B', text: '말씀하신 방안도 좋은데, 현장에서 바로 적용하기엔 부담이 있을 수 있을 것 같습니다.' }, { who: '지원자 C', text: '지금까지 나온 의견들이 조금씩 다른데, 어떻게 정리하면 좋을지 의견 주시겠어요?' }],
+  kind(s){ const k = s && s.kind; return k === 'pt' || k === 'group' ? k : 'debate'; },
+  pick(L, seed){ const t = String(seed || ''); let v = 0; for(let i = 0; i < t.length; i++) v = (v * 31 + t.charCodeAt(i)) >>> 0; return L[v % L.length]; },
+  run(action, s){
+    const k = this.kind(s), me = ((s && s.rounds) || []).filter(r=>r && r.role === 'me').map(r=>String(r.text || ''));
+    if(action === 'open') return { members: this.OPEN.map(x=>Object.assign({}, x)), local: true };
+    if(action === 'rebut') return k === 'group' ? { remarks: this.REPLY.map(x=>Object.assign({}, x)), local: true } : { rebut: this.pick(this.REBUT[k], me.join('')), point: '', local: true };
+    return this.feedback(k, me);
+  },
+  n(t){ return String(t || '').replace(/\s/g, '').length; },
+  hits(t, re){ return (String(t || '').match(re) || []).length; },
+  feedback(k, me){
+    const t1 = me[0] || '', t2 = me.length > 1 ? me[me.length - 1] : '', all = me.join(' '), c = v=>Math.max(1, Math.min(5, Math.round(v)));
+    const STANCE = /찬성|반대|생각합니다|생각해요|제안|주장|방안은|해야\s?합니다|필요합니다|좋겠습니다/g, WHY = /왜냐하면|때문|이유|첫째|둘째|첫 번째|두 번째|우선|또한|그리고 둘째/g, EX = /예를 들어|예컨대|실제로|사례|경험|통계|조사|\d/g;
+    const ACK = /말씀|지적|맞습니다|맞아요|인정|일리|공감|동의/g, TURN = /하지만|다만|그래서|보완|대신|따라서|그렇지만|그럼에도/g, PEER = /[A-D]님|말씀|의견|동의|공감/g, GATHER = /정리하면|모아|함께|공통|합쳐|모두|어떨까요|먼저.*그다음|우선.*이후/g;
+    const sents = all.split(/[.?!。\n]+/).map(x=>x.trim()).filter(x=>x.length > 3), polite = sents.filter(x=>/(니다|니까|어요|아요|해요|에요|예요|까요|세요|죠|요)$/.test(x)).length;
+    const ax = {
+      claim: c(2 + (this.hits(t1, STANCE) ? 1 : 0) + (this.n(t1) >= 80 ? 1 : 0) + (this.n(t1) >= 150 ? 1 : 0)),
+      evidence: c(1 + Math.min(2, this.hits(all, WHY)) + Math.min(2, this.hits(all, EX))),
+      response: c(!t2 ? 1 : 1 + (this.n(t2) >= 60 ? 1 : 0) + (this.hits(t2, ACK) ? 1 : 0) + (this.hits(t2, TURN) ? 1 : 0) + (this.n(t2) >= 120 ? 1 : 0)),
+      listening: c(1 + Math.min(3, this.hits(k === 'group' ? all : t2, k === 'group' ? PEER : ACK)) + (t2 && this.n(t2) >= 60 ? 1 : 0)),
+      coordination: c(!t2 ? 1 : 1 + Math.min(3, this.hits(t2, GATHER)) + (this.n(t2) >= 80 ? 1 : 0)),
+      attitude: c(!sents.length ? 2 : 2 + (polite / sents.length >= 0.7 ? 2 : polite ? 1 : 0) + (me.every(x=>this.n(x) >= 40) ? 1 : 0)),
+    };
+    const axes = Object.fromEntries(this.AXES[k].map(x=>[x, ax[x]])), vals = Object.values(axes), avg = vals.reduce((a, b)=>a + b, 0) / vals.length;
+    const GOOD = { claim: k === 'group' ? '내 의견을 분명하게 밝혔어요.' : '입장을 분명하게 밝혔어요.', evidence: '이유와 예시를 들어 말했어요.', response: k === 'pt' ? '질문에 보완책까지 덧붙여 답했어요.' : '반론을 받아 준 뒤 다시 내 생각을 말했어요.', listening: k === 'group' ? '다른 지원자 의견을 짚으며 말했어요.' : '상대 말을 인정하는 말로 받아 주었어요.', coordination: '나온 의견을 모아 정리하려고 했어요.', attitude: '끝까지 존댓말로 차분하게 말했어요.' };
+    const FIX = { claim: k === 'pt' ? '첫 문장에서 무엇을 발표할지 먼저 말해 보세요.' : k === 'group' ? '첫 문장에 내 의견을 한 줄로 먼저 말해 보세요.' : '첫 문장에 찬성인지 반대인지 먼저 밝혀 보세요.', evidence: '"이유는 두 가지입니다. 첫째… 둘째…"처럼 이유를 나누고, "예를 들어"로 예시를 하나 넣어 보세요.', response: k === 'pt' ? '질문의 핵심에 먼저 답하고 "다만 …은 …로 보완하겠습니다"를 덧붙여 보세요.' : '"말씀하신 …은 맞습니다. 다만 …"처럼 받아 준 뒤 근거를 들어 다시 말해 보세요.', listening: k === 'group' ? '"A님 말씀처럼…"하고 다른 사람 의견을 한 번 짚어 보세요.' : '반론을 한 문장으로 요약해 받은 뒤 답해 보세요.', coordination: '"정리하면 모두 …에는 동의하시니, …부터 하면 어떨까요?"처럼 의견을 모아 보세요.', attitude: '"…습니다/…요"로 끝맺고, 너무 짧게 끝내지 말고 한두 문장 더 말해 보세요.' };
+    const ord = Object.entries(axes).sort((a, b)=>b[1] - a[1]);
+    const strengths = ord.filter(x=>x[1] >= 4).slice(0, 2).map(x=>GOOD[x[0]]), improvements = ord.slice().reverse().filter(x=>x[1] <= 3).slice(0, 2).map(x=>FIX[x[0]]);
+    if(!improvements.length) improvements.push('같은 주제로 한 번 더 해 보고, 이번엔 예시를 바꿔 말해 보세요.');
+    const START = { debate: '저는 이 주제에 찬성(반대)합니다. 이유는 두 가지입니다. 첫째, … 둘째, … 예를 들어 …', group: '앞서 A님께서 말씀하신 …에 동의합니다. 여기에 …을 더하면 …할 수 있을 것 같습니다.', pt: '이번 발표에서는 …의 문제와 원인을 짚고, 해결 방안 두 가지와 기대 효과를 말씀드리겠습니다.' };
+    return { score: Math.max(20, Math.min(95, Math.round(avg * 20))), axes, summary: '기본 점검이에요 — 말의 길이와 짜임만 보고 매겼어요. 내용이 맞는지는 보지 않아요.', strengths, improvements, better_start: START[k], local: true };
   },
 };

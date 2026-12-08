@@ -9,6 +9,7 @@
 //  [7] 같은 창에서 계정이 바뀜: 앞 사람의 과제 상세·양식·기록을 지움 · 읽는 사이 바뀌면 앞 결과 버림
 //  [8] 이용 보고서 '연습 과제' 절·엑셀: 표 없음이면 절 없음·읽는 중·못 읽음·기간 겹침 경계·합계 숫자·HTML 글자로·계정 바뀜 (2026-12-07 2단계)
 //  [9] 과제 틀·이 과제 다시 내기: 채우는 칸·직접 적은 것은 그대로·달 바뀜·학과 담당은 맡은 학과만 (2026-12-07 2단계)
+//  [10] 점수 기준(049): 경계·잘못된 값·종류와 같이·저장(칸 없는 DB엔 안 보냄·칸 없음 오류 안내)·홈 카드 기관 미리 고르기·StartFlow.preCo(목록 늦음·실패·창 다시 엶·학생이 바꿈) (2026-12-08 2단계)
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
@@ -228,9 +229,9 @@ const tick = () => new Promise(r => setTimeout(r, 0));
   { const has = s => APP.includes(s);
     ok(has("G.today.views.splice(2, 0, ['sch-tasks','연습 과제']);") && has("['tasks','연습 과제'],['report','보고서']") && has("tasks:'vTasks'") && has('vTasks(){ return SchoolTasks.view(); }'), '학교 관리: 관리자 메뉴·위 글자 메뉴·그리기 자리에 연습 과제');
     ok(has("if(this.view === 'tasks'){ try{ SchoolTasks.bind(main); }catch(e){"), '학교 관리: 누르기 연결은 try로 감쌈');
-    ok(/  try\{ HomeSimple\.renderMode\(\); \}catch\(e\)\{ console\.warn\('\[홈 처음\/다시 방문\]', e\); \}\n  try\{ HomeTasks\.load\(\); \}catch\(e\)\{/.test(APP), '홈: 기존 줄 바로 뒤에 한 줄, try로 감쌈 (실패해도 홈은 그대로)');
+    ok(/  try\{ HomeSimple\.renderMode\(\); \}catch\(e\)\{ console\.warn\('\[홈 처음\/다시 방문\]', e\); \}\n(  try\{ RecordComments\.homeLoad\(\); \}catch\(e\)\{[^\n]*\n)?  try\{ HomeTasks\.load\(\); \}catch\(e\)\{/.test(APP), '홈: 기존 줄 바로 뒤에 한 줄, try로 감쌈 (실패해도 홈은 그대로) — 12-08 한마디 알림 줄이 사이에 들어올 수 있음');
     ok(has("'sch-tasks':'연습 과제"), '관리자 찾기 낱말');
-    ok(!/StartFlow\s*=\s*\{[\s\S]{0,200}TaskCalc/.test(APP) && (APP.match(/StartFlow\.pickFromHome\(b\.dataset\.hzt\)/g) || []).length === 1, 'StartFlow는 고치지 않고 있는 pickFromHome만 부름');
+    ok(!/StartFlow\s*=\s*\{[\s\S]{0,200}TaskCalc/.test(APP) && (APP.match(/StartFlow\.pickFromHome\(b\.dataset\.hzt, b\.dataset\.hztco \? \{/g) || []).length === 1, 'StartFlow는 과제를 모르고, 홈 카드는 pickFromHome(종류, 기관)만 부름 (2026-12-08 2단계: 기관 미리 고르기)');
   }
 
   console.log('[7] 같은 창에서 계정이 바뀜 (2026-12-07 실제 계정 크롬 확인에서 찾음)');
@@ -332,6 +333,80 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     Sd.newForm(task({ depts: null }), true); ok(Array.isArray(Sd.form.depts) && Sd.form.depts.length === 0 && /학과를 하나 이상/.test(Sd.check(Sd.form, false)), "학과 담당이 '모든 학생' 과제를 다시 내면 학과를 다시 고르게 함");
     Sd.sel = 5; Sd.form = null; Sd.list = [task({ id: 5, created_by: 'other' })]; Sd.recs = {}; Sd.recKey = 'x'; const dd = Sd.view();
     ok(/data-sptagain/.test(dd) && !/data-sptedit/.test(dd), '남이 낸 과제도 다시 내기는 됨 (고치기는 안 됨)');
+  }
+  console.log('[10] 점수 기준 · 기관 미리 고르기 (2026-12-08 DEV-04 2단계, 049)');
+  { const { TaskCalc: T } = mk();
+    ok(T.ms({}) === 0 && T.ms({ min_score: null }) === 0 && T.ms({ min_score: '' }) === 0 && T.ms(null) === 0, '점수 기준 없음(049 전 과제·빈칸) → 0 (횟수만)');
+    ok(T.ms({ min_score: 70 }) === 70 && T.ms({ min_score: '70' }) === 70, '70 · "70" → 70');
+    ok(T.ms({ min_score: 0 }) === 0 && T.ms({ min_score: 101 }) === 0 && T.ms({ min_score: 70.5 }) === 0 && T.ms({ min_score: 'abc' }) === 0, '0·101·70.5·글자는 기준 없음으로 (멈추지 않음)');
+    const t = task({ kind: 'any', min_score: 70 }), R = [{ created_at: at(-1), purpose: 'major', score: 69 }, { created_at: at(-1), purpose: 'major', score: 70 }, { created_at: at(-1), purpose: 'major', score: '85' }, { created_at: at(-1), purpose: 'major', score: null }, { created_at: at(-1), purpose: 'major' }, { created_at: at(-1), purpose: 'review', score: 99 }];
+    ok(T.hits(t, R).length === 2, '70점 기준: 70·85만 셈 · 69·점수 없음·복습(99점)은 안 셈');
+    ok(T.hits(task({ kind: 'any' }), R).length === 5, '기준 없는 과제는 예전처럼 점수와 상관없이 셈');
+    ok(T.hits(task({ kind: 'major', min_score: 80 }), R).length === 1 && T.hits(task({ kind: 'job', min_score: 70 }), [{ created_at: at(-1), purpose: 'job', company_id: 'kepco', score: 90 }, { created_at: at(-1), purpose: 'job', score: 60 }]).length === 1, '종류 조건과 점수 기준을 같이 봄');
+    ok(T.whatMs(task({ kind: 'major', min_score: 70 })) === T.what(task({ kind: 'major' })) + ' (70점 이상)' && T.whatMs(task({ kind: 'major' })) === T.what(task({ kind: 'major' })), "화면 이름: '… (70점 이상)' · 기준 없으면 예전 그대로");
+  }
+  { const c = mk(), S = c.SchoolTasks; S.dAt = 1; S.list = []; S.recs = {}; S.recKey = 'none'; S.newForm(null);
+    ok(S.form.ms === '' && /id="spt-ms"/.test(S.view()), '새 과제 양식에 점수 기준 칸 (빈칸으로 시작)');
+    Object.assign(S.form, { title: '과제', depts: null });
+    for (const [v, bad] of [['', false], ['70', false], ['1', false], ['100', false], ['0', true], ['101', true], ['70.5', true], ['abc', true], [' 80 ', false]]) { S.form.ms = v; const m = S.check(S.form, true); ok(bad ? /1~100점/.test(m) : !m, `점수 기준 "${v}" → ${bad ? '고쳐 달라고 함' : '통과'}`); }
+    S.newForm(task({ min_score: 75 })); ok(S.form.ms === '75', '고치기: 있던 점수 기준을 칸에 채움');
+    S.newForm(task({ min_score: 75 }), true); ok(S.form.ms === '75' && S.form.id === null, '다시 내기: 점수 기준도 그대로');
+  }
+  { let mode = 'ok'; const c = mk({ sb: q => { if (!q.ops.some(o => o[0] === 'insert' || o[0] === 'update')) return { data: [], error: null };
+      const row = q.ops.find(o => o[0] === 'insert' || o[0] === 'update')[1];
+      if (mode === 'nocol' && 'min_score' in row) return { data: null, error: { code: 'PGRST204', message: "Could not find the 'min_score' column of 'practice_tasks' in the schema cache" } };
+      return { data: Object.assign(task({ id: 88 }), row), error: null }; } }), S = c.SchoolTasks;
+    const sent = () => { const q = c.sb.calls.filter(x => x.ops.some(o => o[0] === 'insert' || o[0] === 'update')).pop(); return q && q.ops.find(o => o[0] === 'insert' || o[0] === 'update')[1]; };
+    S.dAt = 1; S.recs = {}; S.recKey = 'none';
+    S.list = [task({ id: 1 })]; S.newForm(null); Object.assign(S.form, { title: '횟수만', depts: null }); await S.save();
+    ok(sent() && !('min_score' in sent()), '049 전처럼 칸이 없는 DB + 빈칸 → min_score를 보내지 않음 (저장이 막히지 않음)');
+    S.list = [task({ id: 1, min_score: null })]; S.newForm(task({ id: 1, min_score: 70 })); Object.assign(S.form, { ms: '' }); await S.save();
+    ok(sent() && 'min_score' in sent() && sent().min_score === null, '칸이 있는 DB에서 기준을 지우면 null로 보냄 (고치기로 기준 없애기)');
+    S.newForm(null); Object.assign(S.form, { title: '70점', depts: null, ms: '70' }); await S.save();
+    ok(sent().min_score === 70 && typeof sent().min_score === 'number', '적은 기준은 숫자로 보냄');
+    mode = 'nocol'; S.list = [task({ id: 1 })]; S.newForm(null); Object.assign(S.form, { title: '기준 있음', depts: null, ms: '70' }); await S.save();
+    ok(S.form && /점수 기준은 아직 준비되지 않았어요/.test(S.form.msg) && S.form.ms === '70', '049 전 DB에 기준을 적어 보내면: "아직 준비되지 않았어요 · 칸을 비우고" · 적은 것 그대로');
+    S.form.ms = ''; await S.save(); ok(S.form === null, '칸을 비우고 다시 저장하면 저장됨');
+  }
+  { const x = mk({ role: 'student', user: { dept: '경영학과' } }), H = x.HomeTasks, today = TODAY;
+    const c1 = H.card(task({ kind: 'job', company_id: 'kepco', company_name: '한국"전력"<b>', need: 2 }), today);
+    ok(/data-hztco="kepco"/.test(c1) && /data-hztcn="한국&quot;전력&quot;&lt;b&gt;"/.test(c1), '기관을 정한 과제 카드: 버튼에 기관 id·이름 (이름은 글자로만)');
+    ok(/골라진 채로 면접 준비가 열려요/.test(c1), '안내 글: 골라진 채로 열림');
+    const c2 = H.card(task({ kind: 'job', company_id: null, company_name: '한국전력공사' }), today), c3 = H.card(task({ kind: 'major', company_id: 'kepco' }), today);
+    ok(!/data-hztco/.test(c2) && /골라 주세요/.test(c2) && !/data-hztco/.test(c3), '기관 id가 없거나 전공 과제면 예전 그대로 (직접 고르기)');
+    ok(/\(70점 이상\)/.test(H.card(task({ min_score: 70 }), today)), '학생 카드에도 점수 기준이 보임');
+    const btn = { dataset: { hzt: 'job', hztco: 'kepco', hztcn: '한국전력공사' } }, btn2 = { dataset: { hzt: 'major' } };
+    x.slot._btns = [btn, btn2]; x.StartFlow.pickFromHome = (k, co) => x.out.picks.push([k, co]); H.list = [task()]; H.recs = []; H.paint();
+    btn.onclick(); btn2.onclick();
+    ok(x.out.picks[0][0] === 'job' && x.out.picks[0][1].id === 'kepco' && x.out.picks[0][1].name === '한국전력공사' && x.out.picks[1][0] === 'major' && x.out.picks[1][1] === null, '누르면 pickFromHome(종류, 기관) · 기관 없으면 null');
+    x.StartFlow.pickFromHome = () => { throw new Error('boom'); }; let threw = false; const cw = console.warn; console.warn = () => {}; try { btn.onclick(); } catch (_) { threw = true; } finally { console.warn = cw; } ok(!threw, '준비 창 열기가 실패해도 홈은 멈추지 않음');
+  }
+  { // StartFlow.preCo — 실제 메서드만 꺼내 시험 (StartFlow 다른 곳은 안 건드림)
+    const s0 = L.findIndex(l => l.startsWith('  preCo(co){')); let s1 = s0; while (s1 < L.length && !/\}catch\(_\)\{\} \},/.test(L[s1])) s1++;
+    ok(s0 > 0 && s1 - s0 < 8, 'preCo를 찾음');
+    const mkSF = (o = {}) => { const ctx = vm.createContext({ Promise, String, console, FIELDS: [{ id: 'pubcorp' }, { id: 'medical' }],
+        CompanyData: { _list: o.list || null, fieldFor: c => c === '공기업' ? 'pubcorp' : c === '의료기관' ? 'medical' : 'nope', list: o.load || (async () => {}) } });
+      vm.runInContext(`const SF = { s: null, n: 0, render(){ this.n++; },\n${L.slice(s0, s1 + 1).join('\n')}\n}; this.SF = SF;`, ctx);
+      ctx.SF.s = o.s === undefined ? { kind: 'job', job: { field: 'gov', company: '', companyId: '', cat: 'x' } } : o.s; return ctx; };
+    const flush = () => new Promise(r => setTimeout(r, 5));
+    let c = mkSF({ list: [{ id: 'kepco', name: '한국전력공사', category: '공기업' }] }); c.SF.preCo({ id: 'kepco', name: '옛 이름' });
+    ok(c.SF.s.job.companyId === 'kepco' && c.SF.s.job.company === '한국전력공사' && c.SF.s.job.field === 'pubcorp' && c.SF.s.job.cat === '' && c.SF.n >= 1, '목록에 있으면: 기관·이름(목록 이름)·분야를 맞춤 (목록에서 고른 것과 같이)');
+    c = mkSF(); c.SF.preCo(null); c.SF.preCo({}); ok(c.SF.s.job.companyId === '' && c.SF.n === 0, '기관 없음·id 없음 → 그대로');
+    c = mkSF({ s: { kind: 'major', job: { companyId: '' } } }); c.SF.preCo({ id: 'kepco' }); ok(c.SF.s.job.companyId === '' && c.SF.n === 0, '전공 면접으로 열렸으면 → 그대로');
+    c = mkSF(); c.SF.s.job.companyId = 'nhis'; c.SF.preCo({ id: 'kepco' }); ok(c.SF.s.job.companyId === 'nhis', '이미 기관을 골랐으면 덮지 않음');
+    c = mkSF({ s: null }); let threw = false; try { c.SF.preCo({ id: 'kepco' }); } catch (_) { threw = true; } ok(!threw, '준비 창이 안 열렸어도(s 없음) 멈추지 않음');
+    let fill; c = mkSF({ load: () => new Promise(r => { fill = () => { c.CompanyData._list = [{ id: 'kepco', name: '한국전력공사', category: '의료기관' }]; r(); }; }) });
+    c.SF.preCo({ id: 'kepco', name: '한전' }); ok(c.SF.s.job.companyId === 'kepco' && c.SF.s.job.company === '한전', '목록이 아직 없으면: 받은 이름으로 먼저 골라 둠');
+    fill(); await flush(); ok(c.SF.s.job.company === '한국전력공사' && c.SF.s.job.field === 'medical', '목록이 오면 이름·분야를 맞춤');
+    c = mkSF({ load: () => Promise.reject(new Error('net')) }); c.SF.preCo({ id: 'kepco', name: '한전' }); await flush(); ok(c.SF.s.job.companyId === 'kepco' && c.SF.s.job.field === 'gov', '목록을 못 받아도 멈추지 않고 골라 둔 기관 그대로');
+    c = mkSF({ load: () => new Promise(r => { fill = () => { c.CompanyData._list = [{ id: 'kepco', name: '한국전력공사', category: '공기업' }]; r(); }; }) });
+    c.SF.preCo({ id: 'kepco', name: '한전' }); const old = c.SF.s; c.SF.s = { kind: 'job', job: { field: 'gov', company: '', companyId: '' } }; fill(); await flush();
+    ok(c.SF.s.job.companyId === '' && old.job.field === 'gov', '그사이 준비 창을 닫고 다시 열었으면 늦은 목록은 버림');
+    c = mkSF({ load: () => new Promise(r => { fill = () => { c.CompanyData._list = [{ id: 'kepco', name: '한국전력공사', category: '공기업' }]; r(); }; }) });
+    c.SF.preCo({ id: 'kepco', name: '한전' }); c.SF.s.job.companyId = 'nhis'; c.SF.s.job.company = '건보'; fill(); await flush();
+    ok(c.SF.s.job.company === '건보' && c.SF.s.job.field === 'gov', '그사이 학생이 다른 기관을 고르면 늦은 목록이 덮지 않음');
+    c = mkSF({ list: [{ id: 'kepco', name: '한국전력공사', category: '기타' }] }); c.SF.preCo({ id: 'kepco' }); ok(c.SF.s.job.field === 'gov' && c.SF.s.job.companyId === 'kepco', '분야를 모르는 기관이면 분야는 그대로');
+    ok(/pickFromHome\(kind, co\)\{[^\n]*this\.open\(null, kind\); this\.preCo\(co\);[^\n]*catch\(_\)\{ this\.open\(null, kind\); this\.preCo\(co\); \}/.test(APP), 'pickFromHome: 창을 연 뒤 preCo (새로고침 확인을 못 해도 같은 순서)');
   }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });

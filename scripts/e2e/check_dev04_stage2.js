@@ -1,0 +1,95 @@
+// 2026-12-08 DEV-04 2단계·토론 기본 점검을 서버 막은 크롬에서 확인 (가짜 자료 — DB에 아무것도 보내지 않음)
+// 먼저 fake_login.js로 가짜 사용자 홈을 연 뒤: cdp.js <포트> scripts/e2e/check_dev04_stage2.js 2000 -- <home|debate|staff>
+//   home   학생 홈: 새 한마디 알림 · 과제 카드(점수 기준·기관 이름) · 카드를 누르면 그 기관이 골라진 면접 준비 · 지난 기록 한마디
+//   debate 토론 연습: AI 없이 주제 → 말하기 → 예상 반론 → 다시 말하기 → 기본 점검 피드백 (토론·토의·발표)
+//   staff  교직원: 새 과제 양식의 점수 기준 칸 · 잘못된 값 막기 · 학생 기록 창의 한마디 칸(표 있음 흉내)
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const vis = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+let blocked = 'unknown'; try { await fetch(window.ZAVAPASS_ENV.VITE_SUPABASE_URL + '/rest/v1/', { method: 'HEAD' }); blocked = false; } catch (_) { blocked = true; }
+if (!blocked) return { stop: '서버가 막혀 있지 않아 멈춤' };
+const uid = state.currentUser && state.currentUser.id; if (!uid) return { stop: '먼저 fake_login.js' };
+// 가짜 자료: 표 이름 → 돌려줄 행. 넣기·지우기는 받은 것을 그대로 돌려줌 (화면에서만)
+const T = window.__zvT = window.__zvT || {}, sent = window.__zvSent = [];
+const fake = (t) => { const ops = []; const res = () => { const w = ops.find(o => o[0] === 'insert' || o[0] === 'update' || o[0] === 'delete'); sent.push([t, ops.map(o => o[0]).join('.')]);
+    if (w && w[0] === 'insert') return { data: Object.assign({ id: Date.now() % 100000, created_at: new Date().toISOString() }, w[1]), error: null };
+    if (w && w[0] === 'delete') return { data: [{ id: 1 }], error: null };
+    const rows = typeof T[t] === 'function' ? T[t](ops) : T[t]; return { data: rows, error: null }; };
+  const q = new Proxy({}, { get(_, k) { if (k === 'then') { const p = Promise.resolve().then(res); return p.then.bind(p); }
+    if (k === 'single' || k === 'maybeSingle') return () => ({ then: (a, b) => Promise.resolve().then(() => { const r = res(); return { data: Array.isArray(r.data) ? r.data[0] || null : r.data, error: r.error }; }).then(a, b) });
+    return (...a) => { ops.push([k, ...a]); return q; }; } });
+  return q; };
+if (!window.__zvFrom) { window.__zvFrom = sb.from.bind(sb); window.__zvRpc = sb.rpc.bind(sb); }
+sb.from = t => t in T ? fake(t) : window.__zvFrom(t);
+const R = window.__zvR = window.__zvR || {}; sb.rpc = (n, a) => n in R ? Promise.resolve({ data: R[n](a), error: null }) : window.__zvRpc(n, a);
+const ymd = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const ago = n => new Date(Date.now() - n * 86400000).toISOString();
+const out = { scenario: ARGS[0] };
+
+if (ARGS[0] === 'home') {
+  R.list_companies = () => [{ id: 'zv-co-1', name: '시험공사', category: '공기업' }]; CompanyData._list = null;
+  T.record_comments = ops => (ops.find(o => o[0] === 'eq') || [])[1] === 'record_id' ? [{ id: 901, record_id: 'rec-1', student_id: uid, author_id: 'x', author_name: '김교수', answer_index: 1, body: '두 번째 답에서 숫자로 근거를 든 점이 좋았어요. 결론을 먼저 말해 보세요.', created_at: ago(0) }]
+    : [{ id: 901, record_id: 'rec-1', student_id: uid, author_name: '김교수', answer_index: 1, created_at: ago(0) }];
+  T.practice_tasks = [{ id: 1, title: '공기업 대비 연습', memo: '70점 넘게 세 번!', kind: 'job', company_id: 'zv-co-1', company_name: '시험공사', need: 3, min_score: 70, starts_on: ymd(-2), due_on: ymd(5), depts: null, active: true }];
+  T.interview_records = [{ id: 'rec-1', user_id: uid, created_at: ago(1), score: 82, purpose: 'job', company_id: 'zv-co-1' }, { id: 'rec-2', user_id: uid, created_at: ago(1), score: 61, purpose: 'job', company_id: 'zv-co-1' }];
+  try { localStorage.removeItem('zp_rc_seen:' + uid); } catch (_) {}
+  await renderDashboard(); showScreen('screen-dashboard'); await sleep(2500);
+  const rc = document.getElementById('hz-rc'), card = document.querySelector('#hz-tasks .hzt-card');
+  out.notice = rc && vis(rc) ? rc.innerText.replace(/\s+/g, ' ') : null;
+  out.card = card && vis(card) ? card.innerText.replace(/\s+/g, ' ') : null;
+  out.cardOnTop = rc && card ? rc.getBoundingClientRect().top <= card.getBoundingClientRect().top : null;
+  const go = card && card.querySelector('[data-hztco]'); out.btn = go ? [go.dataset.hzt, go.dataset.hztco, go.dataset.hztcn] : null;
+  if (go) { go.click(); await sleep(2500); const s = StartFlow.s; out.flow = s ? { open: document.getElementById('modal-flow').classList.contains('active'), kind: s.kind, companyId: s.job && s.job.companyId, company: s.job && s.job.company, field: s.job && s.job.field } : null;
+    out.flowText = (document.querySelector('#modal-flow') || {}).innerText ? document.querySelector('#modal-flow').innerText.includes('시험공사') : null; try { StartFlow.close(); } catch (_) {} await sleep(600); }
+  // 지난 기록(예전 기록 창 자리)에 학생 한마디
+  const host = document.createElement('div'); host.id = 'zv-rc-host'; document.querySelector('.screen.active').appendChild(host);
+  await RecordComments.mountStudent(host, 'rec-1'); const sb2 = host.querySelector('.rc-student');
+  out.student = sb2 ? { text: sb2.innerText.replace(/\s+/g, ' ').slice(0, 120), h: Math.round(sb2.getBoundingClientRect().height), bg: getComputedStyle(sb2).backgroundColor } : null;
+  out.seen = localStorage.getItem('zp_rc_seen:' + uid); out.noticeAfter = rc ? rc.hidden : null; host.remove();
+}
+
+if (ARGS[0] === 'debate') {
+  R.list_review_orgs = () => [{ talent_id: 'DBT-COMMON', name: '공통 토론 주제(예시)', grp: '공통', questions: 0, topics: 3 }];
+  R.list_review_questions = () => [{ id: 'HLR-9001', talent_id: 'DBT-COMMON', company: '공통 토론 주제(예시)', qtype: 'PT·토론', question: '토론 주제: 공공기관에 주 4일 근무제를 도입해야 한다' },
+    { id: 'HLR-9011', talent_id: 'DBT-COMMON', company: '공통 토론 주제(예시)', qtype: 'PT·토론', question: '토의 주제: 지역 축제에 사람을 모을 방법을 함께 정해 주세요' },
+    { id: 'HLR-9018', talent_id: 'DBT-COMMON', company: '공통 토론 주제(예시)', qtype: 'PT·토론', question: '발표 주제: 기관 업무에 생성형 AI를 들여오는 계획을 발표해 주세요' }];
+  Debate.orgs = null; Debate.topics = null; Debate.s = null; try { localStorage.setItem('zp_dbt_real', '0'); } catch (_) {}
+  const A1 = '저는 이 주제에 찬성합니다. 이유는 두 가지입니다. 첫째, 일하는 사람의 집중도가 높아지기 때문입니다. 둘째, 인재를 모으기 쉬워집니다. 예를 들어 실제로 시범 운영한 기관은 만족도가 올랐습니다.';
+  const A2 = '말씀하신 업무 공백 걱정은 맞습니다. 다만 부서별로 요일을 나눠 쉬면 공백을 줄일 수 있습니다. 따라서 먼저 한 부서에서 시범 운영하고 결과를 보고 넓히겠습니다.';
+  const runs = [];
+  for (const [kind, id] of [['debate', 'HLR-9001'], ['group', 'HLR-9011'], ['pt', 'HLR-9018']]) {
+    navGo('debate'); await sleep(1800); Debate.s.real = false; Debate.setKind(kind); await sleep(300);
+    const listed = [...document.querySelectorAll('#d3-debate .dbt-list li')].length;
+    Debate.prep(id); await sleep(300); await Debate.speak(1); await sleep(800);
+    const first = [...document.querySelectorAll('#d3-debate .dbt-mem b')].map(b => b.innerText.split('\n')[0]);
+    const ta = document.querySelector('#d3-debate #pk-ans'); ta.value = A1; await Debate.submit(1); await sleep(900);
+    const ai = document.querySelector('#d3-debate .dbt-ai b, #d3-debate .dbt-grp-h'); const label = ai ? ai.innerText : null;
+    const ta2 = document.querySelector('#d3-debate #pk-ans'); ta2.value = A2; await Debate.submit(2); await sleep(900);
+    const sc = document.querySelector('#d3-debate .dbt-score b'), fine = document.querySelector('#d3-debate .hx-fine');
+    runs.push({ kind, listed, first, label, score: sc ? sc.innerText : null, axes: [...document.querySelectorAll('#d3-debate .dbt-axes li span')].map(x => x.innerText).join('·'), fine: fine ? fine.innerText.slice(0, 40) : null, step: Debate._stepK, noAi: Debate.s.noAi });
+  }
+  out.runs = runs; navGo('home'); await sleep(500);
+}
+
+if (ARGS[0] === 'staff') {
+  // 학교 관리 › 연습 과제 › 새 과제 (화면에 양식만 그려 칸·확인 동작을 봄)
+  const real = document.getElementById('schl-main'); if (real) real.id = 'schl-main-real';   // 진짜 학교 관리 자리는 잠깐 이름을 바꿔 둠 (grab이 이 양식을 읽게)
+  const host = document.createElement('div'); host.id = 'schl-main'; host.style.cssText = 'position:fixed;inset:40px;z-index:9999;overflow:auto;background:#fff;padding:20px'; document.body.appendChild(host);
+  const old = School.render; School.d = School.d || { at: Date.now(), students: [] }; School.render = () => { host.innerHTML = SchoolTasks.view(); };
+  SchoolTasks.sync(); SchoolTasks.list = []; SchoolTasks.recs = {}; SchoolTasks.recKey = 'none'; SchoolTasks.newForm(null); School.render();
+  const ms = host.querySelector('#spt-ms'); out.field = ms ? { vis: vis(ms), type: ms.type, min: ms.min, max: ms.max, label: ms.closest('label').innerText.replace(/\s+/g, ' ') } : null;
+  host.querySelector('#spt-title').value = '점수 기준 시험'; ms.value = '150'; SchoolTasks.grab(); out.bad = SchoolTasks.check(SchoolTasks.form, School.can('manage'));
+  ms.value = '70'; SchoolTasks.grab(); out.good = SchoolTasks.check(SchoolTasks.form, School.can('manage')) || '통과';
+  School.render = old; host.remove(); if (real) real.id = 'schl-main';
+  // 학생 기록 창의 한마디 칸 (표 있음 흉내)
+  T.interview_records = [{ user_id: '00000000-0000-4000-8000-00000000f1f1' }];
+  T.record_comments = [{ id: 7, record_id: 'rec-1', student_id: '00000000-0000-4000-8000-00000000f1f1', author_id: uid, author_name: state.currentUser.name, answer_index: null, body: '전체적으로 차분했어요.', created_at: ago(1) }];
+  const h2 = document.createElement('div'); h2.style.cssText = 'position:fixed;inset:60px;z-index:9999;overflow:auto;background:#fff;padding:20px'; document.body.appendChild(h2);
+  await RecordComments.mountStaff(h2, 'rec-1', [0, 1, 2]); const box = h2.querySelector('.rc-staff');
+  out.staffBox = box ? { vis: vis(box), items: box.querySelectorAll('.rc-item').length, del: box.querySelectorAll('[data-rcdel]').length, opts: box.querySelectorAll('[data-rcq] option').length } : null;
+  box.querySelector('[data-rcbody]').value = '세 번째 답은 결론을 먼저 말해 보세요.'; box.querySelector('[data-rcq]').value = '2'; box.querySelector('[data-rcadd]').click(); await sleep(600);
+  out.afterAdd = { items: box.querySelectorAll('.rc-item').length, text: (box.querySelector('.rc-item:last-child') || {}).innerText };
+  box.querySelector('[data-rcdel]').click(); await sleep(600); out.afterDel = box.querySelectorAll('.rc-item').length;
+  h2.remove();
+}
+out.sent = sent.map(x => x.join(':')).filter((x, i, a) => a.indexOf(x) === i);
+return out;

@@ -1397,6 +1397,7 @@ const ResultView = {
       </div>
       ${state.histView ? `<div class="rv-histnote"><p>저장된 기록으로 보여 줘요. 영상과 질문의 근거는 저장하지 않아서 이 화면에서는 볼 수 없어요.</p><div class="rv-acts">${state.histView.fromList ? '<button type="button" class="btn btn-outline" onclick="openAllHistory()">기록 목록으로</button>' : ''}<button type="button" class="btn btn-outline" onclick="openRecordDetailOld(${JSON.stringify(String(state.histView.id)).replace(/"/g, '&quot;')}, false)">예전 기록 창으로 보기</button>${state.currentUser && !state.currentUser.isAdmin ? `<button type="button" class="hp-del" onclick="HistoryPage.del(${JSON.stringify(String(state.histView.id)).replace(/"/g, '&quot;')}, true)">이 기록 삭제</button>` : ''}</div></div>` : ''}`;
     const sv = document.getElementById('save-banner'), slot = box.querySelector('[data-slot="save"]'); if(sv && slot) slot.appendChild(sv);
+    try{ if(state.histView && state.histView.id && typeof RecordComments !== 'undefined') RecordComments.mountStudent(box, state.histView.id); }catch(_){}   // 2026-12-08 지난 기록이면 선생님이 남긴 한마디 (없거나 표가 없으면 안 보임)
   },
   /* ── 22 질문별 답변 분석 ── */
   basisHtml(i){ const item = state.interviewQuestions[i] || {}; let root = item;
