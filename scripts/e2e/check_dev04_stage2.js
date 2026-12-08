@@ -3,6 +3,7 @@
 //   home   학생 홈: 새 한마디 알림 · 과제 카드(점수 기준·기관 이름) · 카드를 누르면 그 기관이 골라진 면접 준비 · 지난 기록 한마디
 //   debate 토론 연습: AI 없이 주제 → 말하기 → 예상 반론 → 다시 말하기 → 기본 점검 피드백 (토론·토의·발표)
 //   staff  교직원: 새 과제 양식의 점수 기준 칸 · 잘못된 값 막기 · 학생 기록 창의 한마디 칸(표 있음 흉내)
+//   comment-edit  (12-08) 교직원 한마디 고치기: 051 뒤 흉내(고친 때 칸 있음) · 고치기 → 글 칸 → 저장 → '고침' · 취소 · 051 전(칸 없음)엔 버튼 없음 · 학생 쪽 '고침'
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const vis = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 let blocked = 'unknown'; try { await fetch(window.ZAVAPASS_ENV.VITE_SUPABASE_URL + '/rest/v1/', { method: 'HEAD' }); blocked = false; } catch (_) { blocked = true; }
@@ -13,6 +14,7 @@ const T = window.__zvT = window.__zvT || {}, sent = window.__zvSent = [];
 const fake = (t) => { const ops = []; const res = () => { const w = ops.find(o => o[0] === 'insert' || o[0] === 'update' || o[0] === 'delete'); sent.push([t, ops.map(o => o[0]).join('.')]);
     if (w && w[0] === 'insert') return { data: Object.assign({ id: Date.now() % 100000, created_at: new Date().toISOString() }, w[1]), error: null };
     if (w && w[0] === 'delete') return { data: [{ id: 1 }], error: null };
+    if (w && w[0] === 'update') { const rows = typeof T[t] === 'function' ? T[t](ops) : T[t]; return { data: (rows || []).slice(0, 1).map(r => Object.assign({}, r, w[1], { edited_at: new Date().toISOString() })), error: null }; }   // 12-08 고치기: 고친 때는 DB 트리거 흉내
     const rows = typeof T[t] === 'function' ? T[t](ops) : T[t]; return { data: rows, error: null }; };
   const q = new Proxy({}, { get(_, k) { if (k === 'then') { const p = Promise.resolve().then(res); return p.then.bind(p); }
     if (k === 'single' || k === 'maybeSingle') return () => ({ then: (a, b) => Promise.resolve().then(() => { const r = res(); return { data: Array.isArray(r.data) ? r.data[0] || null : r.data, error: r.error }; }).then(a, b) });
@@ -90,6 +92,32 @@ if (ARGS[0] === 'staff') {
   out.afterAdd = { items: box.querySelectorAll('.rc-item').length, text: (box.querySelector('.rc-item:last-child') || {}).innerText };
   box.querySelector('[data-rcdel]').click(); await sleep(600); out.afterDel = box.querySelectorAll('.rc-item').length;
   h2.remove();
+}
+if (ARGS[0] === 'comment-edit') {
+  const sid = '00000000-0000-4000-8000-00000000f1f1', box2 = el => { const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x) }; };
+  T.interview_records = [{ user_id: sid }];
+  // 051 전: 고친 때 칸이 없음 → 고치기 버튼 없음
+  T.record_comments = [{ id: 7, record_id: 'rec-1', student_id: sid, author_id: uid, author_name: state.currentUser.name, answer_index: null, body: '전체적으로 차분했어요.', created_at: ago(1) }];
+  const h0 = document.createElement('div'); document.body.appendChild(h0); await RecordComments.mountStaff(h0, 'rec-1', [0, 1]);
+  out.before051 = { edit: h0.querySelectorAll('[data-rcedit]').length, del: h0.querySelectorAll('[data-rcdel]').length }; h0.remove();
+  // 051 뒤
+  T.record_comments = [{ id: 7, record_id: 'rec-1', student_id: sid, author_id: uid, author_name: state.currentUser.name, answer_index: null, body: '전체적으로 차분했어요.', created_at: ago(1), edited_at: null },
+    { id: 8, record_id: 'rec-1', student_id: sid, author_id: 'someone-else', author_name: '박교수', answer_index: 1, body: '두 번째 답이 좋았어요.', created_at: ago(1), edited_at: ago(0) }];
+  const h2 = document.createElement('div'); h2.id = 'zv-rc-edit'; h2.style.cssText = 'position:fixed;inset:60px;z-index:9999;overflow:auto;background:#fff;padding:20px;max-width:720px'; document.body.appendChild(h2);
+  await RecordComments.mountStaff(h2, 'rec-1', [0, 1, 2]); const box = h2.querySelector('.rc-staff');
+  const e1 = box.querySelector('[data-rcedit]'), d1 = box.querySelector('[data-rcdel]');
+  out.after051 = { edit: box.querySelectorAll('[data-rcedit]').length, del: box.querySelectorAll('[data-rcdel]').length, editBtn: e1 && { vis: vis(e1), ...box2(e1) }, delBtn: d1 && { vis: vis(d1), ...box2(d1) }, otherMeta: box.querySelectorAll('.rc-meta')[1].innerText.replace(/s+/g, ' ') };
+  box.querySelector('[data-rcbody]').value = '새로 쓰던 글'; e1.click(); await sleep(100);
+  const ta = box.querySelector('[data-rcebody]'), sv = box.querySelector('[data-rcsave]'), cc = box.querySelector('[data-rccancel]');
+  out.editing = { ta: ta && { vis: vis(ta), value: ta.value, focused: document.activeElement === ta, ...box2(ta) }, save: sv && { vis: vis(sv), text: sv.innerText }, cancel: cc && { vis: vis(cc), text: cc.innerText }, draftKept: box.querySelector('[data-rcbody]').value, delHidden: !box.querySelector('[data-rcdel="7"]'), item: box2(box.querySelector('.rc-editing')) };
+  cc.click(); await sleep(100); out.cancelled = { ta: !!box.querySelector('[data-rcebody]'), body: box.querySelector('.rc-item p').innerText, sentUpdate: sent.some(x => /update/.test(x[1])) };
+  box.querySelector('[data-rcedit]').click(); await sleep(100); box.querySelector('[data-rcebody]').value = '전체적으로 차분했어요. 다음엔 결론부터 말해 보세요.'; box.querySelector('[data-rcsave]').click(); await sleep(600);
+  out.saved = { ta: !!box.querySelector('[data-rcebody]'), meta: box.querySelector('.rc-meta').innerText.replace(/s+/g, ' '), body: box.querySelector('.rc-item p').innerText, toast: (document.querySelector('.toast, #toast') || {}).innerText, draftKept: box.querySelector('[data-rcbody]').value };
+  // 학생 쪽: 고친 것에 '고침'
+  T.record_comments = T.record_comments.map(r => Object.assign({}, r, { student_id: uid }));
+  const h3 = document.createElement('div'); document.body.appendChild(h3); await RecordComments.mountStudent(h3, 'rec-1');
+  out.student = { metas: [...h3.querySelectorAll('.rc-meta')].map(m => m.innerText.replace(/s+/g, ' ')), edit: h3.querySelectorAll('[data-rcedit],[data-rcdel],[data-rcebody]').length }; h3.remove();
+  if (!ARGS.includes('keep')) h2.remove();
 }
 out.sent = sent.map(x => x.join(':')).filter((x, i, a) => a.indexOf(x) === i);
 return out;

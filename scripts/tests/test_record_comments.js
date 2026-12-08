@@ -6,6 +6,7 @@
 //  [4] 학생: 내 한마디만 · 없음/실패면 아무것도 · 두 번 불려도 하나 · 본 것 기억(계정별·깨진 값·300개)
 //  [5] 학생 홈 알림: 학생만 · 표 없음/실패면 없음 · 안 본 것만 · 늦은 결과 버림 · 보러 가기
 //  [6] 이어 붙인 자리: js/03·05·09 한 줄씩 try로
+//  [8] 2026-12-08 한마디 고치기(051): 051 전엔 버튼 없음 · 내 것만 · 취소 · 빈 글·안 바뀜은 안 보냄 · 권한 없음·0행·끊김·던짐 → 고친 글 그대로 · 두 번 누름 · 글만 보냄 · 창 닫힘 · 학생은 "고침"만
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
@@ -22,7 +23,7 @@ function el(tag = 'div') {
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); this.isConnected = false; },
     find(p) { for (const c of this.children) { if (p(c)) return c; const r = c.find(p); if (r) return r; } return null; },
     querySelector(sel) { if (sel === '.rc-student') return this.find(c => /\brc-student\b/.test(c.className)); return this._ctl[sel] || null; },
-    querySelectorAll(sel) { return sel === '[data-rcdel]' ? (this._ctl.dels || []) : []; },
+    querySelectorAll(sel) { return sel === '[data-rcdel]' ? (this._ctl.dels || []) : sel === '[data-rcedit]' ? (this._ctl.edits || []) : []; },
     get innerHTML() { return this._html; },
     set innerHTML(h) { this._html = h; const ctl = {};
       if (/data-rcadd/.test(h)) ctl['[data-rcadd]'] = { disabled: false, textContent: '' };
@@ -30,6 +31,11 @@ function el(tag = 'div') {
       if (/data-rcq/.test(h)) { const sel = h.match(/<option value="([^"]*)" selected>/); ctl['[data-rcq]'] = { value: sel ? sel[1] : '' }; }
       const g = h.match(/data-rcgo="([^"]*)"/); if (g) ctl['[data-rcgo]'] = { dataset: { rcgo: g[1] } };
       ctl.dels = [...h.matchAll(/data-rcdel="([^"]*)"/g)].map(m => ({ dataset: { rcdel: m[1] } }));
+      // 2026-12-08 한마디 고치기: 고치기 버튼들 · 고치는 칸 · 저장 · 취소
+      ctl.edits = [...h.matchAll(/data-rcedit="([^"]*)"/g)].map(m => ({ dataset: { rcedit: m[1] } }));
+      const et = h.match(/<textarea data-rcebody="([^"]*)"[^>]*>([\s\S]*?)<\/textarea>/); if (et) ctl['[data-rcebody]'] = { value: et[2].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'), dataset: { rcebody: et[1] }, focus() { this.focused = true; } };
+      const sv = h.match(/data-rcsave="([^"]*)"/); if (sv) ctl['[data-rcsave]'] = { dataset: { rcsave: sv[1] }, disabled: false, textContent: '' };
+      if (/data-rccancel/.test(h)) ctl['[data-rccancel]'] = {};
       this._ctl = ctl; } };
   return e;
 }
@@ -199,6 +205,68 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     ok(await run('tasks') === 'hz-rc,hz-tasks,hz-hero', '과제 카드가 먼저 그려져도: 알림 → 과제 카드 → 원래 홈');
     const home = mkHome(), ctx = vm.createContext({ document: { getElementById: id => id === 'd3-home' ? home : home.kids.find(k => k.id === id) || null }, escapeHtml: s => s, String });
     vm.runInContext(obj('HomeTasks') + '\nthis.HomeTasks = HomeTasks;', ctx); ctx.HomeTasks.slot(); ok(home.kids.map(k => k.id).join() === 'hz-tasks,hz-hero', '알림이 없으면 과제 카드는 예전처럼 맨 위');
+  }
+
+  console.log('[8] 한마디 고치기 (2026-12-08 사용자 요청, 051)');
+  { // 051 전: 고친 때(edited_at) 칸이 없음 → 고치기 버튼 없음 (지우기는 그대로)
+    const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : { data: [cm({ id: 1 })], error: null } }), host = el();
+    await c.RecordComments.mountStaff(host, 'r1', []); const h = host.children[0].innerHTML;
+    ok(!/data-rcedit/.test(h) && /data-rcdel="1"/.test(h) && !/고침/.test(h), '051 전(칸 없음): 고치기 버튼 없음 · 지우기는 그대로');
+    ok(arg(c.sb.calls.find(q => q.table === 'record_comments'), 'select') === '*', "목록은 '*'로 읽음 (051 전에 칸 이름을 적으면 오류)");
+  }
+  { let mode = 'ok', ups = 0, hold = null;
+    const rows = () => [cm({ id: 1, body: '좋았어요', edited_at: null }), cm({ id: 2, author_id: 'other', author_name: '박담당', body: '남의 글', edited_at: '2026-12-08T05:00:00Z' })];
+    const c = mk({ sb: q => { if (q.table === 'interview_records') return { data: { user_id: 'stu1' }, error: null };
+      if (!has(q, 'update')) return { data: rows(), error: null }; ups++;
+      if (mode === 'throw') throw new Error('sb 없음');
+      const res = mode === 'ok' ? { data: [cm(Object.assign({ id: 1, edited_at: '2026-12-08T06:00:00Z' }, arg(q, 'update')))], error: null }
+        : mode === 'rls' ? { data: null, error: { code: '42501', message: 'new row violates row-level security policy for table "record_comments"' } }
+        : mode === 'zero' ? { data: [], error: null } : { data: null, error: { message: 'Failed to fetch' } };
+      return hold ? new Promise(r => { hold = () => r(res); }) : res; } }), host = el(), R = c.RecordComments;
+    await R.mountStaff(host, 'r1', [0]); const box = host.children[0];
+    ok((box.innerHTML.match(/data-rcedit=/g) || []).length === 1 && /data-rcedit="1"/.test(box.innerHTML), '051 뒤: 고치기 버튼은 내가 쓴 것에만');
+    ok(/남의 글/.test(box.innerHTML) && /· 고침/.test(box.innerHTML), '고친 글에는 "고침" 표시');
+    box._ctl['[data-rcbody]'].value = '새로 쓰던 글'; box._ctl['[data-rcq]'].value = '0';
+    box._ctl.edits[0].onclick(); let et = box._ctl['[data-rcebody]'];
+    ok(et && et.value === '좋았어요' && et.dataset.rcebody === '1' && et.focused && !/data-rcdel="1"/.test(box.innerHTML), '고치기: 그 자리에 글 칸(원래 글) · 칸에 바로 들어감 · 고치는 동안 지우기 숨김');
+    ok(box._ctl['[data-rcbody]'].value === '새로 쓰던 글' && box._ctl['[data-rcq]'].value === '0', '고치기를 눌러도 새로 쓰던 한마디·고른 질문 그대로');
+    box._ctl['[data-rccancel]'].onclick(); ok(!box._ctl['[data-rcebody]'] && /좋았어요/.test(box.innerHTML) && ups === 0 && box._ctl['[data-rcbody]'].value === '새로 쓰던 글', '취소: 원래 글로 · 보내지 않음 · 쓰던 한마디 그대로');
+    box._ctl.edits[0].onclick(); box._ctl['[data-rcebody]'].value = '   '; await box._ctl['[data-rcsave]'].onclick();
+    ok(ups === 0 && /적어 주세요/.test(box.innerHTML) && box._ctl['[data-rcebody]'], '빈 글: 보내지 않고 알림 · 고치는 칸 그대로');
+    box._ctl['[data-rcebody]'].value = ' 좋았어요 '; await box._ctl['[data-rcsave]'].onclick();
+    ok(ups === 0 && !box._ctl['[data-rcebody]'], '바뀐 게 없으면 보내지 않고 닫음');
+    for (const [m, re, what] of [['rls', /내가 쓴 한마디만/, '권한 없음(42501)'], ['zero', /내가 쓴 한마디만/, '0행(남의 것·볼 수 없는 학생·지워짐)'], ['net', /고치지 못했어요[\s\S]*그대로/, '인터넷 끊김'], ['throw', /고치지 못했어요/, 'supabase가 던짐']]) {
+      mode = m; box._ctl.edits[0] ? box._ctl.edits[0].onclick() : null; box._ctl['[data-rcebody]'].value = '고친 <글>';
+      let threw = false; try { await box._ctl['[data-rcsave]'].onclick(); } catch (_) { threw = true; }
+      ok(!threw && re.test(box.innerHTML) && box._ctl['[data-rcebody]'] && box._ctl['[data-rcebody]'].value === '고친 <글>' && !box.innerHTML.includes('<p>고친 &lt;글&gt;</p>') && box.innerHTML.includes('<p>남의 글</p>'), `${what}: 알리고 고친 글 그대로 · 목록은 고치지 않음`);
+    }
+    mode = 'ok'; hold = true; const before = ups; box._ctl['[data-rcebody]'].value = '  ' + 'ㄴ'.repeat(600) + '  ';
+    const p1 = box._ctl['[data-rcsave]'].onclick(), p2 = R.save(box, 'r1', 'stu1', [], [0], '1'); await tick(); await tick();
+    ok(box._ctl['[data-rcsave]'].disabled && /저장하는 중/.test(box._ctl['[data-rcsave]'].textContent), '저장하는 중: 버튼 잠김');
+    await R.add(box, 'r1', 'stu1', [], [0]); ok(ups === before + 1, '저장하는 중에 두 번 눌러도(남기기도) 한 번만 보냄');
+    hold(); hold = null; await p1; await p2;
+    const uq = c.sb.calls.filter(q => has(q, 'update')).pop(), sent = arg(uq, 'update');
+    ok(Object.keys(sent).join() === 'body' && sent.body.length === 500 && !/^\s/.test(sent.body) && arg(uq, 'eq') === 'id' && has(uq, 'select'), '보낸 것: 글 하나만(쓴 사람·기록·고친 때 안 보냄) · 앞뒤 빈칸 빼고 500자 · 고친 행을 돌려받아 확인');
+    ok(!box._ctl['[data-rcebody]'] && /data-rcedit="1"/.test(box.innerHTML) && /ㄴㄴㄴ/.test(box.innerHTML) && /· 고침/.test(box.innerHTML.split('data-rcedit="1"')[0].split('<li').pop()), '성공: 칸 닫힘 · 고친 글 · "고침" 표시');
+    ok(c.out.toasts.some(t => /고쳤어요/.test(t)) && c.out.logs.some(l => l[0] === 'record_comment_edit') && box._ctl['[data-rcbody]'].value === '새로 쓰던 글', '알림 · 활동 기록 · 새로 쓰던 한마디 그대로');
+    ok(!/confirm\(/.test(obj('RecordComments')), '고치기·저장 뒤 확인 창 없음');
+  }
+  { // 저장하는 사이 기록 창을 닫음 → 늦은 결과로 그리지 않음
+    let rel; const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : !has(q, 'update') ? { data: [cm({ id: 1, edited_at: null })], error: null } : new Promise(r => { rel = () => r({ data: [cm({ id: 1, body: 'x', edited_at: 'y' })], error: null }); }) }), host = el();
+    await c.RecordComments.mountStaff(host, 'r1', []); const box = host.children[0]; box._ctl.edits[0].onclick(); box._ctl['[data-rcebody]'].value = '고침'; const before = box.innerHTML;
+    const p = box._ctl['[data-rcsave]'].onclick(); await tick(); box.remove(); rel(); await p; ok(box.innerHTML === before && !c.out.toasts.length, '저장하는 사이 창을 닫으면 그리지 않음');
+  }
+  { // 고치던 글은 다른 일(지우기·남기기)로 다시 그려도 그대로
+    const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : has(q, 'delete') ? { data: [{ id: 3 }], error: null } : { data: [cm({ id: 1, edited_at: null }), cm({ id: 3, edited_at: null })], error: null } }), host = el(), R = c.RecordComments;
+    await R.mountStaff(host, 'r1', []); const box = host.children[0]; box._ctl.edits[0].onclick(); box._ctl['[data-rcebody]'].value = '고치던 글';
+    const L = [cm({ id: 1, edited_at: null }), cm({ id: 3, edited_at: null })]; await R.del(box, 'r1', 'stu1', L, [], '3');
+    ok(box._ctl['[data-rcebody]'] && box._ctl['[data-rcebody]'].value === '고치던 글' && L.length === 1, '다른 한마디를 지워도 고치던 글 그대로');
+  }
+  { // 학생: '고침' 표시만, 고치기 버튼 없음
+    const c = mk({ user: { id: 'stu1', role: 'student' }, sb: () => ({ data: [cm({ id: 3, edited_at: '2026-12-08T06:00:00Z' }), cm({ id: 4, edited_at: null })], error: null }) }), host = el();
+    await c.RecordComments.mountStudent(host, 'r1'); const h = host.children[0].innerHTML;
+    ok((h.match(/· 고침/g) || []).length === 1 && !/data-rcedit|data-rcdel|data-rcebody/.test(h), '학생: 고친 것만 "고침" · 고치기·지우기 없음');
+    const c2 = mk({ user: { id: 'stu1', role: 'student' } }); ok(!/data-rcedit/.test(c2.RecordComments.item(cm({ edited_at: null }), false, { body: 'x' })), '내 것이 아니면 고치는 칸을 그리지 않음');
   }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });

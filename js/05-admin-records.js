@@ -1187,10 +1187,13 @@ const RecordComments = {
   seenKey(){ return 'zp_rc_seen:' + ((state.currentUser && state.currentUser.id) || ''); },
   seen(){ try{ const v = JSON.parse(localStorage.getItem(this.seenKey()) || '[]'); return new Set(Array.isArray(v) ? v.map(Number) : []); }catch(_){ return new Set(); } },   // 본 한마디 번호들 (기록마다 따로 보므로 가장 큰 번호 하나로는 안 됨)
   markSeen(ids){ try{ if(!(state.currentUser && state.currentUser.id)) return; const S = this.seen(); (ids || []).forEach(i=>S.add(+i)); localStorage.setItem(this.seenKey(), JSON.stringify([...S].sort((x, y)=>y - x).slice(0, 300))); }catch(_){} },
-  async list(rid){ let r; try{ r = await sb.from('record_comments').select('id,record_id,student_id,author_id,author_name,answer_index,body,created_at').eq('record_id', rid).order('created_at', { ascending:true }).limit(200); }catch(e){ r = { error: e }; } return r || { error: {} }; },
+  async list(rid){ let r; try{ r = await sb.from('record_comments').select('*').eq('record_id', rid).order('created_at', { ascending:true }).limit(200); }catch(e){ r = { error: e }; } return r || { error: {} }; },   // 2026-12-08 '*': 051 전에는 고친 때(edited_at) 칸이 없어 칸 이름을 적으면 오류 — 칸이 오면 고치기를 보여 줌
   where(c){ return c.answer_index != null ? `Q${+c.answer_index + 1} 답변에` : '면접 전체에'; },
-  item(c, mine){ const E = s=>this.E(s);
-    return `<li class="rc-item"><div class="rc-meta"><b>${E(c.author_name || '학교 담당자')}</b><span>${E(this.where(c))} · ${E(formatDateShort(c.created_at))}</span>${mine ? `<button type="button" class="rc-del" data-rcdel="${E(c.id)}">지우기</button>` : ''}</div><p>${E(c.body)}</p></li>`; },
+  item(c, mine, ed){ const E = s=>this.E(s), canEd = !!mine && 'edited_at' in c;   // 2026-12-08 한마디 고치기(사용자 요청): 051(고친 때 칸) 전에는 칸이 없어 고치기 버튼을 두지 않음 · ed = 지금 고치는 중인 것
+    const meta = `<b>${E(c.author_name || '학교 담당자')}</b><span>${E(this.where(c))} · ${E(formatDateShort(c.created_at))}${c.edited_at ? ' · 고침' : ''}</span>`;
+    if(ed && canEd) return `<li class="rc-item rc-editing"><div class="rc-meta">${meta}</div><textarea data-rcebody="${E(c.id)}" maxlength="500" rows="3" aria-label="한마디 고치기">${E(ed.body)}</textarea>${ed.msg ? `<p class="rc-warn" role="alert">${E(ed.msg)}</p>` : ''}<div class="rc-acts"><button type="button" class="btn" data-rccancel>취소</button><button type="button" class="btn btn-solid" data-rcsave="${E(c.id)}">고친 내용 저장</button></div></li>`;
+    return `<li class="rc-item"><div class="rc-meta">${meta}${canEd ? `<button type="button" class="rc-del" data-rcedit="${E(c.id)}">고치기</button>` : ''}${mine ? `<button type="button" class="rc-del" data-rcdel="${E(c.id)}">지우기</button>` : ''}</div><p>${E(c.body)}</p></li>`; },
+  keep(box){ const ta = box.querySelector('[data-rcbody]'), qe = box.querySelector('[data-rcq]'); return ta && ta.value ? { body: ta.value, q: qe ? qe.value : '' } : null; },   // 2026-12-08 다시 그릴 때 새로 쓰던 한마디를 잃지 않게
   /** 교직원이 보는 학생 기록 창: 목록 + 쓰는 칸. qs = 질문 번호(question_index) 목록 */
   async mountStaff(host, rid, qs){
     if(!host || !rid) return; const u = state.currentUser; if(!u) return;
@@ -1204,13 +1207,18 @@ const RecordComments = {
   },
   paintStaff(box, rid, sid, L, qs, msg, draft){
     const E = s=>this.E(s), me = state.currentUser && state.currentUser.id;
+    if(box._edit){ const t = box.querySelector('[data-rcebody]'); if(t && t.dataset.rcebody === String(box._edit.id)) box._edit.body = t.value; }   // 2026-12-08 고치던 글을 다시 그려도 그대로
     box.innerHTML = `<h4 class="rc-h">학생에게 한마디 <small>학생도 이 기록에서 봐요</small></h4>`
-      + (L.length ? `<ul class="rc-list">${L.map(c=>this.item(c, c.author_id === me)).join('')}</ul>` : '<p class="rc-empty">아직 남긴 한마디가 없어요.</p>')
+      + (L.length ? `<ul class="rc-list">${L.map(c=>this.item(c, c.author_id === me, box._edit && String(box._edit.id) === String(c.id) ? box._edit : null)).join('')}</ul>` : '<p class="rc-empty">아직 남긴 한마디가 없어요.</p>')
       + `<div class="rc-form"><label class="rc-lbl"><span>어디에</span><select data-rcq><option value="">면접 전체</option>${qs.map(i=>`<option value="${E(i)}"${draft && String(draft.q) === String(i) ? ' selected' : ''}>Q${+i + 1} 답변</option>`).join('')}</select></label>`
       + `<textarea data-rcbody maxlength="500" rows="3" placeholder="예: 두 번째 답에서 경험을 숫자로 말한 점이 좋았어요. 결론을 먼저 말해 보세요.">${E(draft ? draft.body : '')}</textarea>`
       + (msg ? `<p class="rc-warn" role="alert">${E(msg)}</p>` : '') + `<div class="rc-acts"><button type="button" class="btn btn-solid" data-rcadd>한마디 남기기</button></div></div>`;
     const add = box.querySelector('[data-rcadd]'); if(add) add.onclick = ()=>this.add(box, rid, sid, L, qs);
     box.querySelectorAll('[data-rcdel]').forEach(b=>b.onclick = ()=>this.del(box, rid, sid, L, qs, b.dataset.rcdel));
+    box.querySelectorAll('[data-rcedit]').forEach(b=>b.onclick = ()=>{ if(box._busy) return; const c = L.find(x=>String(x.id) === String(b.dataset.rcedit)); if(!c) return;   // 2026-12-08 한마디 고치기
+      const dr = this.keep(box); box._edit = { id: c.id, body: c.body || '' }; this.paintStaff(box, rid, sid, L, qs, null, dr); const t = box.querySelector('[data-rcebody]'); if(t){ try{ t.focus(); }catch(_){} } });
+    const cc = box.querySelector('[data-rccancel]'); if(cc) cc.onclick = ()=>{ if(box._busy) return; const dr = this.keep(box); box._edit = null; this.paintStaff(box, rid, sid, L, qs, null, dr); };
+    const sv = box.querySelector('[data-rcsave]'); if(sv) sv.onclick = ()=>this.save(box, rid, sid, L, qs, sv.dataset.rcsave);
   },
   async add(box, rid, sid, L, qs){
     if(box._busy) return; const ta = box.querySelector('[data-rcbody]'), qe = box.querySelector('[data-rcq]');
@@ -1229,9 +1237,26 @@ const RecordComments = {
     if(box._busy) return; box._busy = true;
     let r; try{ r = await sb.from('record_comments').delete().eq('id', id).select('id'); }catch(e){ r = { error: e }; }
     box._busy = false;
-    if(!r || r.error || !(r.data || []).length) return this.paintStaff(box, rid, sid, L, qs, r && r.error ? `지우지 못했어요 (${r.error.message || '인터넷 연결을 확인해 주세요'})` : '지우지 못했어요. (내가 쓴 한마디만 지울 수 있어요)');
+    if(!r || r.error || !(r.data || []).length) return this.paintStaff(box, rid, sid, L, qs, r && r.error ? `지우지 못했어요 (${r.error.message || '인터넷 연결을 확인해 주세요'})` : '지우지 못했어요. (내가 쓴 한마디만 지울 수 있어요)', this.keep(box));
     const i = L.findIndex(c=>String(c.id) === String(id)); if(i >= 0) L.splice(i, 1);
-    this.paintStaff(box, rid, sid, L, qs); try{ showToast('한마디를 지웠어요.'); }catch(_){}
+    this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); try{ showToast('한마디를 지웠어요.'); }catch(_){}   // 2026-12-08 새로 쓰던 한마디는 그대로
+  },
+  /** 2026-12-08 한마디 고치기(사용자 요청): 쓴 사람만, 글만 고침(051 정책·칸 권한). 고친 때는 DB가 채움 → 학생에게 '고침'으로 보임 */
+  async save(box, rid, sid, L, qs, id){
+    if(box._busy) return; const ed = box._edit, t = box.querySelector('[data-rcebody]'), i = L.findIndex(c=>String(c.id) === String(id)); if(!ed || String(ed.id) !== String(id) || i < 0) return;
+    const body = String(t ? t.value : ed.body).trim(); ed.msg = '';
+    if(!body){ ed.msg = '한마디를 적어 주세요. 없애려면 취소한 뒤 지우기를 눌러 주세요.'; return this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); }
+    if(body === String(L[i].body || '').trim()){ box._edit = null; return this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); }   // 바뀐 게 없으면 서버에 보내지 않음
+    box._busy = true; const b = box.querySelector('[data-rcsave]'); if(b){ b.disabled = true; b.textContent = '저장하는 중…'; }
+    let r; try{ r = await sb.from('record_comments').update({ body: body.slice(0, 500) }).eq('id', id).select(); }catch(e){ r = { error: e }; }
+    box._busy = false;
+    if(!box.isConnected) return;
+    const row = r && !r.error && (r.data || [])[0];
+    if(!row){ const e = (r && r.error) || null;   // 0줄 = 정책이 막음(내가 쓴 것이 아니거나 이제 볼 수 없는 학생) · 그사이 지워진 글
+      ed.msg = !e || e.code === '42501' || /row-level security|permission denied/i.test(e.message || '') ? '고치지 못했어요. (내가 쓴 한마디만, 볼 수 있는 학생 것만 고칠 수 있어요)' : `고치지 못했어요 (${e.message || '인터넷 연결을 확인해 주세요'}). 고친 내용은 그대로 있어요.`;
+      return this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); }
+    L[i] = row; box._edit = null; this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); try{ showToast('한마디를 고쳤어요. 학생에게는 "고침"으로 보여요.'); }catch(_){}
+    try{ Activity.log('record_comment_edit', { record: rid, student: sid }); }catch(_){}
   },
   /** 학생이 보는 내 지난 기록: 받은 한마디만 (없으면 아무것도 안 보임) */
   async mountStudent(host, rid){
