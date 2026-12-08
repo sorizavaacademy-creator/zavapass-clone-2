@@ -13,6 +13,8 @@
 | `launch.sh` | 크롬·엣지를 새 프로필로 띄움. **모든 `*.supabase.co` 주소를 못 찾게** 하고(`--host-resolver-rules`), 가짜 카메라·마이크를 씀 |
 | `cdp.js` | 띄운 브라우저의 앱 탭에서 JS를 실행하고, 그동안 생긴 예외·경고·실패 요청을 같이 보여 줌. `--` 뒤 인자는 스크립트 안에서 `ARGS` |
 | `fake_login.js` | 서버가 막혀 있는지 먼저 확인한 뒤(안 막혀 있으면 멈춤) 가짜 학생·교직원·학과 담당으로 홈을 엶 |
+| `login.js` | (12-08) **시험 계정으로 실제 로그인**. `E2E_ONLINE=1`로 띄운 브라우저에서만 씀. `@test.invalid` 계정이 아니거나 클론2가 아니면 멈춤 |
+| `check_stage2_live.js` | (12-08) 시험 계정으로 실제 확인: 교직원 과제 내기(`staff-task`) · 한마디 남기기(`comment <학생 이름> <질문 번호|all> <글>`) · 지우기(`comment-del`) · 학생 홈·기록(`student`) |
 | `check_dev04_stage2.js` | 12-08 확인: 학생 홈(한마디 알림·과제 카드·기관 미리 고르기)·토론 기본 점검·교직원(점수 기준 칸·한마디 칸). 표·함수 결과는 화면 안에서만 흉내 |
 
 ## 쓰는 법 (Git Bash)
@@ -28,7 +30,7 @@ ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/cdp.js 9341 -e "return document.title" 300
 
 - 들려줄 소리 파일이 있으면 `E2E_WAV=파일.wav bash scripts/e2e/launch.sh chrome 9341` (없으면 크롬의 삐 소리).
 - 프로필은 `%TEMP%/zv-e2e-<포트>`라 평소 쓰는 크롬과 섞이지 않습니다. 같은 포트로 다시 띄우면 앞 창은 닫힙니다.
-- 실제 로그인·저장까지 봐야 하는 확인(면접 저장 1번 등)은 여전히 클론2 시험 계정이 필요합니다. 그때는 시험 계정을 만들고 백업·지우기 SQL을 `backups/`에 둡니다(CLAUDE.md 규칙). 비밀번호는 레포에 넣지 않습니다.
+- 실제 로그인·저장까지 볼 때(12-08부터): 클론2 시험 계정을 만든 뒤 `E2E_ONLINE=1 bash scripts/e2e/launch.sh chrome 9342` → `cdp.js 9342 scripts/e2e/login.js 6000 -- <이메일> <비밀번호>`. 시험 계정이 필요한 확인(면접 저장 1번 등)은 이렇게 합니다. 그때는 시험 계정을 만들고 백업·지우기 SQL을 `backups/`에 둡니다(CLAUDE.md 규칙). 비밀번호는 레포에 넣지 않습니다.
 
 ## 주의
 
