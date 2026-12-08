@@ -7,7 +7,7 @@
 //  [5] 학생 지난 기록 열기: 0.5초 넘으면 "여는 중" 알림 · 마지막에 누른 것만 · 그사이 다른 화면이면 열지 않음 (ResultView.openRecord)
 //  [6] 교직원·관리자 기록 창: 마지막에 연 기록만 그림 · 목록·실력 변화로 바꿨으면 그리지 않음 · 한마디도 (openRecordDetailOld·RecordComments)
 //  [7] 학교 관리: 처음 읽는 중에 메뉴를 눌러도 전체 읽기를 다시 시작하지 않음 · 늦게 끝난 앞 읽기·다른 계정 읽기는 쓰지 않음 (School.show·load)
-//  [8] 면접관 사진·영상: 폴더 목록을 읽었으면 없는 기본 이름은 찾지 않음 (Persona.loadMedia — 면접마다 400 오류 5건)
+//  [8] 면접관 사진·영상: 기본 이름이 없다고 이 기기에서 확인했으면 하루 동안 다시 찾지 않음 (Persona.loadMedia — 면접마다 400 오류 5건, 목록 권한과 상관없이 예전보다 나빠지지 않게)
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'); const L = APP.split('\n');
@@ -172,21 +172,44 @@ function slowSb() {
     ok(/async load\(\)\{\n    const seq = this\._ldSeq = \(this\._ldSeq \|\| 0\) \+ 1, uid = \(state\.currentUser \|\| \{\}\)\.id;/.test(APP) && APP.includes("if(seq !== this._ldSeq || (state.currentUser || {}).id !== uid) return;"), 'load: 마지막 읽기·같은 계정일 때만 자료를 씀');
   }
 
-  console.log('[8] 면접관 사진·영상: 폴더 목록을 읽었으면 없는 기본 이름은 찾지 않음');
-  { const mk = list => { const img = { style: {}, src: '' }, box = { cls: new Set(), classList: { add(k) { box.cls.add(k); }, remove(k) { box.cls.delete(k); } } }, srcs = [];
-      const vid = k => ({ style: {}, set src(v) { srcs.push(k + ':' + v); }, load() {}, play: () => Promise.resolve() }); const vids = { idle: vid('idle'), talk: vid('talk') };
-      const c = vm.createContext({ console: { warn() {} }, SUPABASE_URL: 'https://x.supabase.co', encodeURIComponent, sb: { storage: { from: () => ({ list: list }) } },
+  console.log('[8] 면접관 사진·영상: 기본 이름이 없다고 이 기기에서 확인했으면 하루 동안 다시 찾지 않음 (목록 권한과 상관없이 예전보다 나빠지지 않음)');
+  { const mk = (list, o = {}) => { const store = o.store || {}; const img = { style: {} }, box = { cls: new Set(), classList: { add(k) { box.cls.add(k); }, remove(k) { box.cls.delete(k); } } }, srcs = [];
+      const vid = k => { const v = { style: {}, load() {}, play: () => Promise.resolve() }; Object.defineProperty(v, 'src', { set(x) { srcs.push(k + ':' + x); v._src = x; } }); return v; };
+      const vids = { idle: vid('idle'), talk: vid('talk') };
+      Object.defineProperty(img, 'src', { set(v) { srcs.push('img:' + v); img._src = v; }, get() { return img._src || ''; } });
+      const ls = o.lsThrow ? { getItem() { throw new Error('막힘'); }, setItem() { throw new Error('막힘'); } } : { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+      const c = vm.createContext({ console: { warn() {} }, SUPABASE_URL: 'https://x.supabase.co', encodeURIComponent, JSON, Date: o.Date || Date, localStorage: ls, sb: { storage: { from: () => ({ list }) } },
         document: { getElementById: id => id === 'pz-photo' ? img : id === 'pz' ? box : id === 'pz-vid-idle' ? vids.idle : id === 'pz-vid-talk' ? vids.talk : null } });
       vm.runInContext(`this.P = { _mediaLoaded:false, ${fnSrc('async loadMedia(){')} };`, c);
-      Object.defineProperty(img, 'src', { set(v) { srcs.push('img:' + v); }, get() { return ''; } });
-      return { P: c.P, img, box, srcs }; };
-    { const t = mk(async () => ({ data: [], error: null })); await t.P.loadMedia();
-      ok(t.srcs.length === 0, `빈 폴더: 사진·영상을 하나도 부르지 않음 (${t.srcs.join(',')})`); ok(t.img.style.display === 'none' && !t.box.cls.has('has-photo'), '빈 폴더: 실루엣'); }
-    { const t = mk(async () => ({ data: null, error: { message: '목록 실패' } })); await t.P.loadMedia();
-      ok(t.srcs.some(x => /img:.*photo\.jpg$/.test(x)) && t.srcs.some(x => /idle:.*idle\.mp4$/.test(x)), '목록을 못 읽으면 예전처럼 기본 이름으로 찾음'); }
-    { const t = mk(async () => { throw new TypeError('Failed to fetch'); }); await t.P.loadMedia(); ok(t.srcs.some(x => /photo\.jpg$/.test(x)), '목록 부르기가 던져도 기본 이름으로'); }
-    { const t = mk(async () => ({ data: [{ name: 'photo.png', updated_at: 't1' }, { name: 'talk.mp4', updated_at: 't2' }], error: null })); await t.P.loadMedia();
-      ok(t.srcs.filter(x => /^img:/.test(x)).length === 1 && /photo\.png/.test(t.srcs[0]) && t.srcs.some(x => /talk:.*talk\.mp4/.test(x)) && !t.srcs.some(x => /^idle:/.test(x)), '있는 파일만: 사진 1·말하는 영상 1, 없는 듣는 영상은 안 부름'); }
+      /** 서버에 파일이 없음: 사진은 실패를 차례로, 영상도 실패 */
+      const failAll = () => { for (let n = 0; n < 10 && img.onerror && /photo\./.test(img._src || ''); n++) { const before = img._src; img.onerror(); if (img._src === before) break; } for (const k of ['idle', 'talk']) if (vids[k]._src && vids[k].onerror) vids[k].onerror(); };
+      return { P: c.P, img, box, srcs, store, failAll, vids }; };
+    const empty = async () => ({ data: [], error: null });
+    // 첫 면접: 예전처럼 기본 이름을 찾아봄(목록이 비어도 권한이 없어 빈 것일 수 있음) → 없으면 기기에 기억
+    const t1 = mk(empty); await t1.P.loadMedia(); t1.failAll();
+    ok(t1.srcs.filter(x => /^img:.*photo\.(jpg|png|jpeg)$/.test(x)).length === 3 && t1.srcs.some(x => /^idle:.*idle\.mp4$/.test(x)) && t1.srcs.some(x => /^talk:.*talk\.mp4$/.test(x)), '첫 면접: 예전처럼 기본 이름(사진 3·영상 2)을 찾아봄');
+    ok(t1.img.style.display === 'none' && !t1.box.cls.has('has-photo'), '없으면 실루엣 (예전 그대로)');
+    const miss = JSON.parse(t1.store.zp_pz_miss || '{}'); ok(miss.photo && miss.idle && miss.talk, '없다는 것을 이 기기에 기억 (사진·영상 따로)');
+    // 같은 기기 다음 면접: 하나도 부르지 않음
+    const t2 = mk(empty, { store: t1.store }); await t2.P.loadMedia(); ok(t2.srcs.length === 0, `하루 안 다음 면접: 없는 파일을 다시 부르지 않음 (${t2.srcs.join(',')})`);
+    ok(t2.img.style.display === 'none', '그때도 실루엣');
+    // 하루가 지나면 다시 찾아봄 (그사이 관리자가 올렸을 수 있음)
+    const later = { now: () => Date.now() + 86400000 + 1000 }; const D2 = function () {}; D2.now = later.now;
+    const t3 = mk(empty, { store: Object.assign({}, t1.store), Date: D2 }); await t3.P.loadMedia(); ok(t3.srcs.filter(x => /^img:/.test(x)).length === 1 && t3.srcs.some(x => /idle\.mp4$/.test(x)), '하루가 지나면 다시 기본 이름을 찾아봄');
+    // 목록에 파일이 있으면 기억과 상관없이 그 파일을 씀 (예전 그대로)
+    const t4 = mk(async () => ({ data: [{ name: 'photo.png', updated_at: 't1' }, { name: 'talk.mp4', updated_at: 't2' }], error: null }), { store: Object.assign({}, t1.store) }); await t4.P.loadMedia();
+    ok(/^img:.*photo\.png\?v=t1$/.test(t4.srcs[0]) && t4.srcs.some(x => /^talk:.*talk\.mp4\?v=t2$/.test(x)) && !t4.srcs.some(x => /^idle:/.test(x)), '목록에 있는 파일은 기억과 상관없이 씀 · 없다고 기억한 듣는 영상은 안 부름');
+    t4.img.onload(); t4.vids.talk.onloadeddata(); const m4 = JSON.parse(t4.store.zp_pz_miss || '{}'); ok(!m4.photo && !m4.talk && m4.idle, '불러오면 그 기억을 지움');
+    // 목록 권한이 없어 빈 목록이지만 기본 이름 파일은 있는 곳(운영일 수 있음): 예전처럼 보임
+    const t5 = mk(empty); await t5.P.loadMedia(); t5.img.onload(); t5.vids.idle.onloadeddata();
+    ok(t5.box.cls.has('has-photo') && t5.box.cls.has('has-idle') && !JSON.parse(t5.store.zp_pz_miss || '{}').photo, '목록 권한이 없어도 기본 이름 파일이 있으면 예전처럼 보임');
+    // 목록 부르기가 실패·던짐: 예전처럼 기본 이름
+    const t6 = mk(async () => { throw new TypeError('Failed to fetch'); }); await t6.P.loadMedia(); ok(t6.srcs.some(x => /photo\.jpg$/.test(x)), '목록 부르기가 던져도 기본 이름으로');
+    // 기기에 저장할 수 없음(사생활 보호 모드): 오류 없이 예전처럼
+    const t7 = mk(empty, { lsThrow: true }); let threw = false; try { await t7.P.loadMedia(); t7.failAll(); } catch (_) { threw = true; }
+    ok(!threw && t7.srcs.filter(x => /^img:/.test(x)).length === 3 && t7.img.style.display === 'none', '기기에 저장할 수 없으면 오류 없이 예전처럼(매번 찾아봄)');
+    // 기기 값이 깨짐
+    const t8 = mk(empty, { store: { zp_pz_miss: '{깨짐' } }); let threw8 = false; try { await t8.P.loadMedia(); } catch (_) { threw8 = true; } ok(!threw8 && t8.srcs.some(x => /photo\.jpg$/.test(x)), '기기 값이 깨져도 오류 없이 예전처럼');
   }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });

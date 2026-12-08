@@ -891,9 +891,14 @@ const Persona = {
     if(this._mediaLoaded) return; this._mediaLoaded = true;
     const base = (typeof SUPABASE_URL === 'string' ? SUPABASE_URL : '') + '/storage/v1/object/public/question-audio/persona/';
     // 1) persona 폴더 목록을 읽어 이름이 조금 달라도(photo.jpg.png, Photo.JPG, 면접관.png …) 찾아냄
-    let photoUrl = '', talkUrl = '', idleUrl = '', listed = false;   // 2026-12-08 listed: 폴더 목록을 읽었으면 그 안에 없는 기본 이름은 찾지 않음 — 빈 폴더인데 면접마다 사진 3·영상 2개를 찾다 400 오류가 서버 기록에 쌓이던 것
+    let photoUrl = '', talkUrl = '', idleUrl = '';
+    // 2026-12-08 빈 폴더인데 면접마다 기본 이름(사진 3·영상 2)을 찾다 400 오류가 서버 기록에 쌓이던 것 — 기본 이름이 없다고 이 기기에서 확인했으면 하루 동안은 다시 찾지 않음.
+    //   (목록이 비어도 '목록 볼 권한이 없어 빈 것'과 구분할 수 없어, 목록만 믿고 기본 이름을 빼면 파일이 있는 곳에서 사진이 안 보일 수 있음 — 그래서 기기 기억으로)
+    const MK = 'zp_pz_miss', DAY = 86400000; let miss = {}; try{ miss = JSON.parse(localStorage.getItem(MK) || '{}') || {}; }catch(_){ miss = {}; }
+    const recent = k=>!!(miss[k] && Date.now() - miss[k] < DAY), keep = ()=>{ try{ localStorage.setItem(MK, JSON.stringify(miss)); }catch(_){} };
+    const markMiss = k=>{ miss[k] = Date.now(); keep(); }, clearMiss = k=>{ if(miss[k]){ delete miss[k]; keep(); } };
     try{
-      const { data, error } = await sb.storage.from('question-audio').list('persona', { limit: 100 }); listed = !error && Array.isArray(data);
+      const { data } = await sb.storage.from('question-audio').list('persona', { limit: 100 });
       const files = (data||[]).filter(f=>f && f.name && !f.name.startsWith('.'));
       const isImg = n=>/\.(jpe?g|png|webp)$/i.test(n), isVid = n=>/\.(mp4|webm|mov)$/i.test(n);
       const pick = (pred)=>{ const f = files.find(pred); return f ? base + encodeURIComponent(f.name) + '?v=' + encodeURIComponent(f.updated_at||'') : ''; };
@@ -903,16 +908,17 @@ const Persona = {
       if(files.length && !photoUrl) console.warn('[면접관 사진] persona 폴더에 이미지 파일이 없어요:', files.map(f=>f.name));
     }catch(e){ console.warn('[면접관 사진] 폴더 목록을 읽지 못해 기본 이름으로 시도:', e && e.message); }
     // 2) 사진: 상수 → 목록에서 찾은 파일 → 기본 이름 순
-    const cands = []; if(typeof PERSONA_PHOTO === 'string' && PERSONA_PHOTO) cands.push(PERSONA_PHOTO); if(photoUrl) cands.push(photoUrl); if(!listed) cands.push(base+'photo.jpg', base+'photo.png', base+'photo.jpeg');
-    let i = 0; const tryNext = ()=>{ if(i >= cands.length){ box.classList.remove('has-photo'); img.style.display='none'; console.warn('[면접관 사진] 불러올 사진이 없어 실루엣을 표시합니다'); return; } img.src = cands[i++]; };
-    img.onload = ()=>{ box.classList.add('has-photo'); img.style.display=''; };
+    const cands = []; if(typeof PERSONA_PHOTO === 'string' && PERSONA_PHOTO) cands.push(PERSONA_PHOTO); if(photoUrl) cands.push(photoUrl); const triedDef = !recent('photo'); if(triedDef) cands.push(base+'photo.jpg', base+'photo.png', base+'photo.jpeg');
+    let i = 0; const tryNext = ()=>{ if(i >= cands.length){ box.classList.remove('has-photo'); img.style.display='none'; if(triedDef) markMiss('photo'); console.warn('[면접관 사진] 불러올 사진이 없어 실루엣을 표시합니다'); return; } img.src = cands[i++]; };
+    img.onload = ()=>{ box.classList.add('has-photo'); img.style.display=''; clearMiss('photo'); };
     img.onerror = tryNext; tryNext();
     // 3) 영상(선택)
-    [['idle', idleUrl || (listed ? '' : base+'idle.mp4')], ['talk', talkUrl || (listed ? '' : base+'talk.mp4')]].forEach(([k, url])=>{
+    [['idle', idleUrl], ['talk', talkUrl]].forEach(([k, found])=>{
       const v = document.getElementById('pz-vid-'+k); if(!v) return;
-      if(!url){ box.classList.remove('has-'+k); v.style.display = 'none'; return; }   // 2026-12-08 폴더에 없으면 부르지 않음
-      v.onloadeddata = ()=>{ box.classList.add('has-'+k); v.style.display=''; if(k==='idle'){ v.play().catch(()=>{}); } };
-      v.onerror = ()=>{ box.classList.remove('has-'+k); v.style.display='none'; };
+      const url = found || (recent(k) ? '' : base + k + '.mp4');   // 2026-12-08 기본 이름이 없다고 하루 안에 확인했으면 부르지 않음
+      if(!url){ box.classList.remove('has-'+k); v.style.display = 'none'; return; }
+      v.onloadeddata = ()=>{ box.classList.add('has-'+k); v.style.display=''; if(k==='idle'){ v.play().catch(()=>{}); } clearMiss(k); };
+      v.onerror = ()=>{ box.classList.remove('has-'+k); v.style.display='none'; if(!found) markMiss(k); };
       v.src = url; v.load();
     });
   },

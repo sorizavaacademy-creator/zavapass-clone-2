@@ -1313,7 +1313,7 @@ const ResultView = {
     const u = state.currentUser; if(!u || u.isAdmin) return false;
     if(state.saveInFlight || (state.savePayload && !state.saveDone)) return false;   // 막 끝난 결과를 아직 저장하는 중이면 그 화면을 지키려고 예전 창
     // 2026-12-08 지난 기록을 누르면 몇 초 동안 아무 표시가 없어 다시 누르게 되고, 다른 기록을 또 누르면 먼저 누른 것이 늦게 와서 덮어쓰던 것 — 0.5초 넘으면 "여는 중" 알림, 마지막에 누른 것만, 그사이 다른 화면으로 가면 열지 않음
-    const seq = this._orSeq = (this._orSeq || 0) + 1, scr0 = (document.querySelector('.screen.active') || {}).id, tm = setTimeout(()=>{ if(seq === this._orSeq) showToast('지난 기록을 여는 중이에요…'); }, 500);
+    const seq = this._orSeq = (this._orSeq || 0) + 1, scr0 = (document.querySelector('.screen.active') || {}).id, tm = setTimeout(()=>{ if(seq === this._orSeq) showToast('기록을 여는 중이에요…'); }, 500);
     const stale = ()=>seq !== this._orSeq || (document.querySelector('.screen.active') || {}).id !== scr0 || !state.currentUser || state.currentUser.id !== u.id;
     let rr, ar; try{ [rr, ar] = await Promise.all([sb.from('interview_records').select('*').eq('id', id).maybeSingle(), sb.from('interview_answers').select('*').eq('record_id', id).order('question_index', { ascending:true })]); }finally{ clearTimeout(tm); }
     if(stale()) return true;
