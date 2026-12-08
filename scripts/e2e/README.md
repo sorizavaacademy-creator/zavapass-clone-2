@@ -15,6 +15,7 @@
 | `fake_login.js` | 서버가 막혀 있는지 먼저 확인한 뒤(안 막혀 있으면 멈춤) 가짜 학생·교직원·학과 담당으로 홈을 엶 |
 | `login.js` | (12-08) **시험 계정으로 실제 로그인**. `E2E_ONLINE=1`로 띄운 브라우저에서만 씀. `@test.invalid` 계정이 아니거나 클론2가 아니면 멈춤 |
 | `check_stage2_live.js` | (12-08) 시험 계정으로 실제 확인: 교직원 과제 내기(`staff-task`) · 한마디 남기기(`comment <학생 이름> <질문 번호|all> <글>`) · 지우기(`comment-del`) · 학생 홈·기록(`student`) |
+| `check_1208_live.js` | (12-08) 시험 계정으로 12-08에 만든 것 실제 확인: 교직원 현황·칩·보고서(`staff-help`) · 한마디 틀로 남기고 고치기(`staff-comment`) · 학생 읽음·다시 연습(`student`) · 교직원 읽음 확인(`staff-after`) |
 | `check_dev04_stage2.js` | 12-08 확인: 학생 홈(한마디 알림·과제 카드·기관 미리 고르기)·토론 기본 점검·교직원(점수 기준 칸·한마디 칸)·한마디 고치기(`comment-edit`)·학생 이 질문 다시 연습(`comment-retry`)·한마디 읽음(`comment-seen`)·보고서 교직원 피드백 절(`comment-report`)·현황 상담 참고 사유(`school-help`)·한마디 틀(`comment-tpl`) — 끝에 `keep`을 붙이면 화면에 남김. 표·함수 결과는 화면 안에서만 흉내 |
 
 ## 쓰는 법 (Git Bash)
