@@ -7,6 +7,7 @@
 //  [5] 학생 홈 알림: 학생만 · 표 없음/실패면 없음 · 안 본 것만 · 늦은 결과 버림 · 보러 가기
 //  [6] 이어 붙인 자리: js/03·05·09 한 줄씩 try로
 //  [8] 2026-12-08 한마디 고치기(051): 051 전엔 버튼 없음 · 내 것만 · 취소 · 빈 글·안 바뀜은 안 보냄 · 권한 없음·0행·끊김·던짐 → 고친 글 그대로 · 두 번 누름 · 글만 보냄 · 창 닫힘 · 학생은 "고침"만
+//  [10] 2026-12-08 한마디 읽음(052): 교직원 기록 창 '읽음/아직 안 읽음' · 학생이 읽으면 서버 표시(안 읽은 것만, 실패해도 멈추지 않음) · 다른 기기에서 읽었으면 알림 없음 · 못 적은 것 다시 적기 · 학교 관리 학생 상세 목록
 //  [9] 2026-12-08 한마디에서 이 질문 다시 연습: 질문에 남긴 것만(꼬리질문 빼고) · 그 질문 하나로 복습 면접 · 질문 글 못 읽으면 버튼만 없음 · 교직원 화면엔 없음
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
@@ -24,7 +25,7 @@ function el(tag = 'div') {
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); this.isConnected = false; },
     find(p) { for (const c of this.children) { if (p(c)) return c; const r = c.find(p); if (r) return r; } return null; },
     querySelector(sel) { if (sel === '.rc-student') return this.find(c => /\brc-student\b/.test(c.className)); return this._ctl[sel] || null; },
-    querySelectorAll(sel) { return sel === '[data-rcdel]' ? (this._ctl.dels || []) : sel === '[data-rcedit]' ? (this._ctl.edits || []) : sel === '[data-rcretry]' ? (this._ctl.retries || []) : []; },
+    querySelectorAll(sel) { return sel === '[data-rcdel]' ? (this._ctl.dels || []) : sel === '[data-rcedit]' ? (this._ctl.edits || []) : sel === '[data-rcretry]' ? (this._ctl.retries || []) : sel === '[data-rcrec]' ? (this._ctl.recs || []) : []; },
     get innerHTML() { return this._html; },
     set innerHTML(h) { this._html = h; const ctl = {};
       if (/data-rcadd/.test(h)) ctl['[data-rcadd]'] = { disabled: false, textContent: '' };
@@ -33,6 +34,7 @@ function el(tag = 'div') {
       const g = h.match(/data-rcgo="([^"]*)"/); if (g) ctl['[data-rcgo]'] = { dataset: { rcgo: g[1] } };
       ctl.dels = [...h.matchAll(/data-rcdel="([^"]*)"/g)].map(m => ({ dataset: { rcdel: m[1] } }));
       // 2026-12-08 한마디 고치기: 고치기 버튼들 · 고치는 칸 · 저장 · 취소
+      ctl.recs = [...h.matchAll(/data-rcrec="([^"]*)"/g)].map(m => ({ dataset: { rcrec: m[1] } }));   // 2026-12-08 학교 관리 학생 상세
       ctl.retries = [...h.matchAll(/data-rcretry="([^"]*)"/g)].map(m => ({ dataset: { rcretry: m[1] } }));   // 2026-12-08 이 질문 다시 연습하기
       ctl.edits = [...h.matchAll(/data-rcedit="([^"]*)"/g)].map(m => ({ dataset: { rcedit: m[1] } }));
       const et = h.match(/<textarea data-rcebody="([^"]*)"[^>]*>([\s\S]*?)<\/textarea>/); if (et) ctl['[data-rcebody]'] = { value: et[2].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'), dataset: { rcebody: et[1] }, focus() { this.focused = true; } };
@@ -47,7 +49,8 @@ function fakeSb(handler) {
   const mkq = table => { const q = { table, ops: [] }; calls.push(q);
     const p = new Proxy({}, { get(_, k) { if (k === 'then') { const r = Promise.resolve().then(() => handler(q)); return r.then.bind(r); } return (...a) => { q.ops.push([k, ...a]); return p; }; } });
     return p; };
-  return { from: mkq, calls };
+  const rpc = (name, args) => { const q = { table: 'rpc:' + name, ops: [['rpc', args]] }; calls.push(q); return Promise.resolve().then(() => handler(q)); };   // 2026-12-08 읽음 표시 함수
+  return { from: mkq, rpc, calls };
 }
 const has = (q, k) => q.ops.some(o => o[0] === k);
 const arg = (q, k) => (q.ops.find(o => o[0] === k) || [])[1];
@@ -62,7 +65,7 @@ function mk(o = {}) {
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { if (o.lsFail) throw new Error('quota'); store.set(k, String(v)); } },
     document: { createElement: t => el(t), getElementById: id => id === 'd3-home' ? (o.noHome ? null : home) : id === 'modal-record' ? out.modal : home.find(c => c.id === id) },
     showToast: m => out.toasts.push(m), formatDateShort: s => String(s).slice(5, 10), openRecordDetail: (id, f) => out.opened.push([id, f]),
-    Activity: { log: (k, d) => out.logs.push([k, d]) },
+    Activity: { log: (k, d) => out.logs.push([k, d]) }, School: { openRecord: (r, sid) => out.opened.push(['school', r, sid]) },
     getBankLookup: () => o.bankThrow ? (() => { throw new Error('bank'); })() : new Map([['자기소개를 해 보세요.', '모범 답안']]), showScreen: s => out.screens.push(s), renderDashboard: () => Promise.reject(new Error('dash')),
     openReviewFlow: () => out.flows.push({ list: JSON.parse(JSON.stringify(ctx.state.reviewOverride)), label: ctx.state.reviewLabel }) });
   vm.runInContext(SRC, ctx);
@@ -307,6 +310,66 @@ const tick = () => new Promise(r => setTimeout(r, 0));
   { // 교직원 화면에는 다시 연습 버튼 없음
     const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : q.table === 'interview_answers' ? { data: ANS, error: null } : { data: [cm({ id: 1, answer_index: 0, edited_at: null })], error: null } }), host = el();
     await c.RecordComments.mountStaff(host, 'r1', [0]); ok(!/data-rcretry/.test(host.children[0].innerHTML) && !c.sb.calls.some(q => q.table === 'interview_answers'), '교직원 기록 창: 다시 연습 버튼 없음 · 질문 글을 따로 읽지 않음');
+  }
+
+  console.log('[10] 한마디 읽음 (2026-12-08 사용자 요청, 052)');
+  const quiet = async fn => { const w = console.warn, got = []; console.warn = (...a) => got.push(a.join(' ')); try { await fn(); } finally { console.warn = w; } return got; };
+  const rpcs = c => c.sb.calls.filter(q => q.table === 'rpc:record_comments_seen').map(q => q.ops[0][1].p_ids);
+  { // 교직원 기록 창
+    const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : { data: [cm({ id: 1, seen_at: null, edited_at: null }), cm({ id: 2, author_id: 'other', seen_at: '2026-12-08T07:00:00Z' }), cm({ id: 3 })], error: null } }), host = el();
+    await c.RecordComments.mountStaff(host, 'r1', []); const lis = host.children[0].innerHTML.split('<li').slice(1);
+    ok(/아직 안 읽음/.test(lis[0]) && /학생이 읽음 · 12-08/.test(lis[1]) && !/읽음/.test(lis[2]), "교직원: '아직 안 읽음' · '학생이 읽음 · 날짜' (남이 쓴 것도) · 052 전(칸 없음)이면 표시 없음");
+    host.children[0]._ctl.edits[0].onclick(); ok(/아직 안 읽음/.test(host.children[0].innerHTML.split('<li')[1]), '고치는 동안에도 읽음 표시');
+    ok(!rpcs(c).length, '교직원이 기록 창을 열어도 읽음으로 적지 않음');
+  }
+  { // 학생이 읽음 → 서버 표시
+    const c = mk(Object.assign({ sb: q => q.table === 'rpc:record_comments_seen' ? { data: 2, error: null } : { data: [cm({ id: 1, seen_at: null }), cm({ id: 2, seen_at: '2026-12-07T01:00:00Z' }), cm({ id: 3, seen_at: null }), cm({ id: 4, student_id: 'stu2', seen_at: null })], error: null } }, ST)), host = el();
+    await c.RecordComments.mountStudent(host, 'r1'); await tick(); const h = host.children[0].innerHTML;
+    ok(JSON.stringify(rpcs(c)) === '[[1,3]]', '학생이 읽으면 아직 안 읽은 내 한마디만 서버에 표시 (이미 읽은 것·남의 것 빼고)');
+    ok(!/rc-seen|아직 안 읽음/.test(h), '학생 화면에는 읽음 표시 없음');
+    const c0 = mk(Object.assign({ sb: () => ({ data: [cm({ id: 1 })], error: null }) }, ST)), h0 = el(); await c0.RecordComments.mountStudent(h0, 'r1'); await tick();
+    ok(!rpcs(c0).length, '052 전(칸 없음)이면 보내지 않음 (기기 기억만, 예전 그대로)');
+    for (const [what, res] of [['함수 없음(052 전 · PGRST202)', () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.record_comments_seen' } })], ['인터넷 끊김', () => ({ data: null, error: { message: 'Failed to fetch' } })], ['던짐', () => { throw new Error('x'); }]]) {
+      const cx = mk(Object.assign({ sb: q => q.table === 'rpc:record_comments_seen' ? res() : { data: [cm({ id: 7, seen_at: null })], error: null } }, ST)), hx = el(); let threw = false;
+      const w = await quiet(async () => { try { await cx.RecordComments.mountStudent(hx, 'r1'); await tick(); await tick(); } catch (_) { threw = true; } });
+      ok(!threw && hx.children.length === 1 && JSON.parse(cx.store.get('zp_rc_seen:stu1')).includes(7) && w.some(x => /읽음 저장 실패/.test(x)), `읽음 저장 ${what}: 멈추지 않음 · 한마디 보임 · 기기에는 기억 · 경고`);
+    }
+  }
+  { // seenServer
+    const c = mk(Object.assign({ sb: q => ({ data: 3, error: null }) }, ST)), R = c.RecordComments;
+    ok(await R.seenServer([]) === 0 && await R.seenServer(null) === 0 && await R.seenServer(['x', 0, -1]) === 0 && !rpcs(c).length, '보낼 번호가 없으면 부르지 않음');
+    ok(await R.seenServer(Array.from({ length: 350 }, (_, i) => String(i + 1))) === 3 && rpcs(c)[0].length === 300 && rpcs(c)[0][0] === 1, '번호는 숫자로 · 한 번에 300개까지 · 표시한 개수를 돌려줌');
+    const e = mk(Object.assign({ sb: () => ({ data: null, error: { message: 'x' } }) }, ST)); let v; await quiet(async () => { v = await e.RecordComments.seenServer([1]); }); ok(v === -1, '실패하면 -1');
+  }
+  { // 학생 홈: 다른 기기에서 읽었으면 알림 없음 · 이 기기에서 읽었는데 서버에 없으면 다시 적음
+    const c = mk(Object.assign({ ls: { 'zp_rc_seen:stu1': '[5]' }, sb: q => q.table === 'rpc:record_comments_seen' ? { data: 1, error: null } : { data: [cm({ id: 6, seen_at: '2026-12-08T01:00:00Z' }), cm({ id: 5, seen_at: null })], error: null } }, ST));
+    await c.RecordComments.homeLoad(); await tick();
+    ok(!c.home.find(x => x.id === 'hz-rc'), '다른 기기에서 읽은 한마디(서버 읽은 때)는 알림 없음');
+    ok(JSON.stringify(rpcs(c)) === '[[5]]', '이 기기에서 읽었는데 서버에 못 적은 것은 홈에서 다시 적음');
+    ok(arg(c.sb.calls.find(q => q.table === 'record_comments'), 'select') === '*', "홈 알림은 '*'로 읽음 (052 전에 칸 이름을 적으면 오류)");
+    const d = mk(Object.assign({ sb: () => ({ data: [cm({ id: 8, seen_at: null })], error: null }) }, ST)); await d.RecordComments.homeLoad();
+    ok(d.home.find(x => x.id === 'hz-rc') && !d.home.find(x => x.id === 'hz-rc').hidden && !rpcs(d).length, '안 읽은 한마디는 예전처럼 알림 · 홈에서는 읽음으로 적지 않음 (보러 가야 읽음)');
+    const z = mk(Object.assign({ ls: { 'zp_rc_seen:stu1': '[9]' }, sb: () => ({ data: [cm({ id: 9 })], error: null }) }, ST)); await z.RecordComments.homeLoad(); await tick();
+    ok(!rpcs(z).length && !z.home.find(x => x.id === 'hz-rc'), '052 전: 기기 기억으로만 (예전 그대로)');
+  }
+  { // 학교 관리 › 학생 상세
+    const mkBox = c => { const sec = el('section'); sec.id = 'schl-rc-sec'; const b = el(); b.id = 'schl-rc'; sec.appendChild(b); c.home.appendChild(sec); return { sec, b }; };
+    const L = [cm({ id: 1, record_id: 'rA', body: '<b>결론</b>을 먼저', answer_index: 1, seen_at: null }), cm({ id: 2, record_id: 'rB', author_name: '박교수', seen_at: '2026-12-08T01:00:00Z' }), cm({ id: 3, student_id: 'stu2', seen_at: null })];
+    const c = mk({ sb: () => ({ data: L, error: null }) }); const { b } = mkBox(c); await c.RecordComments.stuLoad('stu1', () => true);
+    ok(/아직 안 읽은 한마디 <b>1개<\/b>/.test(b.innerHTML) && (b.innerHTML.match(/<li>/g) || []).length === 2 && /&lt;b&gt;결론/.test(b.innerHTML) && /Q2 답변에/.test(b.innerHTML) && /박교수/.test(b.innerHTML), "학생 상세: 이 학생 한마디만 · '안 읽은 한마디 n개' · 누가·어디에 · HTML은 글자로");
+    const q = c.sb.calls[0]; ok(arg(q, 'eq') === 'student_id' && arg(q, 'select') === '*' && arg(q, 'limit') === 50, '이 학생 것만 최근 50개');
+    ok(b._ctl.recs.map(x => x.dataset.rcrec).join() === 'rA,rB', '한마디마다 그 기록으로 가는 버튼'); b._ctl.recs[1].onclick(); ok(JSON.stringify(c.out.opened[0]) === '["school","rB","stu1"]', '누르면 학교 관리의 기록 창 (돌아오면 학생 상세)');
+    const all = mk({ sb: () => ({ data: [cm({ seen_at: '2026-12-08T01:00:00Z' })], error: null }) }), ba = mkBox(all).b; await all.RecordComments.stuLoad('stu1', () => true); ok(/모두 읽었어요/.test(ba.innerHTML), '다 읽었으면 "모두 읽었어요"');
+    const old = mk({ sb: () => ({ data: [cm()], error: null }) }), bo = mkBox(old).b; await old.RecordComments.stuLoad('stu1', () => true); ok(!/읽/.test(bo.innerHTML.replace(/<b>[^<]*<\/b>/g, '')) && /<li>/.test(bo.innerHTML), '052 전: 읽음 표시 없이 목록만');
+    const none = mk({ sb: () => ({ data: [], error: null }) }), bn = mkBox(none).b; await none.RecordComments.stuLoad('stu1', () => true); ok(/아직 남긴 한마디가 없어요/.test(bn.innerHTML), '없으면 안내');
+    const miss = mk({ sb: () => ({ data: null, error: MISSING }) }), m = mkBox(miss); await miss.RecordComments.stuLoad('stu1', () => true); ok(!m.sec.isConnected, '표 없음(050 전): 칸을 숨김');
+    for (const [what, sb] of [['못 읽음', () => ({ data: null, error: { message: 'x' } })], ['던짐', () => { throw new Error('x'); }]]) { const x = mk({ sb }), bx = mkBox(x).b; let threw = false; try { await x.RecordComments.stuLoad('stu1', () => true); } catch (_) { threw = true; } ok(!threw && /불러오지 못했어요/.test(bx.innerHTML), `${what}: 다시 열어 달라는 글`); }
+    const sw = mk({ sb: () => ({ data: L, error: null }) }), bs = mkBox(sw).b; await sw.RecordComments.stuLoad('stu1', () => false); ok(/불러오는 중|^$/.test(bs.innerHTML), '그사이 다른 학생을 열었으면 그리지 않음');
+    const many = mk({ sb: () => ({ data: Array.from({ length: 15 }, (_, i) => cm({ id: i + 1, seen_at: null })), error: null }) }), bm = mkBox(many).b; await many.RecordComments.stuLoad('stu1', () => true);
+    ok((bm.innerHTML.match(/<li>/g) || []).length === 12 && /그 밖 3개/.test(bm.innerHTML) && /안 읽은 한마디 <b>15개/.test(bm.innerHTML), '12개까지 보이고 나머지는 개수 (안 읽은 수는 전부)');
+    const nb = mk({}); let threw = false; try { await nb.RecordComments.stuLoad('stu1', () => true); } catch (_) { threw = true; } ok(!threw && !nb.sb.calls.length, '칸이 없으면 읽지 않음');
+    const h = s => APP.includes(s);
+    ok(h("try{ RecordComments.stuLoad(p.id, ()=>this.sel === p.id); }catch(_){}") && h('<section id="schl-rc-sec"><h3>학생에게 남긴 한마디'), '학교 관리 학생 상세(js/04): 칸 한 줄 · try로 한 줄');
   }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });

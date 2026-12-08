@@ -1189,8 +1189,9 @@ const RecordComments = {
   markSeen(ids){ try{ if(!(state.currentUser && state.currentUser.id)) return; const S = this.seen(); (ids || []).forEach(i=>S.add(+i)); localStorage.setItem(this.seenKey(), JSON.stringify([...S].sort((x, y)=>y - x).slice(0, 300))); }catch(_){} },
   async list(rid){ let r; try{ r = await sb.from('record_comments').select('*').eq('record_id', rid).order('created_at', { ascending:true }).limit(200); }catch(e){ r = { error: e }; } return r || { error: {} }; },   // 2026-12-08 '*': 051 전에는 고친 때(edited_at) 칸이 없어 칸 이름을 적으면 오류 — 칸이 오면 고치기를 보여 줌
   where(c){ return c.answer_index != null ? `Q${+c.answer_index + 1} 답변에` : '면접 전체에'; },
-  item(c, mine, ed, rq){ const E = s=>this.E(s), canEd = !!mine && 'edited_at' in c;   // 2026-12-08 rq = 학생이 다시 연습할 질문 글 (있으면 '이 질문 다시 연습하기')   // 2026-12-08 한마디 고치기(사용자 요청): 051(고친 때 칸) 전에는 칸이 없어 고치기 버튼을 두지 않음 · ed = 지금 고치는 중인 것
-    const meta = `<b>${E(c.author_name || '학교 담당자')}</b><span>${E(this.where(c))} · ${E(formatDateShort(c.created_at))}${c.edited_at ? ' · 고침' : ''}</span>`;
+  item(c, mine, ed, rq, st){ const E = s=>this.E(s), canEd = !!mine && 'edited_at' in c;   // 2026-12-08 rq = 학생이 다시 연습할 질문 글 (있으면 '이 질문 다시 연습하기')   // 2026-12-08 한마디 고치기(사용자 요청): 051(고친 때 칸) 전에는 칸이 없어 고치기 버튼을 두지 않음 · ed = 지금 고치는 중인 것
+    const seen = st && 'seen_at' in c ? (c.seen_at ? `<em class="rc-seen on" title="학생이 처음 읽은 때">학생이 읽음 · ${E(formatDateShort(c.seen_at))}</em>` : '<em class="rc-seen">아직 안 읽음</em>') : '';   // 2026-12-08 st = 교직원 기록 창: 학생이 읽었는지 (052 전에는 칸이 없어 안 보임)
+    const meta = `<b>${E(c.author_name || '학교 담당자')}</b><span>${E(this.where(c))} · ${E(formatDateShort(c.created_at))}${c.edited_at ? ' · 고침' : ''}</span>${seen}`;
     if(ed && canEd) return `<li class="rc-item rc-editing"><div class="rc-meta">${meta}</div><textarea data-rcebody="${E(c.id)}" maxlength="500" rows="3" aria-label="한마디 고치기">${E(ed.body)}</textarea>${ed.msg ? `<p class="rc-warn" role="alert">${E(ed.msg)}</p>` : ''}<div class="rc-acts"><button type="button" class="btn" data-rccancel>취소</button><button type="button" class="btn btn-solid" data-rcsave="${E(c.id)}">고친 내용 저장</button></div></li>`;
     return `<li class="rc-item"><div class="rc-meta">${meta}${canEd ? `<button type="button" class="rc-del" data-rcedit="${E(c.id)}">고치기</button>` : ''}${mine ? `<button type="button" class="rc-del" data-rcdel="${E(c.id)}">지우기</button>` : ''}</div><p>${E(c.body)}</p>${rq ? `<div class="rc-acts rc-retry-row"><button type="button" class="btn rc-retry" data-rcretry="${E(c.answer_index)}">이 질문 다시 연습하기</button></div>` : ''}</li>`; },
   keep(box){ const ta = box.querySelector('[data-rcbody]'), qe = box.querySelector('[data-rcq]'); return ta && ta.value ? { body: ta.value, q: qe ? qe.value : '' } : null; },   // 2026-12-08 다시 그릴 때 새로 쓰던 한마디를 잃지 않게
@@ -1209,7 +1210,7 @@ const RecordComments = {
     const E = s=>this.E(s), me = state.currentUser && state.currentUser.id;
     if(box._edit){ const t = box.querySelector('[data-rcebody]'); if(t && t.dataset.rcebody === String(box._edit.id)) box._edit.body = t.value; }   // 2026-12-08 고치던 글을 다시 그려도 그대로
     box.innerHTML = `<h4 class="rc-h">학생에게 한마디 <small>학생도 이 기록에서 봐요</small></h4>`
-      + (L.length ? `<ul class="rc-list">${L.map(c=>this.item(c, c.author_id === me, box._edit && String(box._edit.id) === String(c.id) ? box._edit : null)).join('')}</ul>` : '<p class="rc-empty">아직 남긴 한마디가 없어요.</p>')
+      + (L.length ? `<ul class="rc-list">${L.map(c=>this.item(c, c.author_id === me, box._edit && String(box._edit.id) === String(c.id) ? box._edit : null, '', true)).join('')}</ul>` : '<p class="rc-empty">아직 남긴 한마디가 없어요.</p>')
       + `<div class="rc-form"><label class="rc-lbl"><span>어디에</span><select data-rcq><option value="">면접 전체</option>${qs.map(i=>`<option value="${E(i)}"${draft && String(draft.q) === String(i) ? ' selected' : ''}>Q${+i + 1} 답변</option>`).join('')}</select></label>`
       + `<textarea data-rcbody maxlength="500" rows="3" placeholder="예: 두 번째 답에서 경험을 숫자로 말한 점이 좋았어요. 결론을 먼저 말해 보세요.">${E(draft ? draft.body : '')}</textarea>`
       + (msg ? `<p class="rc-warn" role="alert">${E(msg)}</p>` : '') + `<div class="rc-acts"><button type="button" class="btn btn-solid" data-rcadd>한마디 남기기</button></div></div>`;
@@ -1271,6 +1272,7 @@ const RecordComments = {
     box.querySelectorAll('[data-rcretry]').forEach(b=>b.onclick = ()=>this.retry(qs[+b.dataset.rcretry], rid, +b.dataset.rcretry));
     { const o2 = host.querySelector('.rc-student'); if(o2) o2.remove(); }   // 그사이 화면을 다시 그려 두 번 불렸으면 하나만
     host.appendChild(box); this.markSeen(L.map(c=>c.id)); this.homeHide();
+    this.seenServer(L.filter(c=>'seen_at' in c && !c.seen_at).map(c=>c.id));   // 2026-12-08 교직원이 '읽음'을 보게 서버에도 (052 전에는 칸이 없어 보내지 않음)
   },
   /** 2026-12-08 한마디에서 그 질문 다시 연습(사용자 요청): 질문 번호가 있는 한마디의 질문 글을 그 기록에서 읽음 → { 번호: 질문 }.
    *  꼬리질문은 앞 답변에 묶인 질문이라 빼고(startWeakReview와 같음), 못 읽으면 빈 것(버튼 없음) */
@@ -1290,14 +1292,36 @@ const RecordComments = {
     try{ showScreen('screen-dashboard'); Promise.resolve(renderDashboard()).catch(()=>{}); }catch(_){}
     openReviewFlow();
   },
+  /** 2026-12-08 학생이 읽은 한마디를 서버에 표시(사용자 요청 — 교직원이 '읽음'을 봄, 다른 기기에서도 알림이 다시 안 뜸). DB 함수 record_comments_seen(052)이 내 한마디만 한 번 채움.
+   *  화면은 기다리지 않음 · 실패하면 경고만(이 기기의 기억은 그대로, 다음 홈에서 다시 적음) · 돌려줌: 표시한 개수, 실패 -1 */
+  async seenServer(ids){
+    ids = (ids || []).map(Number).filter(n=>n > 0).slice(0, 300); if(!ids.length) return 0;
+    try{ const { data, error } = await sb.rpc('record_comments_seen', { p_ids: ids }); if(error) throw error; return +data || 0; }catch(e){ console.warn('[한마디 읽음 저장 실패]', (e && e.message) || e); return -1; }
+  },
+  /** 2026-12-08 학교 관리 › 학생 상세: 이 학생에게 남긴 한마디(나·다른 교직원)와 읽었는지. 누르면 그 기록 창(거기서 고치기·지우기).
+   *  표가 없으면(050 전) 칸을 숨기고, 읽은 때 칸이 없으면(052 전) 읽음 표시 없이 목록만. isCur = 그사이 다른 학생으로 바뀌었는지 */
+  async stuLoad(sid, isCur){
+    const box = document.getElementById('schl-rc'); if(!box || !sid) return;
+    let r; try{ r = await sb.from('record_comments').select('*').eq('student_id', sid).order('id', { ascending:false }).limit(50); }catch(e){ r = { error: e }; }
+    if(!box.isConnected || (isCur && !isCur())) return;
+    if(r && r.error && this.missing(r.error)){ const sec = document.getElementById('schl-rc-sec'); if(sec) sec.remove(); return; }
+    if(!r || r.error){ box.innerHTML = '<p class="schl-warn">남긴 한마디를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
+    const L = (r.data || []).filter(c=>c.student_id === sid), E = s=>this.E(s), has = L.some(c=>'seen_at' in c), un = L.filter(c=>'seen_at' in c && !c.seen_at).length;
+    if(!L.length){ box.innerHTML = '<p class="schl-dim">아직 남긴 한마디가 없어요. 아래 연습 기록을 눌러 남길 수 있어요.</p>'; return; }
+    box.innerHTML = (has ? `<p class="schl-dim rc-stu-sum">${un ? `학생이 아직 안 읽은 한마디 <b>${un}개</b>` : '학생이 모두 읽었어요.'}</p>` : '')
+      + `<ul class="schl-recs rc-stu-list">${L.slice(0, 12).map(c=>`<li><button type="button" class="schl-link" data-rcrec="${E(c.record_id)}"><span>${E(formatDateShort(c.created_at))}</span><b>${E(String(c.body || '').replace(/\s+/g, ' ').slice(0, 60))}</b><small>${E(c.author_name || '학교 담당자')} · ${E(this.where(c))}</small><em class="rc-seen${c.seen_at ? ' on' : ''}">${'seen_at' in c ? (c.seen_at ? '읽음' : '안 읽음') : ''}</em></button></li>`).join('')}</ul>`
+      + (L.length > 12 ? `<p class="schl-dim">그 밖 ${L.length - 12}개는 연습 기록에서 볼 수 있어요.</p>` : '');
+    box.querySelectorAll('[data-rcrec]').forEach(b=>b.onclick = ()=>{ try{ School.openRecord(b.dataset.rcrec, sid); }catch(e){ console.warn('[한마디]', e); } });
+  },
   /** 학생 홈: 아직 안 본 한마디가 있으면 맨 위에 알림 한 줄 */
   homeHide(){ const el = document.getElementById('hz-rc'); if(el){ el.hidden = true; el.innerHTML = ''; } },
   async homeLoad(){
     const u = state.currentUser, my = (this._hseq = (this._hseq || 0) + 1);
     if(!u || u.isAdmin || (u.role || 'student') !== 'student'){ this.homeHide(); return; }
-    let r; try{ r = await sb.from('record_comments').select('id,record_id,student_id,author_name,answer_index,created_at').eq('student_id', u.id).order('id', { ascending:false }).limit(20); }catch(e){ r = { error: e }; }
+    let r; try{ r = await sb.from('record_comments').select('*').eq('student_id', u.id).order('id', { ascending:false }).limit(20); }catch(e){ r = { error: e }; }   // 2026-12-08 '*': 052 전에는 읽은 때(seen_at) 칸이 없음
     if(my !== this._hseq || !state.currentUser || state.currentUser.id !== u.id) return;
-    const seen = this.seen(), L = (r && !r.error && r.data || []).filter(c=>c.student_id === u.id && !seen.has(+c.id));
+    const seen = this.seen(), mine = (r && !r.error && r.data || []).filter(c=>c.student_id === u.id), L = mine.filter(c=>!seen.has(+c.id) && !c.seen_at);   // 2026-12-08 다른 기기에서 읽었으면(서버 읽은 때) 알리지 않음
+    { const lag = mine.filter(c=>'seen_at' in c && !c.seen_at && seen.has(+c.id)).map(c=>c.id); if(lag.length) this.seenServer(lag); }   // 이 기기에서 읽었는데 서버에 못 적은 것(052 전·끊김)을 다시 적음
     if(!L.length){ this.homeHide(); return; }
     let el = document.getElementById('hz-rc'); const home = document.getElementById('d3-home');
     if(!el){ if(!home) return; home.insertAdjacentHTML('afterbegin', '<section class="rc-home" id="hz-rc" hidden aria-label="선생님이 남긴 새 한마디"></section>'); el = document.getElementById('hz-rc'); }

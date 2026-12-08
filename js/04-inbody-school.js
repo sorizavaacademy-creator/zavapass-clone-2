@@ -536,6 +536,7 @@ const School = {
     { const hp = main.querySelector('.schl-dr-h p'); if(hp) hp.insertAdjacentHTML('beforebegin', '<small class="schl-kick">학생 상세 · 소속과 담당 범위에 맞는 정보만 보여요</small>'); }
     this.bindDrawer(main, p); window.scrollTo(0, 0); try{ main.querySelector('.schl-dr-close').focus({ preventScroll:true }); }catch(_){}
     this.loadNotes(p);
+    try{ RecordComments.stuLoad(p.id, ()=>this.sel === p.id); }catch(_){}   // 2026-12-08 학생에게 남긴 한마디·읽음 (js/05 끝, 표가 없으면 칸을 숨김)
     try{ SchoolGrowth.paintStu(p); }catch(e){ console.warn('[역량 변화]', e); }   // 2026-12-03 DEV-03
     this._esc = e=>{ if(e.key === 'Escape') this.backFromStudent(); }; document.addEventListener('keydown', this._esc);
   },
@@ -565,6 +566,7 @@ const School = {
           <div class="schl-docs">${p.docs.file_name ? `<button type="button" class="schl-btn ghost" data-doc="resume">자기소개서 · ${escapeHtml(p.docs.file_name)}</button>` : ''}${p.docs.cv_file_name ? `<button type="button" class="schl-btn ghost" data-doc="cv">이력서 · ${escapeHtml(p.docs.cv_file_name)}</button>` : ''}</div><pre class="schl-doc" id="schl-doc" hidden></pre>`
           : '<p class="schl-empty">올린 서류가 없거나, 학생이 교직원 공유를 켜지 않았어요.</p>'}</section>
         <section><h3>면접 준비</h3><p class="schl-dim">저장한 경험 ${p.expN}개 · 질문 미리 연습 ${p.prepN}개 완료</p></section>
+        <section id="schl-rc-sec"><h3>학생에게 남긴 한마디 <small>누르면 그 기록 · 학생이 읽었는지</small></h3><div id="schl-rc"><p class="schl-dim">불러오는 중…</p></div></section>
         <section><h3>상담 메모 <small>학생에게는 보이지 않아요</small></h3><div id="schl-notes"><p class="schl-dim">불러오는 중…</p></div>
           <div class="schl-note-add"><label class="sr" for="schl-note">상담 메모</label><textarea id="schl-note" maxlength="2000" rows="3" placeholder="예: 11/3 상담 — 지원 동기를 회사 사업과 연결하는 연습 필요. 다음 주 모의면접 1회 약속"></textarea><button type="button" class="schl-btn" data-noteadd="1">메모 남기기</button></div></section>
       </div>`;

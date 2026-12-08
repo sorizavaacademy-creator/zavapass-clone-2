@@ -3,6 +3,7 @@
 //   home   학생 홈: 새 한마디 알림 · 과제 카드(점수 기준·기관 이름) · 카드를 누르면 그 기관이 골라진 면접 준비 · 지난 기록 한마디
 //   debate 토론 연습: AI 없이 주제 → 말하기 → 예상 반론 → 다시 말하기 → 기본 점검 피드백 (토론·토의·발표)
 //   staff  교직원: 새 과제 양식의 점수 기준 칸 · 잘못된 값 막기 · 학생 기록 창의 한마디 칸(표 있음 흉내)
+//   comment-seen  (12-08) 한마디 읽음(052 흉내): 교직원 기록 창 '학생이 읽음 · 날짜'/'아직 안 읽음' · 학교 관리 학생 상세 목록 · 학생이 읽으면 읽음 함수를 부름(안 읽은 것만)
 //   comment-retry (12-08) 학생: 질문에 남긴 한마디의 '이 질문 다시 연습하기' → 그 질문 하나로 복습 면접 준비 화면 (꼬리질문·면접 전체엔 버튼 없음)
 //   comment-edit  (12-08) 교직원 한마디 고치기: 051 뒤 흉내(고친 때 칸 있음) · 고치기 → 글 칸 → 저장 → '고침' · 취소 · 051 전(칸 없음)엔 버튼 없음 · 학생 쪽 '고침'
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -135,6 +136,25 @@ if (ARGS[0] === 'comment-retry') {
   const fl = document.querySelector('#modal-flow.active, #modal-flow[open], .fl-wrap'); out.flowVisible = !!(fl && vis(fl)); out.flowText = fl ? fl.innerText.replace(/s+/g, ' ').slice(0, 300) : '';
   out.screen = (document.querySelector('.screen.active') || {}).id;
   if (!ARGS.includes('keep')) { try { StartFlow.close(); } catch (_) {} }
+}
+if (ARGS[0] === 'comment-seen') {
+  const sid = '00000000-0000-4000-8000-00000000f1f1', rows = who => [{ id: 41, record_id: 'rec-5', student_id: who, author_id: uid, author_name: '김교수', answer_index: 0, body: '결론을 먼저 말해 보세요.', created_at: ago(1), edited_at: null, seen_at: null },
+    { id: 42, record_id: 'rec-5', student_id: who, author_id: 'other', author_name: '박교수', answer_index: null, body: '전체적으로 차분했어요.', created_at: ago(2), edited_at: null, seen_at: ago(0) }];
+  T.interview_records = [{ user_id: sid }]; T.record_comments = rows(sid);
+  const h1 = document.createElement('div'); h1.style.cssText = 'position:fixed;inset:60px;z-index:9999;overflow:auto;background:#fff;padding:20px;max-width:720px'; document.body.appendChild(h1);
+  await RecordComments.mountStaff(h1, 'rec-5', [0]); const tags = [...h1.querySelectorAll('.rc-seen')];
+  out.staff = tags.map(t => ({ text: t.innerText, vis: vis(t), bg: getComputedStyle(t).backgroundColor, color: getComputedStyle(t).color })); h1.remove();
+  // 학교 관리 › 학생 상세의 한마디 칸 (같은 자리 이름으로 흉내)
+  const h2 = document.createElement('div'); h2.className = 'schl-dr-body'; h2.style.cssText = 'position:fixed;inset:60px;z-index:9999;overflow:auto;background:#fff;padding:20px;max-width:720px';
+  h2.innerHTML = '<section id="schl-rc-sec"><h3>학생에게 남긴 한마디</h3><div id="schl-rc"><p class="schl-dim">불러오는 중…</p></div></section>'; document.body.appendChild(h2);
+  await RecordComments.stuLoad(sid, () => true); const li = h2.querySelector('.rc-stu-list li .schl-link');
+  out.school = { sum: (h2.querySelector('.rc-stu-sum') || {}).innerText, items: h2.querySelectorAll('.rc-stu-list li').length, row: li ? li.innerText.replace(/s+/g, ' ') : null, rowH: li ? Math.round(li.getBoundingClientRect().height) : 0, cols: li ? getComputedStyle(li).gridTemplateColumns : '' };
+  if (!ARGS.includes('keep')) h2.remove();
+  // 학생이 읽음 → 읽음 함수
+  const got = []; R.record_comments_seen = a => { got.push(a.p_ids); return a.p_ids.length; };
+  T.record_comments = rows(uid); const h3 = document.createElement('div'); document.body.appendChild(h3);
+  await RecordComments.mountStudent(h3, 'rec-5'); await sleep(300);
+  out.student = { rpc: got, seenTags: h3.querySelectorAll('.rc-seen').length, items: h3.querySelectorAll('.rc-item').length }; h3.remove(); delete R.record_comments_seen;
 }
 out.sent = sent.map(x => x.join(':')).filter((x, i, a) => a.indexOf(x) === i);
 return out;

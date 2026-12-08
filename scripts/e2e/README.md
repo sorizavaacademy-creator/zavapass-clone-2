@@ -15,7 +15,7 @@
 | `fake_login.js` | 서버가 막혀 있는지 먼저 확인한 뒤(안 막혀 있으면 멈춤) 가짜 학생·교직원·학과 담당으로 홈을 엶 |
 | `login.js` | (12-08) **시험 계정으로 실제 로그인**. `E2E_ONLINE=1`로 띄운 브라우저에서만 씀. `@test.invalid` 계정이 아니거나 클론2가 아니면 멈춤 |
 | `check_stage2_live.js` | (12-08) 시험 계정으로 실제 확인: 교직원 과제 내기(`staff-task`) · 한마디 남기기(`comment <학생 이름> <질문 번호|all> <글>`) · 지우기(`comment-del`) · 학생 홈·기록(`student`) |
-| `check_dev04_stage2.js` | 12-08 확인: 학생 홈(한마디 알림·과제 카드·기관 미리 고르기)·토론 기본 점검·교직원(점수 기준 칸·한마디 칸)·한마디 고치기(`comment-edit`)·학생 이 질문 다시 연습(`comment-retry`) — 끝에 `keep`을 붙이면 화면에 남김. 표·함수 결과는 화면 안에서만 흉내 |
+| `check_dev04_stage2.js` | 12-08 확인: 학생 홈(한마디 알림·과제 카드·기관 미리 고르기)·토론 기본 점검·교직원(점수 기준 칸·한마디 칸)·한마디 고치기(`comment-edit`)·학생 이 질문 다시 연습(`comment-retry`)·한마디 읽음(`comment-seen`) — 끝에 `keep`을 붙이면 화면에 남김. 표·함수 결과는 화면 안에서만 흉내 |
 
 ## 쓰는 법 (Git Bash)
 
@@ -24,7 +24,7 @@ N=/c/Users/user/AppData/Local/Programs/cursor/Cursor.exe     # Node가 없으면
 ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/serve.js . 5500 &        # 1) 앱 서버 (이미 떠 있으면 건너뜀)
 bash scripts/e2e/launch.sh chrome 9341                         # 2) 서버 막은 크롬 (엣지는 edge)
 ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/cdp.js 9341 scripts/e2e/fake_login.js 2000 -- student   # 3) 가짜 학생 (staff·dept)
-ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/cdp.js 9341 scripts/e2e/check_dev04_stage2.js 1500 -- home   # 4) 확인 (home·debate·staff·comment-edit·comment-retry)
+ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/cdp.js 9341 scripts/e2e/check_dev04_stage2.js 1500 -- home   # 4) 확인 (home·debate·staff·comment-edit·comment-retry·comment-seen)
 ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/cdp.js 9341 -e "return document.title" 300            # 한 줄 실행도 됨
 ```
 
