@@ -57,7 +57,7 @@ function mk(o = {}) {
 
   console.log('[3] 장치 점검에서 부름');
   { const dev = fnSrc('  devOpen(){ const s = this.s;');
-    ok(/state\.camPref !== false[^\n]*FaceCoach\.warm\(\)/.test(dev), '카메라를 쓰는 경우에만 미리 돌림 (카메라 끔 → 받지도 않음)');
+    ok(/\bs\.cam !== false[^\n]*this\.s\.cam !== false\) FaceCoach\.warm\(\)/.test(dev), '카메라를 쓰는 경우에만 미리 돌림 (카메라 끔 → 받지도 않음)');   // 2026-12-08 이 면접에서 고른 카메라(s.cam)로 판단 (자세한 것은 test_cam_pref.js)
     ok(/setTimeout\([^\n]*this\.s\.step === 3[^\n]*FaceCoach\.warm\(\)[^\n]*, 1500\)/.test(dev), '화면이 먼저 그려진 뒤(1.5초) · 그사이 다른 단계로 갔으면 하지 않음');
     ok(/try\{[^\n]*FaceCoach\.warm/.test(dev), '여기서 오류가 나도 장치 점검 화면은 그대로 열림'); }
 

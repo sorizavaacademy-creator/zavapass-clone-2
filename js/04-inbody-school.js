@@ -928,6 +928,11 @@ const StartFlow = {
   ini(x){ return x.a || x.n.slice(0,1); },
   exps:[],      // 학생이 직접 입력한 경험 {id,type,text} — 학교 데이터 미연동이라 이 창을 쓰는 동안만 보관 (DB 저장은 다음 단계)
   s:null,
+  // 2026-12-08 '카메라 사용'을 끄고 면접하면 새로고침·다음 접속 때 다시 켜져 있던 것: 학생이 직접 끈 것만 이 기기에 계정별로 기억 (학교 컴퓨터는 여럿이 써서 계정마다 따로)
+  //   카메라를 못 찾아 꺼진 것·권한이 없어 꺼진 것은 기억하지 않음. 기기에 쓸 수 없으면 예전처럼 켜짐
+  camKey(){ return 'zp_cam_off:' + ((state.currentUser && state.currentUser.id) || ''); },
+  camOff(){ try{ return !!(state.currentUser && state.currentUser.id) && localStorage.getItem(this.camKey()) === '1'; }catch(_){ return false; } },
+  camSave(on){ try{ if(!(state.currentUser && state.currentUser.id)) return; if(on) localStorage.removeItem(this.camKey()); else localStorage.setItem(this.camKey(), '1'); }catch(_){} },
   field(id){ return FIELDS.find(f=>f.id===id) || FIELDS[0]; },
   /** mode: 'practice'|'real'|null, kind: 'major'|'job'|null (홈의 목적 카드에서 열면 목적을 고른 채 '맞춤 준비'부터) */
   open(mode, kind){
@@ -937,7 +942,7 @@ const StartFlow = {
     const f = this.field(state.dashField); const first = !((state.historyRecords || []).length);
     const prev = this.s || {};
     this.s = { step: kind ? 1 : 0, kind: kind || null, mode: mode || null, count:2, people:['hr','lead'], spk:0, diff: first ? '하' : '중', showSet:false, fromKind: !!kind, sub:'', openMy:false,
-      qcount: prev.qcount || (+(((document.querySelector('#chip-count .chip.sel') || {}).dataset || {}).val) || 5), cap: !!prev.cap, pip: !!prev.pip, rec: prev.rec !== false, cam: prev.cam !== false, typed:false, expText: prev.expText || '', expId: prev.expId || '',
+      qcount: prev.qcount || (+(((document.querySelector('#chip-count .chip.sel') || {}).dataset || {}).val) || 5), cap: !!prev.cap, pip: !!prev.pip, rec: prev.rec !== false, cam: prev.cam != null ? prev.cam !== false : !this.camOff(), typed:false, expText: prev.expText || '', expId: prev.expId || '',
       major:{ dept:'', grade:'' }, use: (prev.use || this.exps.map(e=>e.id)),   // 2026-11-26a 전공·학년은 면접을 시작할 때마다 빈칸 (학생이 직접 입력)
       job:{ field:f.id, company:'', companyId:'', role:'', post:'', jobcat:'', jobPicked:false, eng: !!(prev.job && prev.job.eng) } };
     document.getElementById('modal-flow').classList.add('active'); this.render();
@@ -1460,8 +1465,9 @@ const StartFlow = {
   devOpen(){ const s = this.s;
     // 2026-12-02 표정·시선 분석 엔진(약 10MB)을 장치 점검 화면에서 미리 준비 — 처음 쓰는 기기에서 면접 첫 질문 때 화면이 2~5초 멈추던 것(받기·준비가 면접관 영상·목소리와 겹침)
     //   받은 뒤 한 번 미리 돌려(warm) 첫 분석 때 그래픽 준비로 1~2초 멈추는 것도 이 화면에서 끝냄
-    try{ if(state.camPref !== false && typeof FaceCoach !== 'undefined' && !FaceCoach._warmed && !FaceCoach.failed) setTimeout(()=>{ try{ if(this.s && this.s.step === 3) FaceCoach.warm(); }catch(_){} }, 1500); }catch(_){}
+    try{ if(s.cam !== false && typeof FaceCoach !== 'undefined' && !FaceCoach._warmed && !FaceCoach.failed) setTimeout(()=>{ try{ if(this.s && this.s.step === 3 && this.s.cam !== false) FaceCoach.warm(); }catch(_){} }, 1500); }catch(_){}   // 2026-12-08 이 면접에서 고른 카메라(s.cam)로 판단 — 예전 state.camPref는 아직 앞 면접 값이라 카메라를 꺼 둔 학생도 분석을 미리 준비했음
     if(!state.flEmbed){ const { fid } = this.prepare(); state.flEmbed = true; this._mic = ''; this._devKey = ''; this._camN = undefined;
+      if(s.cam === false){ const sw = document.getElementById('switch-cam'); if(sw){ sw.checked = false; try{ onSetupCamToggle(false); }catch(_){} } }   // 2026-12-08 카메라를 끈 채 들어오면 준비 창을 열기 전에 꺼 둠 (열면서 카메라가 잠깐 켜졌다 꺼지지 않게)
       if(s.review){ state.reviewOverride = s.review.list.map(x=>Object.assign({}, x)); state.reviewLabel = s.review.label; }   // openSetup('review')가 이 목록을 씀 (이전·다음으로 오가도 같은 질문)
       try{ openSetup(fid); }catch(e){ console.warn('[장치 점검 열기]', e); }
       clearTimeout(this._devT); this._devT = setTimeout(()=>{ const m = document.getElementById('modal-setup');
@@ -1477,7 +1483,8 @@ const StartFlow = {
       const sw = sel('switch-cam'); if(sw && sw.checked !== !!s.cam){ sw.checked = !!s.cam; try{ onSetupCamToggle(!!s.cam); }catch(_){} } }
     Object.entries(this._dev).forEach(([k, d])=>{ const slot = body.querySelector(`[data-slot="${k}"]`); if(d && slot){ slot.innerHTML = ''; slot.appendChild(d.el); } });
     const cam = document.getElementById('fl-ck-cam'), rec = document.getElementById('fl-ck-rec');
-    if(cam) cam.onchange = ()=>{ s.cam = cam.checked; const sw = document.getElementById('switch-cam'); if(sw){ sw.checked = s.cam; try{ onSetupCamToggle(s.cam); }catch(_){} } };
+    if(cam) cam.onchange = ()=>{ s.cam = cam.checked; this.camSave(s.cam); const sw = document.getElementById('switch-cam'); if(sw){ sw.checked = s.cam; try{ onSetupCamToggle(s.cam); }catch(_){} }
+      try{ if(s.cam && typeof FaceCoach !== 'undefined' && !FaceCoach._warmed && !FaceCoach.failed) setTimeout(()=>{ try{ if(this.s && this.s.step === 3 && this.s.cam) FaceCoach.warm(); }catch(_){} }, 1500); }catch(_){} };   // 2026-12-08 꺼 둔 카메라를 장치 점검에서 다시 켜면 분석 미리 준비도 (예전처럼 켜 둔 때와 같게)
     if(rec) rec.onchange = ()=>{ s.rec = rec.checked; };
     { const ty = document.getElementById('fl-ck-typed'); if(ty) ty.onchange = ()=>{ s.typed = ty.checked; this._devKey = ''; this.devCheck(); try{ Activity.log('flow_typed', { on: !!s.typed }); }catch(_){} }; }   // 2026-11-17 처음부터 글로 답하기
     const ds = document.getElementById('fl-devsel-b'); if(ds) ds.onclick = ()=>{ s.devSel = !s.devSel; ds.setAttribute('aria-expanded', String(s.devSel)); document.getElementById('fl-devsel').hidden = !s.devSel; };

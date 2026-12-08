@@ -109,6 +109,7 @@ function syncCamMicUI(){
   if(wave) wave.classList.toggle('muted', !state.micOn);
 }
 async function startCamera(){
+  if(state.camOn === false) return;   // 2026-12-08 카메라를 끄고 들어온 면접도 시작할 때 카메라를 한 번 켰다가(불이 잠깐 켜짐) 바로 껐던 것 — 끈 채면 아예 켜지 않음 (켜기 버튼은 camOn을 먼저 켜고 부름)
   const video = document.getElementById('cam-video');
   const icon = document.getElementById('cam-fallback-icon');
   const label = document.getElementById('cam-preview-label');
