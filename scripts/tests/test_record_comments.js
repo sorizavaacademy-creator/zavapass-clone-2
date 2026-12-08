@@ -178,5 +178,27 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     ok(h("try{ if(state.histView && state.histView.id && typeof RecordComments !== 'undefined') RecordComments.mountStudent(box, state.histView.id); }catch(_){}"), '지난 결과 화면(js/09): 저장된 기록일 때만 · try로');
     ok(APP.indexOf('const RecordComments = {') > APP.indexOf('async function openRecordDetailOld('), 'js/05 끝에 둠 (읽히는 즉시 부르지 않음)');
   }
+
+  console.log('[7] 홈에서 한마디 알림이 맨 위 (2026-12-08 사용자 요청 — 늦게 그려진 과제 카드가 알림 위로 올라가던 것)');
+  { // 순서를 기억하는 작은 홈: afterbegin(홈 맨 앞) · afterend(그 요소 바로 뒤)
+    const mkHome = () => { const home = { kids: [] };
+      const node = id => ({ id, hidden: false, innerHTML: '', parentNode: home, _ctl: {}, querySelector: () => null,
+        insertAdjacentHTML(where, h) { if (where !== 'afterend') throw new Error('where ' + where); const n = node((h.match(/id="([^"]+)"/) || [])[1]); home.kids.splice(home.kids.indexOf(this) + 1, 0, n); } });
+      home.insertAdjacentHTML = (where, h) => { if (where !== 'afterbegin') throw new Error('where ' + where); home.kids.unshift(node((h.match(/id="([^"]+)"/) || [])[1])); };
+      home.kids.push(node('hz-hero'));   // 원래 있던 홈 첫 칸
+      return home; };
+    const run = async first => { const home = mkHome();
+      const ctx = vm.createContext({ Promise, console, Set, JSON, Object, Array, String, Number, Proxy, setTimeout,
+        state: { currentUser: { id: 'stu1', role: 'student' } }, localStorage: { getItem: () => null, setItem() {} },
+        sb: fakeSb(() => ({ data: [cm()], error: null })), formatDateShort: s => s, openRecordDetail() {},
+        document: { getElementById: id => id === 'd3-home' ? home : home.kids.find(k => k.id === id) || null } });
+      vm.runInContext([fnSrc('function escapeHtml(s)'), obj('RecordComments'), obj('HomeTasks'), 'this.RecordComments = RecordComments; this.HomeTasks = HomeTasks;'].join('\n'), ctx);
+      if (first === 'rc') { await ctx.RecordComments.homeLoad(); ctx.HomeTasks.slot(); } else { ctx.HomeTasks.slot(); await ctx.RecordComments.homeLoad(); }
+      return home.kids.map(k => k.id).join(','); };
+    ok(await run('rc') === 'hz-rc,hz-tasks,hz-hero', '알림이 먼저 그려져도: 알림 → 과제 카드 → 원래 홈');
+    ok(await run('tasks') === 'hz-rc,hz-tasks,hz-hero', '과제 카드가 먼저 그려져도: 알림 → 과제 카드 → 원래 홈');
+    const home = mkHome(), ctx = vm.createContext({ document: { getElementById: id => id === 'd3-home' ? home : home.kids.find(k => k.id === id) || null }, escapeHtml: s => s, String });
+    vm.runInContext(obj('HomeTasks') + '\nthis.HomeTasks = HomeTasks;', ctx); ctx.HomeTasks.slot(); ok(home.kids.map(k => k.id).join() === 'hz-tasks,hz-hero', '알림이 없으면 과제 카드는 예전처럼 맨 위');
+  }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });

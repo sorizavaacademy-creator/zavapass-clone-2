@@ -405,7 +405,8 @@ const HomeTasks = {
   E(s){ return escapeHtml(s == null ? '' : String(s)); },
   isStudent(){ const u = state.currentUser; return !!u && !u.isAdmin && (u.role || 'student') === 'student'; },
   slot(){ let el = document.getElementById('hz-tasks'); if(el) return el; const home = document.getElementById('d3-home'); if(!home) return null;
-    home.insertAdjacentHTML('afterbegin', '<section class="hzt" id="hz-tasks" hidden aria-label="학교에서 낸 연습 과제"></section>'); return document.getElementById('hz-tasks'); },
+    const rc = document.getElementById('hz-rc'), at = rc && rc.parentNode === home ? rc : null;   // 2026-12-08 선생님 한마디 알림(js/05 RecordComments)이 먼저 있으면 그 아래로 — 늦게 그려진 과제 카드가 알림 위로 올라가던 것 (사용자 요청: 한마디 알림 맨 위)
+    (at || home).insertAdjacentHTML(at ? 'afterend' : 'afterbegin', '<section class="hzt" id="hz-tasks" hidden aria-label="학교에서 낸 연습 과제"></section>'); return document.getElementById('hz-tasks'); },
   hide(){ const el = document.getElementById('hz-tasks'); if(el){ el.hidden = true; el.innerHTML = ''; } },
   async load(){
     const my = ++this.seq;
