@@ -9,6 +9,7 @@
 //  [8] 2026-12-08 한마디 고치기(051): 051 전엔 버튼 없음 · 내 것만 · 취소 · 빈 글·안 바뀜은 안 보냄 · 권한 없음·0행·끊김·던짐 → 고친 글 그대로 · 두 번 누름 · 글만 보냄 · 창 닫힘 · 학생은 "고침"만
 //  [10] 2026-12-08 한마디 읽음(052): 교직원 기록 창 '읽음/아직 안 읽음' · 학생이 읽으면 서버 표시(안 읽은 것만, 실패해도 멈추지 않음) · 다른 기기에서 읽었으면 알림 없음 · 못 적은 것 다시 적기 · 학교 관리 학생 상세 목록
 //  [11] 2026-12-08 이용 보고서 '교직원 피드백' 절: 기간 숫자(남긴 한마디·받은 학생·읽음·받은 뒤 다시 연습·점수) · 학교 관리에 보이는 학생만 · 표 없음이면 절 없음 · 못 읽음·일부만 · 늦은 결과 버림 · 엑셀 줄
+//  [12] 2026-12-08 한마디 틀(자주 쓰는 문장): 교직원 쓰는 칸에만 · 커서 자리에 띄어 넣기 · 안 눌렀으면 끝에 · 같은 문장 두 번 안 넣음 · 500자 넘으면 알림 · 서버에 안 보냄 · 펼친 채 다시 그림 · HTML 글자로
 //  [9] 2026-12-08 한마디에서 이 질문 다시 연습: 질문에 남긴 것만(꼬리질문 빼고) · 그 질문 하나로 복습 면접 · 질문 글 못 읽으면 버튼만 없음 · 교직원 화면엔 없음
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
@@ -429,6 +430,44 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     const away = mkR(() => ({ data: [], error: null }), { view: 'sch-tasks' }); await load(away); ok(away.out.renders === 0, '다른 화면으로 옮겼으면 다시 그리지 않음');
     const h = s => APP.includes(s);
     ok(h("      ${(()=>{ try{ return RecordComments.rpSec(P); }catch(e){ console.warn('[교직원 피드백]', e); return ''; } })()}") && h("    try{ RecordComments.csvRows(P).forEach(r=>rows.push(r)); }catch(e){ console.warn('[교직원 피드백]', e); }") && APP.indexOf('RecordComments.rpSec(P)') > APP.indexOf('SchoolTasks.rpSec(P)'), '보고서(js/04): 연습 과제 절 다음에 try로 한 줄 · 엑셀도 한 줄');
+  }
+  console.log('[12] 한마디 틀 (2026-12-08 사용자 요청 3번)');
+  { const c = mk(), R = c.RecordComments, host = el();
+    R.paintStaff(host, 'r1', 'stu1', [cm()], ['0', '1']);
+    const h = host.innerHTML, n = (h.match(/data-rctpl="/g) || []).length;
+    ok(n === R.TPL.length && n >= 6, `교직원 쓰는 칸에 문장 버튼 ${n}개`);
+    ok(h.indexOf('class="rc-tpl"') > -1 && h.indexOf('class="rc-tpl"') < h.indexOf('<textarea data-rcbody'), '글 칸 바로 위에, 접힌 채로');
+    ok(!/<details class="rc-tpl" open>/.test(h), '처음엔 접혀 있음');
+    ok(/잘한 점/.test(h) && /고칠 점/.test(h), '잘한 점·고칠 점으로 나눔');
+    ok(R.TPL.every(t => t[2].length <= 60 && ['good', 'fix'].includes(t[0])), '문장은 짧게 (60자 안)');
+    host._tpl = true; R.paintStaff(host, 'r1', 'stu1', [cm()], ['0', '1']);
+    ok(/<details class="rc-tpl" open>/.test(host.innerHTML), '펼쳐 둔 채 다시 그려도(남기기·지우기 뒤) 펼친 채로');
+    const stu = el(); c.state.currentUser = { id: 'stu1', role: 'student' }; c.sb.calls.length = 0;
+    const sc = mk({ user: { id: 'stu1', role: 'student' }, sb: () => ({ data: [cm()], error: null }) }), sh = el(); sh.isConnected = true;
+    await sc.RecordComments.mountStudent(sh, 'r1'); await tick(); await tick();
+    ok(!/data-rctpl/.test(sh.innerHTML + sh.children.map(x => x.innerHTML || '').join('')), '학생 화면엔 없음');
+  }
+  { const c = mk(), R = c.RecordComments;
+    const ta = { value: '', selectionStart: 0, selectionEnd: 0, dataset: {}, focus() { this.f = true; }, setSelectionRange(a, b) { this.sel = [a, b]; } };
+    const box = { querySelector: s => s === '[data-rcbody]' ? ta : null };
+    ok(R.tplIns(box, 3) === true && ta.value === R.TPL[3][2] && ta.f && ta.sel[0] === ta.value.length, '빈 칸: 문장만 · 커서는 문장 끝');
+    ta.value = '좋았어요.'; ta.selectionStart = ta.selectionEnd = 0;
+    R.tplIns(box, 4); ok(ta.value === '좋았어요. ' + R.TPL[4][2], '글 칸을 한 번도 안 눌렀으면 끝에 띄어 넣음 (커서 0이어도)');
+    ta.dataset.rcused = '1'; ta.value = '앞말뒷말'; ta.selectionStart = ta.selectionEnd = 2;
+    R.tplIns(box, 0); ok(ta.value === '앞말 ' + R.TPL[0][2] + ' 뒷말' && ta.sel[0] === ('앞말 ' + R.TPL[0][2] + ' ').length, '눌렀던 칸: 커서 자리에, 앞뒤 띄어 넣기');
+    ta.value = '앞말 가운데 뒷말'; ta.selectionStart = 3; ta.selectionEnd = 6;
+    R.tplIns(box, 1); ok(ta.value === '앞말 ' + R.TPL[1][2] + ' 뒷말', '골라 둔 글은 문장으로 바꿈 (띄어쓰기 겹치지 않음)');
+    const before = ta.value; ok(R.tplIns(box, 1) === false && ta.value === before, '이미 들어 있는 문장은 또 넣지 않음');
+    ta.value = 'ㄱ'.repeat(490); ta.selectionStart = ta.selectionEnd = 490; const t0 = c.out.toasts.length;
+    ok(R.tplIns(box, 2) === false && ta.value.length === 490 && c.out.toasts.length === t0 + 1 && /500자/.test(c.out.toasts[t0]), '500자를 넘으면 넣지 않고 알림');
+    ok(R.tplIns(box, 99) === false && R.tplIns(null, 0) === false && R.tplIns({ querySelector: () => null }, 0) === false, '없는 문장·칸이면 아무것도 안 함 (멈추지 않음)');
+    const bare = { value: '' }; ok(R.tplIns({ querySelector: () => bare }, 5) === true && bare.value === R.TPL[5][2], 'focus·선택 자리를 못 쓰는 칸이어도 넣음');
+    ok(c.sb.calls.length === 0, '문장을 넣기만 해서는 서버에 아무것도 안 보냄 (한마디 남기기를 눌러야)');
+  }
+  { const c = mk(), R = c.RecordComments; R.TPL = [['good', '<i>', '<b>굵게</b> & "따옴표"']];
+    const h = R.tplHtml(false); ok(!/<b>굵게/.test(h) && /&lt;b&gt;굵게/.test(h) && !/title="<i>"/.test(h), '문장·제목에 HTML이 섞여도 글자로');
+  }
+  { ok(APP.includes("(()=>{ try{ return this.tplHtml(box._tpl); }catch(_){ return ''; } })()"), '쓰는 칸: try로 감쌈 (틀이 깨져도 한마디는 쓸 수 있음)');
   }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });

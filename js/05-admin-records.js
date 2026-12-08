@@ -1194,6 +1194,19 @@ const RecordComments = {
     const meta = `<b>${E(c.author_name || '학교 담당자')}</b><span>${E(this.where(c))} · ${E(formatDateShort(c.created_at))}${c.edited_at ? ' · 고침' : ''}</span>${seen}`;
     if(ed && canEd) return `<li class="rc-item rc-editing"><div class="rc-meta">${meta}</div><textarea data-rcebody="${E(c.id)}" maxlength="500" rows="3" aria-label="한마디 고치기">${E(ed.body)}</textarea>${ed.msg ? `<p class="rc-warn" role="alert">${E(ed.msg)}</p>` : ''}<div class="rc-acts"><button type="button" class="btn" data-rccancel>취소</button><button type="button" class="btn btn-solid" data-rcsave="${E(c.id)}">고친 내용 저장</button></div></li>`;
     return `<li class="rc-item"><div class="rc-meta">${meta}${canEd ? `<button type="button" class="rc-del" data-rcedit="${E(c.id)}">고치기</button>` : ''}${mine ? `<button type="button" class="rc-del" data-rcdel="${E(c.id)}">지우기</button>` : ''}</div><p>${E(c.body)}</p>${rq ? `<div class="rc-acts rc-retry-row"><button type="button" class="btn rc-retry" data-rcretry="${E(c.answer_index)}">이 질문 다시 연습하기</button></div>` : ''}</li>`; },
+  /** 2026-12-08 한마디 틀: 역량 7가지(SchoolGrowth.TIP)에 맞춘 자주 쓰는 문장. 누르면 쓰던 글의 커서 자리에 넣음 — 학생에게 보내는 것은 '한마디 남기기'를 눌렀을 때만 */
+  TPL:[['good', '내용', '질문이 묻는 것에 바로 답한 점이 좋았어요.'], ['good', '구체성', '경험을 숫자와 본인 역할로 구체적으로 말한 점이 좋았어요.'], ['good', '전달력', '또렷한 목소리와 알맞은 빠르기로 잘 전달했어요.'],
+    ['fix', '구조', '결론을 먼저 말하고 이유와 사례로 이어 보세요.'], ['fix', '구체성', '경험을 말할 때 숫자·기간·본인 역할을 넣어 보세요.'], ['fix', '내용', '질문이 묻는 것에 먼저 답해 보세요.'],
+    ['fix', '분량', '답 길이를 1분 안팎으로 맞춰 보세요.'], ['fix', '태도·언어', '"음", "그" 같은 군말을 줄여 보세요.'], ['fix', '표정·시선', '답할 때 카메라를 보고 말해 보세요.']],
+  tplHtml(open){ const E = s=>this.E(s), b = k=>this.TPL.map((t, i)=>t[0] === k ? `<button type="button" class="rc-tpl-b" data-rctpl="${i}" title="${E(t[1])}">${E(t[2])}</button>` : '').join('');
+    return `<details class="rc-tpl"${open ? ' open' : ''}><summary>자주 쓰는 문장 <small>눌러서 넣고 고쳐 써요</small></summary><div class="rc-tpl-g"><b>잘한 점</b>${b('good')}</div><div class="rc-tpl-g"><b>고칠 점</b>${b('fix')}</div></details>`; },
+  /** 커서 자리에 넣음(사이 띄어 씀) · 이미 들어 있으면 또 넣지 않음 · 500자를 넘으면 넣지 않고 알림 */
+  tplIns(box, i){ const t = this.TPL[i], ta = box && box.querySelector('[data-rcbody]'); if(!t || !ta) return false;
+    const v = ta.value || '', p = t[2]; if(v.includes(p)){ try{ ta.focus(); }catch(_){} return false; }
+    const used = ta.dataset && ta.dataset.rcused === '1', s = used && typeof ta.selectionStart === 'number' ? ta.selectionStart : v.length, e = used && typeof ta.selectionEnd === 'number' ? ta.selectionEnd : s;   // 글 칸을 한 번도 안 눌렀으면 끝에
+    const a = v.slice(0, s), z = v.slice(e), ins = (a && !/\s$/.test(a) ? ' ' : '') + p + (z && !/^\s/.test(z) ? ' ' : ''), nv = a + ins + z;
+    if(nv.length > 500){ try{ showToast('한마디는 500자까지 쓸 수 있어요.'); }catch(_){} return false; }
+    ta.value = nv; const c = (a + ins).length; try{ ta.focus(); ta.setSelectionRange(c, c); }catch(_){} return true; },
   keep(box){ const ta = box.querySelector('[data-rcbody]'), qe = box.querySelector('[data-rcq]'); return ta && ta.value ? { body: ta.value, q: qe ? qe.value : '' } : null; },   // 2026-12-08 다시 그릴 때 새로 쓰던 한마디를 잃지 않게
   /** 교직원이 보는 학생 기록 창: 목록 + 쓰는 칸. qs = 질문 번호(question_index) 목록 */
   async mountStaff(host, rid, qs){
@@ -1212,9 +1225,11 @@ const RecordComments = {
     box.innerHTML = `<h4 class="rc-h">학생에게 한마디 <small>학생도 이 기록에서 봐요</small></h4>`
       + (L.length ? `<ul class="rc-list">${L.map(c=>this.item(c, c.author_id === me, box._edit && String(box._edit.id) === String(c.id) ? box._edit : null, '', true)).join('')}</ul>` : '<p class="rc-empty">아직 남긴 한마디가 없어요.</p>')
       + `<div class="rc-form"><label class="rc-lbl"><span>어디에</span><select data-rcq><option value="">면접 전체</option>${qs.map(i=>`<option value="${E(i)}"${draft && String(draft.q) === String(i) ? ' selected' : ''}>Q${+i + 1} 답변</option>`).join('')}</select></label>`
+      + (()=>{ try{ return this.tplHtml(box._tpl); }catch(_){ return ''; } })()   // 2026-12-08 한마디 틀: 눌러서 넣는 자주 쓰는 문장 (사용자 "3번 진행해")
       + `<textarea data-rcbody maxlength="500" rows="3" placeholder="예: 두 번째 답에서 경험을 숫자로 말한 점이 좋았어요. 결론을 먼저 말해 보세요.">${E(draft ? draft.body : '')}</textarea>`
       + (msg ? `<p class="rc-warn" role="alert">${E(msg)}</p>` : '') + `<div class="rc-acts"><button type="button" class="btn btn-solid" data-rcadd>한마디 남기기</button></div></div>`;
     const add = box.querySelector('[data-rcadd]'); if(add) add.onclick = ()=>this.add(box, rid, sid, L, qs);
+    try{ const tp = box.querySelector('.rc-tpl'); if(tp) tp.addEventListener('toggle', ()=>{ box._tpl = tp.open; }); box.querySelectorAll('[data-rctpl]').forEach(b=>b.onclick = ()=>this.tplIns(box, +b.dataset.rctpl)); const ta = box.querySelector('[data-rcbody]'); if(ta) ta.addEventListener('focus', ()=>{ ta.dataset.rcused = '1'; }); }catch(_){}   // 2026-12-08 한마디 틀 (다시 그려도 펼친 채로)
     box.querySelectorAll('[data-rcdel]').forEach(b=>b.onclick = ()=>this.del(box, rid, sid, L, qs, b.dataset.rcdel));
     box.querySelectorAll('[data-rcedit]').forEach(b=>b.onclick = ()=>{ if(box._busy) return; const c = L.find(x=>String(x.id) === String(b.dataset.rcedit)); if(!c) return;   // 2026-12-08 한마디 고치기
       const dr = this.keep(box); box._edit = { id: c.id, body: c.body || '' }; this.paintStaff(box, rid, sid, L, qs, null, dr); const t = box.querySelector('[data-rcebody]'); if(t){ try{ t.focus(); }catch(_){} } });

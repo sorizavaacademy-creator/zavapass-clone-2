@@ -6,6 +6,7 @@
 //   comment-report (12-08) 이용 보고서 '교직원 피드백' 절: 학교 관리 자료·한마디를 흉내 내 진짜 rpPeriod·rpDelta로 그림 → 보고서 모양에 넣어 봄 · 엑셀 줄
 //   comment-seen  (12-08) 한마디 읽음(052 흉내): 교직원 기록 창 '학생이 읽음 · 날짜'/'아직 안 읽음' · 학교 관리 학생 상세 목록 · 학생이 읽으면 읽음 함수를 부름(안 읽은 것만)
 //   comment-retry (12-08) 학생: 질문에 남긴 한마디의 '이 질문 다시 연습하기' → 그 질문 하나로 복습 면접 준비 화면 (꼬리질문·면접 전체엔 버튼 없음)
+//   comment-tpl   (12-08) 한마디 틀: 교직원 쓰는 칸의 '자주 쓰는 문장' 펼치기 → 문장 누르기(끝에·커서 자리·같은 문장 두 번 안 넣음) → 남기기 뒤에도 펼친 채 · 서버엔 남기기 1번만
 //   school-help   (12-08) 학교 관리 › 현황 '다음 상담에 참고'에 더한 사유(점수 떨어짐·과제 0회·한마디 안 읽음): 학교 관리 자료를 흉내 내 진짜 School.load → 현황 → 학생 목록 칩
 //   comment-edit  (12-08) 교직원 한마디 고치기: 051 뒤 흉내(고친 때 칸 있음) · 고치기 → 글 칸 → 저장 → '고침' · 취소 · 051 전(칸 없음)엔 버튼 없음 · 학생 쪽 '고침'
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -174,6 +175,26 @@ if (ARGS[0] === 'comment-report') {
     out.csv = RecordComments.csvRows(P).filter(r => r.length).slice(0, 6).map(r => r.join(','));
     if (!ARGS.includes('keep')) host.remove();
   } finally { School.d = keep.d; School.view = keep.view; School.sel = keep.sel; School.render = keep.render; state.adminView = keep.av; RecordComments._rp = null; }
+}
+if (ARGS[0] === 'comment-tpl') {
+  const sid = '00000000-0000-4000-8000-00000000f1f1';
+  T.interview_records = [{ user_id: sid }];
+  T.record_comments = [{ id: 7, record_id: 'rec-1', student_id: sid, author_id: uid, author_name: state.currentUser.name, answer_index: null, body: '전체적으로 차분했어요.', created_at: ago(1), edited_at: null, seen_at: null }];
+  const h = document.createElement('div'); h.style.cssText = 'position:fixed;inset:60px;z-index:9999;overflow:auto;background:#fff;padding:20px;max-width:720px'; document.body.appendChild(h);
+  await RecordComments.mountStaff(h, 'rec-1', [0, 1, 2]); const box = h.querySelector('.rc-staff') || h;
+  const det = box.querySelector('.rc-tpl'), ta = () => box.querySelector('[data-rcbody]');
+  out.tpl = { closed: det && !det.open, closedH: Math.round(det.getBoundingClientRect().height) };
+  det.querySelector('summary').click(); await sleep(100); out.tpl.openH = Math.round(det.getBoundingClientRect().height);
+  const bs = [...box.querySelectorAll('[data-rctpl]')]; out.tpl.n = bs.length; out.tpl.visible = bs.filter(vis).length;
+  out.tpl.rows = [...new Set(bs.map(b => Math.round(b.getBoundingClientRect().top)))].length;
+  ta().value = '두 번째 답이 좋았어요.'; bs[3].click(); await sleep(50); out.tpl.afterEnd = ta().value;
+  ta().focus(); ta().dispatchEvent(new Event('focus')); ta().setSelectionRange(0, 0); bs[0].click(); await sleep(50); out.tpl.atCursor = ta().value;
+  bs[0].click(); await sleep(50); out.tpl.twice = ta().value === out.tpl.atCursor;
+  out.tpl.focusIsTa = document.activeElement === ta();
+  const before = sent.length; out.tpl.sentBeforeAdd = sent.slice(before).length;
+  box.querySelector('[data-rcadd]').click(); await sleep(400);
+  out.tpl.afterAdd = { open: !!(box.querySelector('.rc-tpl') || {}).open, items: box.querySelectorAll('.rc-item').length, cleared: ta().value === '' };
+  if (!ARGS.includes('keep')) h.remove();
 }
 if (ARGS[0] === 'school-help') {
   const sc = (u, n, list) => list.map((v, i) => ({ id: u + '-' + i, user_id: u, field_id: null, field_name: '전공', company_id: null, company_name: null, score: v, question_count: 5, duration_label: '', created_at: ago(n + i), mode: 'practice', set_kind: null, purpose: 'major' }));

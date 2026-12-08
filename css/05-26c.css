@@ -2450,3 +2450,7 @@ button.sgw-hr{border:0;background:transparent;padding:0;font:inherit;color:var(-
 .schl-tags{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end} .schl-tag.drop{background:#FDECEC;color:#A12B2B} .schl-tag.task{background:#E6EEFB;color:#1F4E9A} .schl-tag.unread{background:#FFF6D6;color:#7A5A00}
 .schl-help-note{margin:8px 0 0;font-size:12.5px}
 @media(max-width:560px){ .schl-tags{justify-content:flex-start} }
+/* 2026-12-08 한마디 틀 (js/05 RecordComments.TPL): 접어 둔 '자주 쓰는 문장', 누르면 글 칸에 들어감 */
+.rc-tpl{border:1px solid var(--c-line,#e6e4e0);border-radius:10px;background:#fafaf8;padding:0 12px} .rc-tpl summary{cursor:pointer;padding:9px 0;font-size:13px;font-weight:700;color:var(--c-ink-2,#45454a)} .rc-tpl summary small{font-weight:400;color:var(--c-ink-3,#77777c);margin-left:6px}
+.rc-tpl-g{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 0 10px} .rc-tpl-g b{font-size:12px;color:var(--c-ink-3,#77777c);min-width:44px}
+.rc-tpl-b{border:1px solid var(--c-line,#e6e4e0);background:#fff;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;line-height:1.35;color:var(--c-ink,#1d1d1f);cursor:pointer;text-align:left} .rc-tpl-b:hover{border-color:#b9c7e6;background:#f3f6fc} .rc-tpl-b:focus-visible{outline:2px solid #3b6fd8;outline-offset:1px}
