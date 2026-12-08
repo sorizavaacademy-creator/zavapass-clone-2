@@ -621,7 +621,7 @@ const StenoListener = {
       if(this.rec !== rec) return;
       if(e.error==='no-speech' || e.error==='aborted') return;
       if(this._finishing) return;   // 2026-12-02 '답변 완료' 뒤 마지막 결과를 기다리는 중 → 곧 끝(onend)에서 마무리
-      if(e.error==='phrases-not-supported'){ try{ rec.phrases = []; }catch(_){} return; }   // 용어 힌트를 못 쓰는 브라우저 → 힌트 없이 다시 시작
+      if(e.error==='phrases-not-supported'){ rec._phrOff = true; return; }   // 용어 힌트를 못 쓰는 브라우저 → 힌트 없이 다시 시작 (2026-12-08 듣는 도중 비우면 크롬이 꺼질 수 있어 끝난 뒤 onend에서 비움)
       if(this._srTrack && e.error !== 'network'){ console.warn('[StenoListener] 트랙으로 음성 인식 실패 → 기본 마이크로 다시 시도', e.error); this._srTrack = null; return; }   // onend가 기본 마이크로 다시 시작
       if(e.error==='network'){ const t = Date.now(); if(t - (this.timers.netAt||0) > 120000) this.timers.netErr = 0; this.timers.netAt = t; this.timers.netErr = (this.timers.netErr||0)+1; if(this.timers.netErr<5) return; }   // 2026-10-22b 2분 안에 5번일 때만 멈춤
       this.failKind = e.error || 'error';
@@ -634,6 +634,7 @@ const StenoListener = {
         if(this._quickEnds >= 8){ this._quickEnds = 0; this.failKind = 'restart'; this._fail('음성 인식이 자꾸 끊겨요. 이번 답변은 직접 입력해 주세요.'); return; } }
       // 2026-11-17 인식이 끊겨 다시 시작할 때(인터넷이 잠깐 끊김 등) 아직 확정되지 않은 글자가 사라지던 것 고침: 끊기기 전까지 받아 적은 글자를 답변에 남김
       if(this.interim){ this.transcript = fx(joinSpeech(this.transcript, this.interim)); this.interim = ''; try{ if(this.cb.onInterim) this.cb.onInterim(this.transcript); }catch(_){} }
+      if(rec._phrOff){ rec._phrOff = false; try{ rec.phrases = []; }catch(_){} }   // 2026-12-08 용어 힌트는 듣기가 끝난 뒤에만 비움 (아래 다시 시작까지 0.3초 이상 → 비운 것이 크롬에 먼저 닿음)
       const d = this.timers.netErr ? Math.min(6000, 800 * this.timers.netErr) : 300; setTimeout(()=>{ if(!this.active || this.rec !== rec) return;   // 2026-12-02 그사이 새로 듣기 시작했으면 예전 인식기를 다시 켜지 않음 (마이크가 남아 열려 있던 것)
       if(this._srTrack && this._srTrack.readyState !== 'live') this._srTrack = null;   // 트랙이 끝났으면(권한 만료·장치 분리) 기본 마이크로
       try{ this._recAt = Date.now(); this._srTrack ? rec.start(this._srTrack) : rec.start(); }
