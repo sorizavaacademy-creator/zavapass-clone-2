@@ -500,3 +500,4 @@ DEV-04는 클론2에서 끝났습니다. 2단계 후보(9절)는 사용자가 �
   - 052 전에는 읽은 때 칸이 없어서 읽음 표시·함수 부르기 없이 예전 그대로입니다(목록·홈 알림은 `select('*')`).
 - 시험: `test_record_comments.js` [10](31건) · `check_sql_052.js` · run_all 43/43.
 - 크롬(서버 막고 가짜 교직원, 052 흉내, `check_dev04_stage2.js -- comment-seen`): 기록 창 '아직 안 읽음'·'학생이 읽음 · 12.08' 보임, 학생 상세 칸 "학생이 아직 안 읽은 한마디 1개"·2줄(한 줄 35px), 학생 쪽은 안 읽은 41번만 함수로 보내고 읽음 표시는 안 보임. 예외 0. 학교 관리 학생 상세 화면 자체는 서버 자료가 필요해 시험 계정으로 확인할 때 봅니다.
+- 클론2 적용 확인(12-08, 처음 "실행했어" 때는 052가 없었고 사용자가 다시 실행 → 읽기로 확인): `seen_at` 칸 · `record_comments_seen` SECURITY DEFINER·`search_path=""`·integer, anon 실행 못 함·authenticated 실행 · 트리거 함수가 새로 쓸 때 읽은 때를 비움(authenticated 실행 권한 없음, 트리거 1개) · 정책 4개 그대로 · 칸 고치기 권한 `authenticated.body` 하나 그대로 · 남은 시험 자료 0(한마디 0·시험 기록 0) · 보안 점검은 예상대로 'authenticated가 부를 수 있는 SECURITY DEFINER' 44→45(이 함수), 다른 새 경고 없음.
