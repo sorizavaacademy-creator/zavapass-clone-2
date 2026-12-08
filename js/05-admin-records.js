@@ -1189,10 +1189,10 @@ const RecordComments = {
   markSeen(ids){ try{ if(!(state.currentUser && state.currentUser.id)) return; const S = this.seen(); (ids || []).forEach(i=>S.add(+i)); localStorage.setItem(this.seenKey(), JSON.stringify([...S].sort((x, y)=>y - x).slice(0, 300))); }catch(_){} },
   async list(rid){ let r; try{ r = await sb.from('record_comments').select('*').eq('record_id', rid).order('created_at', { ascending:true }).limit(200); }catch(e){ r = { error: e }; } return r || { error: {} }; },   // 2026-12-08 '*': 051 전에는 고친 때(edited_at) 칸이 없어 칸 이름을 적으면 오류 — 칸이 오면 고치기를 보여 줌
   where(c){ return c.answer_index != null ? `Q${+c.answer_index + 1} 답변에` : '면접 전체에'; },
-  item(c, mine, ed){ const E = s=>this.E(s), canEd = !!mine && 'edited_at' in c;   // 2026-12-08 한마디 고치기(사용자 요청): 051(고친 때 칸) 전에는 칸이 없어 고치기 버튼을 두지 않음 · ed = 지금 고치는 중인 것
+  item(c, mine, ed, rq){ const E = s=>this.E(s), canEd = !!mine && 'edited_at' in c;   // 2026-12-08 rq = 학생이 다시 연습할 질문 글 (있으면 '이 질문 다시 연습하기')   // 2026-12-08 한마디 고치기(사용자 요청): 051(고친 때 칸) 전에는 칸이 없어 고치기 버튼을 두지 않음 · ed = 지금 고치는 중인 것
     const meta = `<b>${E(c.author_name || '학교 담당자')}</b><span>${E(this.where(c))} · ${E(formatDateShort(c.created_at))}${c.edited_at ? ' · 고침' : ''}</span>`;
     if(ed && canEd) return `<li class="rc-item rc-editing"><div class="rc-meta">${meta}</div><textarea data-rcebody="${E(c.id)}" maxlength="500" rows="3" aria-label="한마디 고치기">${E(ed.body)}</textarea>${ed.msg ? `<p class="rc-warn" role="alert">${E(ed.msg)}</p>` : ''}<div class="rc-acts"><button type="button" class="btn" data-rccancel>취소</button><button type="button" class="btn btn-solid" data-rcsave="${E(c.id)}">고친 내용 저장</button></div></li>`;
-    return `<li class="rc-item"><div class="rc-meta">${meta}${canEd ? `<button type="button" class="rc-del" data-rcedit="${E(c.id)}">고치기</button>` : ''}${mine ? `<button type="button" class="rc-del" data-rcdel="${E(c.id)}">지우기</button>` : ''}</div><p>${E(c.body)}</p></li>`; },
+    return `<li class="rc-item"><div class="rc-meta">${meta}${canEd ? `<button type="button" class="rc-del" data-rcedit="${E(c.id)}">고치기</button>` : ''}${mine ? `<button type="button" class="rc-del" data-rcdel="${E(c.id)}">지우기</button>` : ''}</div><p>${E(c.body)}</p>${rq ? `<div class="rc-acts rc-retry-row"><button type="button" class="btn rc-retry" data-rcretry="${E(c.answer_index)}">이 질문 다시 연습하기</button></div>` : ''}</li>`; },
   keep(box){ const ta = box.querySelector('[data-rcbody]'), qe = box.querySelector('[data-rcq]'); return ta && ta.value ? { body: ta.value, q: qe ? qe.value : '' } : null; },   // 2026-12-08 다시 그릴 때 새로 쓰던 한마디를 잃지 않게
   /** 교직원이 보는 학생 기록 창: 목록 + 쓰는 칸. qs = 질문 번호(question_index) 목록 */
   async mountStaff(host, rid, qs){
@@ -1265,10 +1265,30 @@ const RecordComments = {
     const r = await this.list(rid);
     if(r.error || !(r.data || []).length || !host.isConnected) return;
     const L = r.data.filter(c=>c.student_id === state.currentUser.id); if(!L.length) return;
+    const qs = await this.retryQs(rid, L); if(!host.isConnected) return;   // 2026-12-08 질문에 남긴 한마디는 그 질문 다시 연습 (못 읽으면 버튼 없이 예전 그대로)
     const box = document.createElement('section'); box.className = 'rc-wrap rc-student'; box.setAttribute('aria-label', '선생님이 남긴 한마디');
-    box.innerHTML = `<h4 class="rc-h">선생님이 남긴 한마디 <small>${L.length}개</small></h4><ul class="rc-list">${L.map(c=>this.item(c, false)).join('')}</ul>`;
+    box.innerHTML = `<h4 class="rc-h">선생님이 남긴 한마디 <small>${L.length}개</small></h4><ul class="rc-list">${L.map(c=>this.item(c, false, null, c.answer_index != null ? qs[+c.answer_index] : '')).join('')}</ul>`;
+    box.querySelectorAll('[data-rcretry]').forEach(b=>b.onclick = ()=>this.retry(qs[+b.dataset.rcretry], rid, +b.dataset.rcretry));
     { const o2 = host.querySelector('.rc-student'); if(o2) o2.remove(); }   // 그사이 화면을 다시 그려 두 번 불렸으면 하나만
     host.appendChild(box); this.markSeen(L.map(c=>c.id)); this.homeHide();
+  },
+  /** 2026-12-08 한마디에서 그 질문 다시 연습(사용자 요청): 질문 번호가 있는 한마디의 질문 글을 그 기록에서 읽음 → { 번호: 질문 }.
+   *  꼬리질문은 앞 답변에 묶인 질문이라 빼고(startWeakReview와 같음), 못 읽으면 빈 것(버튼 없음) */
+  async retryQs(rid, L){
+    const want = new Set((L || []).filter(c=>c.answer_index != null).map(c=>+c.answer_index)); if(!want.size) return {};
+    let r; try{ r = await sb.from('interview_answers').select('question_index,question_text,kind').eq('record_id', rid); }catch(e){ r = { error: e }; }
+    const out = {}; if(!r || r.error) return out;
+    (r.data || []).forEach(a=>{ const i = +a.question_index, q = String(a.question_text || '').trim(); if(a.question_index != null && want.has(i) && q && a.kind !== 'followup') out[i] = q; });
+    return out;
+  },
+  /** 그 질문 하나로 복습 면접: 결과 화면 '약한 문항 다시'와 같은 길(reviewOverride → openReviewFlow) — 면접 준비 흐름은 고치지 않음 */
+  retry(q, rid, i){
+    if(!q) return; let ref = null; try{ ref = getBankLookup().get(q) || null; }catch(_){}   // 문제은행 질문이면 모범 답안도 같이 (없으면 null — 서류 맞춤 질문처럼)
+    state.reviewOverride = [{ q, ref, review: true }]; state.reviewLabel = '선생님이 한마디를 남긴 질문';
+    try{ Activity.log('record_comment_retry', { record: rid, q: i }); }catch(_){}
+    try{ const m = document.getElementById('modal-record'); if(m) m.classList.remove('active'); }catch(_){}   // 예전 기록 창에서 눌렀으면 닫고
+    try{ showScreen('screen-dashboard'); Promise.resolve(renderDashboard()).catch(()=>{}); }catch(_){}
+    openReviewFlow();
   },
   /** 학생 홈: 아직 안 본 한마디가 있으면 맨 위에 알림 한 줄 */
   homeHide(){ const el = document.getElementById('hz-rc'); if(el){ el.hidden = true; el.innerHTML = ''; } },

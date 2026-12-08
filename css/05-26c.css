@@ -2439,6 +2439,7 @@ button.sgw-hr{border:0;background:transparent;padding:0;font:inherit;color:var(-
 .rc-form textarea{width:100%;box-sizing:border-box;border:1px solid var(--c-line,#e6e4e0);border-radius:10px;padding:9px 11px;font:inherit;font-size:14px;resize:vertical}
 .rc-acts{display:flex;justify-content:flex-end}
 .rc-warn{margin:0;font-size:13px;color:var(--danger,#c0392b)}
+.rc-retry-row{margin-top:6px} .rc-retry{min-height:32px;padding:4px 12px;font-size:13px}   /* 2026-12-08 학생: 이 질문 다시 연습하기 */
 .rc-del + .rc-del{margin-left:0}   /* 2026-12-08 고치기·지우기 두 버튼을 오른쪽에 나란히 */
 .rc-editing textarea{display:block;width:100%;box-sizing:border-box;margin:6px 0 0;border:1px solid var(--c-line,#e6e4e0);border-radius:10px;padding:9px 11px;font:inherit;font-size:14px;background:#fff;resize:vertical} .rc-editing .rc-warn{margin-top:6px} .rc-editing .rc-acts{gap:8px;margin-top:8px}
 .rc-home{margin:18px 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #dceadf;background:#f7faf8;border-radius:14px;padding:12px 16px}

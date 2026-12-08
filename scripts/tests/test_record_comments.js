@@ -7,6 +7,7 @@
 //  [5] 학생 홈 알림: 학생만 · 표 없음/실패면 없음 · 안 본 것만 · 늦은 결과 버림 · 보러 가기
 //  [6] 이어 붙인 자리: js/03·05·09 한 줄씩 try로
 //  [8] 2026-12-08 한마디 고치기(051): 051 전엔 버튼 없음 · 내 것만 · 취소 · 빈 글·안 바뀜은 안 보냄 · 권한 없음·0행·끊김·던짐 → 고친 글 그대로 · 두 번 누름 · 글만 보냄 · 창 닫힘 · 학생은 "고침"만
+//  [9] 2026-12-08 한마디에서 이 질문 다시 연습: 질문에 남긴 것만(꼬리질문 빼고) · 그 질문 하나로 복습 면접 · 질문 글 못 읽으면 버튼만 없음 · 교직원 화면엔 없음
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
@@ -23,7 +24,7 @@ function el(tag = 'div') {
     remove() { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); this.isConnected = false; },
     find(p) { for (const c of this.children) { if (p(c)) return c; const r = c.find(p); if (r) return r; } return null; },
     querySelector(sel) { if (sel === '.rc-student') return this.find(c => /\brc-student\b/.test(c.className)); return this._ctl[sel] || null; },
-    querySelectorAll(sel) { return sel === '[data-rcdel]' ? (this._ctl.dels || []) : sel === '[data-rcedit]' ? (this._ctl.edits || []) : []; },
+    querySelectorAll(sel) { return sel === '[data-rcdel]' ? (this._ctl.dels || []) : sel === '[data-rcedit]' ? (this._ctl.edits || []) : sel === '[data-rcretry]' ? (this._ctl.retries || []) : []; },
     get innerHTML() { return this._html; },
     set innerHTML(h) { this._html = h; const ctl = {};
       if (/data-rcadd/.test(h)) ctl['[data-rcadd]'] = { disabled: false, textContent: '' };
@@ -32,6 +33,7 @@ function el(tag = 'div') {
       const g = h.match(/data-rcgo="([^"]*)"/); if (g) ctl['[data-rcgo]'] = { dataset: { rcgo: g[1] } };
       ctl.dels = [...h.matchAll(/data-rcdel="([^"]*)"/g)].map(m => ({ dataset: { rcdel: m[1] } }));
       // 2026-12-08 한마디 고치기: 고치기 버튼들 · 고치는 칸 · 저장 · 취소
+      ctl.retries = [...h.matchAll(/data-rcretry="([^"]*)"/g)].map(m => ({ dataset: { rcretry: m[1] } }));   // 2026-12-08 이 질문 다시 연습하기
       ctl.edits = [...h.matchAll(/data-rcedit="([^"]*)"/g)].map(m => ({ dataset: { rcedit: m[1] } }));
       const et = h.match(/<textarea data-rcebody="([^"]*)"[^>]*>([\s\S]*?)<\/textarea>/); if (et) ctl['[data-rcebody]'] = { value: et[2].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'), dataset: { rcebody: et[1] }, focus() { this.focused = true; } };
       const sv = h.match(/data-rcsave="([^"]*)"/); if (sv) ctl['[data-rcsave]'] = { dataset: { rcsave: sv[1] }, disabled: false, textContent: '' };
@@ -52,15 +54,17 @@ const arg = (q, k) => (q.ops.find(o => o[0] === k) || [])[1];
 const MISSING = { code: 'PGRST205', message: "Could not find the table 'public.record_comments' in the schema cache" };
 
 function mk(o = {}) {
-  const out = { toasts: [], opened: [], logs: [] }, store = new Map(Object.entries(o.ls || {}));
+  const out = { toasts: [], opened: [], logs: [], flows: [], screens: [], modal: { classList: { removed: [], remove(c) { this.removed.push(c); } } } }, store = new Map(Object.entries(o.ls || {}));
   const home = el('main'); home.id = 'd3-home';
   const ctx = vm.createContext({ Promise, console, Set, Date, Math, JSON, Object, Array, String, Number, Proxy, setTimeout,
     state: { currentUser: o.user === null ? null : Object.assign({ id: 'staff1', name: '김담당', role: 'staff', isStaff: true, isAdmin: false }, o.user || {}) },
     sb: fakeSb(o.sb || (() => ({ data: [], error: null }))),
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => { if (o.lsFail) throw new Error('quota'); store.set(k, String(v)); } },
-    document: { createElement: t => el(t), getElementById: id => id === 'd3-home' ? (o.noHome ? null : home) : home.find(c => c.id === id) },
+    document: { createElement: t => el(t), getElementById: id => id === 'd3-home' ? (o.noHome ? null : home) : id === 'modal-record' ? out.modal : home.find(c => c.id === id) },
     showToast: m => out.toasts.push(m), formatDateShort: s => String(s).slice(5, 10), openRecordDetail: (id, f) => out.opened.push([id, f]),
-    Activity: { log: (k, d) => out.logs.push([k, d]) } });
+    Activity: { log: (k, d) => out.logs.push([k, d]) },
+    getBankLookup: () => o.bankThrow ? (() => { throw new Error('bank'); })() : new Map([['자기소개를 해 보세요.', '모범 답안']]), showScreen: s => out.screens.push(s), renderDashboard: () => Promise.reject(new Error('dash')),
+    openReviewFlow: () => out.flows.push({ list: JSON.parse(JSON.stringify(ctx.state.reviewOverride)), label: ctx.state.reviewLabel }) });
   vm.runInContext(SRC, ctx);
   return Object.assign(ctx, { out, store, home });
 }
@@ -267,6 +271,42 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     await c.RecordComments.mountStudent(host, 'r1'); const h = host.children[0].innerHTML;
     ok((h.match(/· 고침/g) || []).length === 1 && !/data-rcedit|data-rcdel|data-rcebody/.test(h), '학생: 고친 것만 "고침" · 고치기·지우기 없음');
     const c2 = mk({ user: { id: 'stu1', role: 'student' } }); ok(!/data-rcedit/.test(c2.RecordComments.item(cm({ edited_at: null }), false, { body: 'x' })), '내 것이 아니면 고치는 칸을 그리지 않음');
+  }
+
+  console.log('[9] 한마디에서 이 질문 다시 연습하기 (2026-12-08 사용자 요청)');
+  const ST = { user: { id: 'stu1', role: 'student', isStaff: false, name: '학생' } };
+  const ANS = [{ question_index: 0, question_text: '자기소개를 해 보세요.', kind: 'question' }, { question_index: 1, question_text: '그때 어떻게 했나요?', kind: 'followup' }, { question_index: 2, question_text: ' 갈등을 해결한 경험은? ', kind: 'question' }, { question_index: 3, question_text: '', kind: 'question' }];
+  const stuSb = (cs, ans) => q => q.table === 'record_comments' ? { data: cs, error: null } : typeof ans === 'function' ? ans(q) : { data: ans, error: null };
+  { const cs = [cm({ id: 1, answer_index: 0 }), cm({ id: 2, answer_index: 1 }), cm({ id: 3, answer_index: 2 }), cm({ id: 4, answer_index: null }), cm({ id: 5, answer_index: 3 }), cm({ id: 6, answer_index: 9 })];
+    const c = mk(Object.assign({ sb: stuSb(cs, ANS) }, ST)), host = el(); await c.RecordComments.mountStudent(host, 'r1'); const box = host.children[0], h = box.innerHTML;
+    ok(box._ctl.retries.map(b => b.dataset.rcretry).join() === '0,2', "질문에 남긴 한마디에만 '이 질문 다시 연습하기' (꼬리질문·면접 전체·질문 글 없음·없는 번호는 빼고)");
+    ok((h.match(/이 질문 다시 연습하기/g) || []).length === 2 && h.split('<li').length - 1 === 6, '한마디 6개는 모두 보임 (버튼만 2개)');
+    const aq = c.sb.calls.find(q => q.table === 'interview_answers'); ok(aq && arg(aq, 'eq') === 'record_id' && /question_index/.test(arg(aq, 'select')) && /kind/.test(arg(aq, 'select')), '그 기록의 질문 글만 읽음 (번호·꼬리질문 여부)');
+    box._ctl.retries[0].onclick(); const f = c.out.flows[0];
+    ok(f && f.list.length === 1 && f.list[0].q === '자기소개를 해 보세요.' && f.list[0].ref === '모범 답안' && f.list[0].review === true && /한마디/.test(f.label), '누르면 그 질문 하나로 복습 면접 (문제은행 질문이면 모범 답안도)');
+    ok(c.out.screens.join() === 'screen-dashboard' && c.out.modal.classList.removed.includes('active') && c.out.logs.some(l => l[0] === 'record_comment_retry' && l[1].q === 0), '기록 창을 닫고 홈으로 · 활동 기록');
+    box._ctl.retries[1].onclick(); const g = c.out.flows[1]; ok(g && g.list[0].q === '갈등을 해결한 경험은?' && g.list[0].ref === null, '문제은행에 없는 질문(서류 맞춤 등)은 모범 답안 없이 · 앞뒤 빈칸 뺌');
+    ok(!/confirm\(/.test(obj('RecordComments')), '누른 뒤 확인 창 없음');
+  }
+  { // 질문 글을 못 읽으면 버튼 없이 예전 그대로 (한마디는 보임)
+    for (const [what, ans] of [['못 읽음', () => ({ data: null, error: { message: 'Failed to fetch' } })], ['던짐', () => { throw new Error('x'); }]]) {
+      const c = mk(Object.assign({ sb: stuSb([cm({ id: 1, answer_index: 0 })], ans) }, ST)), host = el(); let threw = false;
+      try { await c.RecordComments.mountStudent(host, 'r1'); } catch (_) { threw = true; }
+      ok(!threw && host.children.length === 1 && !/data-rcretry/.test(host.children[0].innerHTML) && /좋았어요/.test(host.children[0].innerHTML), `질문 글 ${what}: 한마디는 보이고 버튼만 없음`);
+    }
+    const c = mk(Object.assign({ sb: stuSb([cm({ id: 1, answer_index: null })], ANS) }, ST)), host = el(); await c.RecordComments.mountStudent(host, 'r1');
+    ok(!c.sb.calls.some(q => q.table === 'interview_answers'), '면접 전체 한마디만 있으면 질문 글을 읽지 않음');
+    const b = mk(Object.assign({ sb: stuSb([cm({ id: 1, answer_index: 0 })], ANS), bankThrow: true }, ST)), hb = el(); await b.RecordComments.mountStudent(hb, 'r1'); hb.children[0]._ctl.retries[0].onclick();
+    ok(b.out.flows.length === 1 && b.out.flows[0].list[0].ref === null, '모범 답안 찾기가 실패해도 연습은 시작');
+    const z = mk(ST); z.RecordComments.retry('', 'r1', 0); ok(!z.out.flows.length, '질문 글이 비면 시작하지 않음');
+  }
+  { // 질문 글을 읽는 사이 기록 창을 닫으면 그리지 않음
+    let rel; const c = mk(Object.assign({ sb: stuSb([cm({ id: 1, answer_index: 0 })], () => new Promise(r => { rel = () => r({ data: ANS, error: null }); })) }, ST)), host = el();
+    const p = c.RecordComments.mountStudent(host, 'r1'); await tick(); await tick(); host.isConnected = false; rel(); await p; ok(host.children.length === 0, '읽는 사이 창을 닫으면 그리지 않음');
+  }
+  { // 교직원 화면에는 다시 연습 버튼 없음
+    const c = mk({ sb: q => q.table === 'interview_records' ? { data: { user_id: 'stu1' }, error: null } : q.table === 'interview_answers' ? { data: ANS, error: null } : { data: [cm({ id: 1, answer_index: 0, edited_at: null })], error: null } }), host = el();
+    await c.RecordComments.mountStaff(host, 'r1', [0]); ok(!/data-rcretry/.test(host.children[0].innerHTML) && !c.sb.calls.some(q => q.table === 'interview_answers'), '교직원 기록 창: 다시 연습 버튼 없음 · 질문 글을 따로 읽지 않음');
   }
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });

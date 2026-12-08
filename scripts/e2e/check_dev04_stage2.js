@@ -3,6 +3,7 @@
 //   home   학생 홈: 새 한마디 알림 · 과제 카드(점수 기준·기관 이름) · 카드를 누르면 그 기관이 골라진 면접 준비 · 지난 기록 한마디
 //   debate 토론 연습: AI 없이 주제 → 말하기 → 예상 반론 → 다시 말하기 → 기본 점검 피드백 (토론·토의·발표)
 //   staff  교직원: 새 과제 양식의 점수 기준 칸 · 잘못된 값 막기 · 학생 기록 창의 한마디 칸(표 있음 흉내)
+//   comment-retry (12-08) 학생: 질문에 남긴 한마디의 '이 질문 다시 연습하기' → 그 질문 하나로 복습 면접 준비 화면 (꼬리질문·면접 전체엔 버튼 없음)
 //   comment-edit  (12-08) 교직원 한마디 고치기: 051 뒤 흉내(고친 때 칸 있음) · 고치기 → 글 칸 → 저장 → '고침' · 취소 · 051 전(칸 없음)엔 버튼 없음 · 학생 쪽 '고침'
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const vis = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -118,6 +119,22 @@ if (ARGS[0] === 'comment-edit') {
   const h3 = document.createElement('div'); document.body.appendChild(h3); await RecordComments.mountStudent(h3, 'rec-1');
   out.student = { metas: [...h3.querySelectorAll('.rc-meta')].map(m => m.innerText.replace(/s+/g, ' ')), edit: h3.querySelectorAll('[data-rcedit],[data-rcdel],[data-rcebody]').length }; h3.remove();
   if (!ARGS.includes('keep')) h2.remove();
+}
+if (ARGS[0] === 'comment-retry') {
+  T.record_comments = [{ id: 31, record_id: 'rec-9', student_id: uid, author_id: 'x', author_name: '김교수', answer_index: 0, body: '결론을 먼저 말해 보세요.', created_at: ago(0) },
+    { id: 32, record_id: 'rec-9', student_id: uid, author_id: 'x', author_name: '김교수', answer_index: 1, body: '꼬리질문 답도 좋았어요.', created_at: ago(0) },
+    { id: 33, record_id: 'rec-9', student_id: uid, author_id: 'x', author_name: '김교수', answer_index: null, body: '전체적으로 차분했어요.', created_at: ago(0) }];
+  T.interview_answers = [{ question_index: 0, question_text: '우리 기관에 지원한 동기를 말해 보세요.', kind: 'question' }, { question_index: 1, question_text: '그 경험에서 무엇을 배웠나요?', kind: 'followup' }];
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:60px;z-index:9999;overflow:auto;background:#fff;padding:20px;max-width:720px'; document.body.appendChild(host);
+  await RecordComments.mountStudent(host, 'rec-9'); const box = host.querySelector('.rc-student');
+  const btns = box ? [...box.querySelectorAll('[data-rcretry]')] : [];
+  out.list = box ? { items: box.querySelectorAll('.rc-item').length, buttons: btns.map(b => ({ i: b.dataset.rcretry, text: b.innerText, vis: vis(b), h: Math.round(b.getBoundingClientRect().height) })) } : null;
+  if (btns[0]) { btns[0].click(); await sleep(1200); }
+  host.remove();
+  const s = StartFlow.s; out.flow = s ? { step: s.step, label: s.review && s.review.label, list: s.review && s.review.list.map(x => x.q), qcount: s.qcount } : null;
+  const fl = document.querySelector('#modal-flow.active, #modal-flow[open], .fl-wrap'); out.flowVisible = !!(fl && vis(fl)); out.flowText = fl ? fl.innerText.replace(/s+/g, ' ').slice(0, 300) : '';
+  out.screen = (document.querySelector('.screen.active') || {}).id;
+  if (!ARGS.includes('keep')) { try { StartFlow.close(); } catch (_) {} }
 }
 out.sent = sent.map(x => x.join(':')).filter((x, i, a) => a.indexOf(x) === i);
 return out;
