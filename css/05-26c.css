@@ -2456,3 +2456,11 @@ button.sgw-hr{border:0;background:transparent;padding:0;font:inherit;color:var(-
 .rc-tpl-b{border:1px solid var(--c-line,#e6e4e0);background:#fff;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;line-height:1.35;color:var(--c-ink,#1d1d1f);cursor:pointer;text-align:left} .rc-tpl-b:hover{border-color:#b9c7e6;background:#f3f6fc} .rc-tpl-b:focus-visible{outline:2px solid #3b6fd8;outline-offset:1px}
 /* 2026-12-08 한마디 뒤 학생이 그 질문을 다시 연습했는지 (js/05 RecordComments.afterHtml) */
 .rc-after{margin:6px 0 0;font-size:12.5px;color:var(--c-ink-3,#77777c)} .rc-after.on{color:#24663F;font-weight:600} .rc-after-s{font-style:normal}
+/* 2026-12-08 학생 상세 '받은 연습 과제' (js/04 SchoolHelp.paintStu) · '다음 상담에 참고' 줄의 '최근 기록' 버튼 */
+.tk-stu-list .schl-link{grid-template-columns:84px minmax(0,1fr) auto auto auto;align-items:center} .tk-stu-list small{color:var(--schl-mute);font-size:12px}
+.tk-pr{font-style:normal;font-size:12.5px;font-weight:700;color:var(--schl-ink2);white-space:nowrap} .tk-pr.on{color:#1F6B3F} .tk-pr.zero{color:#A12B2B} .tk-stu-list i.spt-tag{font-style:normal}
+.schl-help .schl-dim [data-hrec]{margin-left:6px;vertical-align:middle}
+@media(max-width:560px){ .tk-stu-list .schl-link{grid-template-columns:1fr;gap:2px} }
+/* 2026-12-08 한마디 틀 '내 문장' (js/05 RecordComments.myHtml): 이 기기에만 저장, × 로 지움 */
+.rc-tpl-g b small{font-weight:400;font-size:11px;margin-left:3px} .rc-tpl-m{display:inline-flex;align-items:stretch} .rc-tpl-m .rc-tpl-b{border-radius:999px 0 0 999px;border-right:0} .rc-tpl-x{border:1px solid var(--c-line,#e6e4e0);background:#fff;border-radius:0 999px 999px 0;padding:0 9px;font:inherit;font-size:13px;color:var(--c-ink-3,#77777c);cursor:pointer} .rc-tpl-x:hover{color:#A12B2B;background:#fdf2f2}
+.rc-tpl-none{font-size:12px;color:var(--c-ink-3,#77777c)} .rc-tpl-add{border:1px dashed #b9c7e6;background:transparent;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;color:#1F4E9A;cursor:pointer} .rc-tpl-add:hover{background:#f3f6fc} .rc-tpl-x:focus-visible,.rc-tpl-add:focus-visible{outline:2px solid #3b6fd8;outline-offset:1px}

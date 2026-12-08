@@ -1199,9 +1199,25 @@ const RecordComments = {
     ['fix', '구조', '결론을 먼저 말하고 이유와 사례로 이어 보세요.'], ['fix', '구체성', '경험을 말할 때 숫자·기간·본인 역할을 넣어 보세요.'], ['fix', '내용', '질문이 묻는 것에 먼저 답해 보세요.'],
     ['fix', '분량', '답 길이를 1분 안팎으로 맞춰 보세요.'], ['fix', '태도·언어', '"음", "그" 같은 군말을 줄여 보세요.'], ['fix', '표정·시선', '답할 때 카메라를 보고 말해 보세요.']],
   tplHtml(open){ const E = s=>this.E(s), b = k=>this.TPL.map((t, i)=>t[0] === k ? `<button type="button" class="rc-tpl-b" data-rctpl="${i}" title="${E(t[1])}">${E(t[2])}</button>` : '').join('');
-    return `<details class="rc-tpl"${open ? ' open' : ''}><summary>자주 쓰는 문장 <small>눌러서 넣고 고쳐 써요</small></summary><div class="rc-tpl-g"><b>잘한 점</b>${b('good')}</div><div class="rc-tpl-g"><b>고칠 점</b>${b('fix')}</div></details>`; },
+    return `<details class="rc-tpl"${open ? ' open' : ''}><summary>자주 쓰는 문장 <small>눌러서 넣고 고쳐 써요</small></summary><div class="rc-tpl-g"><b>잘한 점</b>${b('good')}</div><div class="rc-tpl-g"><b>고칠 점</b>${b('fix')}</div>${(()=>{ try{ return this.myHtml(); }catch(_){ return ''; } })()}</details>`; },
+  /* 2026-12-08 한마디 틀 '내 문장' (사용자 "3번도 이어서"): 교직원이 자주 쓰는 말을 직접 더하고 지움. 이 기기·이 계정에만(localStorage, DB 변경 없음).
+     지금 글 칸에 쓴 글을 '내 문장으로' 저장 · 12개·120자까지 · 같은 문장 두 번 안 넣음 · 지우기는 바로(확인 창 없음) · 저장 실패하면 알림 */
+  MY_MAX: 12, MY_LEN: 120,
+  myKey(){ return 'zp_rc_mytpl:' + ((state.currentUser && state.currentUser.id) || ''); },
+  myGet(){ try{ const v = JSON.parse(localStorage.getItem(this.myKey()) || '[]'); return Array.isArray(v) ? v.filter(x=>typeof x === 'string' && x.trim()).map(x=>x.replace(/\s+/g, ' ').trim().slice(0, this.MY_LEN)).slice(0, this.MY_MAX) : []; }catch(_){ return []; } },
+  mySet(L){ try{ localStorage.setItem(this.myKey(), JSON.stringify(L)); return true; }catch(_){ try{ showToast('이 기기에 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.'); }catch(_){} return false; } },
+  myAdd(txt){ const v = String(txt || '').replace(/\s+/g, ' ').trim(), L = this.myGet(), say = m=>{ try{ showToast(m); }catch(_){} };
+    if(!(state.currentUser && state.currentUser.id)) return false;
+    if(!v){ say('먼저 글 칸에 자주 쓰는 문장을 적어 주세요.'); return false; }
+    if(v.length > this.MY_LEN){ say(`내 문장은 ${this.MY_LEN}자까지 저장할 수 있어요.`); return false; }
+    if(L.includes(v) || this.TPL.some(t=>t[2] === v)){ say('이미 있는 문장이에요.'); return false; }
+    if(L.length >= this.MY_MAX){ say(`내 문장은 ${this.MY_MAX}개까지예요. 안 쓰는 문장을 지운 뒤 더해 주세요.`); return false; }
+    if(!this.mySet(L.concat(v))) return false; say('내 문장에 넣었어요. 이 기기에서 다음에도 보여요.'); return true; },
+  myDel(i){ const L = this.myGet(); if(!(i >= 0 && i < L.length)) return false; L.splice(i, 1); if(!this.mySet(L)) return false; try{ showToast('내 문장을 지웠어요.'); }catch(_){} return true; },
+  myHtml(){ const E = s=>this.E(s), L = this.myGet();
+    return `<div class="rc-tpl-g rc-tpl-mine"><b>내 문장 <small>이 기기에만</small></b>${L.length ? L.map((t, i)=>`<span class="rc-tpl-m"><button type="button" class="rc-tpl-b" data-rctplm="${i}">${E(t)}</button><button type="button" class="rc-tpl-x" data-rctplx="${i}" aria-label="내 문장 지우기: ${E(t)}" title="지우기">×</button></span>`).join('') : '<span class="rc-tpl-none">자주 쓰는 말을 글 칸에 적은 뒤 ‘지금 쓴 글을 내 문장으로’를 누르면 여기 생겨요.</span>'}<button type="button" class="rc-tpl-add" data-rctpladd>+ 지금 쓴 글을 내 문장으로</button></div>`; },
   /** 커서 자리에 넣음(사이 띄어 씀) · 이미 들어 있으면 또 넣지 않음 · 500자를 넘으면 넣지 않고 알림 */
-  tplIns(box, i){ const t = this.TPL[i], ta = box && box.querySelector('[data-rcbody]'); if(!t || !ta) return false;
+  tplIns(box, i, txt){ const t = txt != null ? [0, 0, String(txt)] : this.TPL[i], ta = box && box.querySelector('[data-rcbody]'); if(!t || !ta) return false;
     const v = ta.value || '', p = t[2]; if(v.includes(p)){ try{ ta.focus(); }catch(_){} return false; }
     const used = ta.dataset && ta.dataset.rcused === '1', s = used && typeof ta.selectionStart === 'number' ? ta.selectionStart : v.length, e = used && typeof ta.selectionEnd === 'number' ? ta.selectionEnd : s;   // 글 칸을 한 번도 안 눌렀으면 끝에
     const a = v.slice(0, s), z = v.slice(e), ins = (a && !/\s$/.test(a) ? ' ' : '') + p + (z && !/^\s/.test(z) ? ' ' : ''), nv = a + ins + z;
@@ -1256,7 +1272,11 @@ const RecordComments = {
       + `<textarea data-rcbody maxlength="500" rows="3" placeholder="예: 두 번째 답에서 경험을 숫자로 말한 점이 좋았어요. 결론을 먼저 말해 보세요.">${E(draft ? draft.body : '')}</textarea>`
       + (msg ? `<p class="rc-warn" role="alert">${E(msg)}</p>` : '') + `<div class="rc-acts"><button type="button" class="btn btn-solid" data-rcadd>한마디 남기기</button></div></div>`;
     const add = box.querySelector('[data-rcadd]'); if(add) add.onclick = ()=>this.add(box, rid, sid, L, qs);
-    try{ const tp = box.querySelector('.rc-tpl'); if(tp) tp.addEventListener('toggle', ()=>{ box._tpl = tp.open; }); box.querySelectorAll('[data-rctpl]').forEach(b=>b.onclick = ()=>this.tplIns(box, +b.dataset.rctpl)); const ta = box.querySelector('[data-rcbody]'); if(ta) ta.addEventListener('focus', ()=>{ ta.dataset.rcused = '1'; }); }catch(_){}   // 2026-12-08 한마디 틀 (다시 그려도 펼친 채로)
+    try{ const tp = box.querySelector('.rc-tpl'); if(tp) tp.addEventListener('toggle', ()=>{ box._tpl = tp.open; }); box.querySelectorAll('[data-rctpl]').forEach(b=>b.onclick = ()=>this.tplIns(box, +b.dataset.rctpl));
+      const re = ()=>{ box._tpl = true; this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); };   // 2026-12-08 내 문장: 넣기·더하기·지우기 (쓰던 글은 그대로)
+      box.querySelectorAll('[data-rctplm]').forEach(b=>b.onclick = ()=>this.tplIns(box, -1, this.myGet()[+b.dataset.rctplm]));
+      box.querySelectorAll('[data-rctplx]').forEach(b=>b.onclick = ()=>{ if(this.myDel(+b.dataset.rctplx)) re(); });
+      { const ma = box.querySelector('[data-rctpladd]'); if(ma) ma.onclick = ()=>{ const t = box.querySelector('[data-rcbody]'); if(this.myAdd(t ? t.value : '')) re(); }; } const ta = box.querySelector('[data-rcbody]'); if(ta) ta.addEventListener('focus', ()=>{ ta.dataset.rcused = '1'; }); }catch(_){}   // 2026-12-08 한마디 틀 (다시 그려도 펼친 채로)
     box.querySelectorAll('[data-rcdel]').forEach(b=>b.onclick = ()=>this.del(box, rid, sid, L, qs, b.dataset.rcdel));
     box.querySelectorAll('[data-rcedit]').forEach(b=>b.onclick = ()=>{ if(box._busy) return; const c = L.find(x=>String(x.id) === String(b.dataset.rcedit)); if(!c) return;   // 2026-12-08 한마디 고치기
       const dr = this.keep(box); box._edit = { id: c.id, body: c.body || '' }; this.paintStaff(box, rid, sid, L, qs, null, dr); const t = box.querySelector('[data-rcebody]'); if(t){ try{ t.focus(); }catch(_){} } });

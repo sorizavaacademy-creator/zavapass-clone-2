@@ -493,7 +493,7 @@ const School = {
     return this.ph('학생들의 연습 흐름을 확인해요', '교직원용 · 담당 범위의 학생 연습만 모아 보여 줘요.') + `<div class="schl-head"><div><h2>현황</h2><p>${sc ? `맡은 학과(${escapeHtml([...sc].join(', '))}) 학생만 보여요.` : '학생 계정만 셌어요 (관리자·교직원 연습은 빠져요).'} 숫자는 관리 화면을 연 시점 기준이에요.</p></div><div class="schl-headr"><label class="schl-tog"><input type="checkbox" data-hidetest ${this.hideTest ? 'checked' : ''}> 테스트 계정 빼고 보기</label><button type="button" class="schl-btn" data-reload="1">새로 불러오기</button></div></div>
       <div class="schl-kpis">${this.kpi('학생', `${students.length}명`, newM ? `최근 30일 새로 가입 ${newM}명` : '')}${this.kpi('최근 7일 연습한 학생', `${act7}명`, students.length ? `전체의 ${Math.round(act7 / students.length * 100)}%` : '')}${this.kpi('최근 30일 연습', `${r30.length}회`, r60.length ? `그 전 30일 ${r60.length}회` : '')}${this.kpi('최근 30일 평균 점수', a30 != null ? `${a30}점` : '–', a30 != null && a60 != null ? `그 전 30일보다 ${a30 >= a60 ? '+' : ''}${a30 - a60}점` : '')}</div>
       <div class="schl-pg"><div><section class="schl-card"><div class="schl-card-h"><h3>다음 상담에 참고 <span class="schl-count">${help.length}</span></h3><small>가입 후 7일 넘게 연습 없음 · 14일 넘게 쉬는 중 · 최근 3회 평균 60점 미만${(()=>{ try{ return SchoolHelp.sub(); }catch(_){ return ''; } })()}</small></div>
-        ${help.length ? `<ul class="schl-help">${help.slice(0, 10).map(([p, why, k, ex])=>`<li><button type="button" class="schl-link" data-stu="${p.id}"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.dept || '')}</small></button><span class="schl-tags"><span class="schl-tag ${k}">${escapeHtml(why)}</span>${ex ? SchoolHelp.tags(ex) : ''}</span><span class="schl-dim">${p.n ? `연습 ${p.n}회 · 마지막 ${this.ago(p.lastAt)}` : `가입 ${this.ago(p.created_at)}`}</span></li>`).join('')}</ul>${help.length > 10 ? `<button type="button" class="schl-btn ghost" data-gochip="help">${help.length - 10}명 더 보기</button>` : ''}` : '<p class="schl-empty">지금은 따로 챙길 학생이 없어요.</p>'}${(()=>{ try{ return SchoolHelp.note(); }catch(_){ return ''; } })()}</section>
+        ${help.length ? `<ul class="schl-help">${help.slice(0, 10).map(([p, why, k, ex])=>`<li><button type="button" class="schl-link" data-stu="${p.id}"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.dept || '')}</small></button><span class="schl-tags"><span class="schl-tag ${k}">${escapeHtml(why)}</span>${ex ? SchoolHelp.tags(ex) : ''}</span><span class="schl-dim">${p.n ? `연습 ${p.n}회 · 마지막 ${this.ago(p.lastAt)}` : `가입 ${this.ago(p.created_at)}`}${(()=>{ try{ return SchoolHelp.recBtn(p); }catch(_){ return ''; } })()}</span></li>`).join('')}</ul>${help.length > 10 ? `<button type="button" class="schl-btn ghost" data-gochip="help">${help.length - 10}명 더 보기</button>` : ''}` : '<p class="schl-empty">지금은 따로 챙길 학생이 없어요.</p>'}${(()=>{ try{ return SchoolHelp.note(); }catch(_){ return ''; } })()}</section>
       </div><aside class="zp-aside schl-aside"><b>이용 결과 공유</b><p>기간·학과·집계 기준을 확인하고 이용 보고서를 내려받아요.</p><div class="schl-acts"><button type="button" class="btn btn-outline" onclick="School.open('report')">보고서 만들기</button></div></aside></div>
       <details class="schl-more"><summary>학과별·주별 이용과 관심 기관</summary>
       <section class="schl-card"><div class="schl-card-h"><h3>주별 연습 횟수</h3><small>최근 8주 · 막대에 마우스를 올리면 그 주 평균 점수</small></div>
@@ -538,7 +538,8 @@ const School = {
     { const hp = main.querySelector('.schl-dr-h p'); if(hp) hp.insertAdjacentHTML('beforebegin', '<small class="schl-kick">학생 상세 · 소속과 담당 범위에 맞는 정보만 보여요</small>'); }
     this.bindDrawer(main, p); window.scrollTo(0, 0); try{ main.querySelector('.schl-dr-close').focus({ preventScroll:true }); }catch(_){}
     this.loadNotes(p);
-    try{ RecordComments.stuLoad(p.id, ()=>this.sel === p.id); }catch(_){}   // 2026-12-08 학생에게 남긴 한마디·읽음 (js/05 끝, 표가 없으면 칸을 숨김)
+    try{ RecordComments.stuLoad(p.id, ()=>this.sel === p.id); }catch(_){}
+    try{ SchoolHelp.paintStu(p); }catch(_){}   // 2026-12-08 받은 연습 과제 (js/04 끝 SchoolHelp, 과제 표가 없으면 칸을 숨김)   // 2026-12-08 학생에게 남긴 한마디·읽음 (js/05 끝, 표가 없으면 칸을 숨김)
     try{ SchoolGrowth.paintStu(p); }catch(e){ console.warn('[역량 변화]', e); }   // 2026-12-03 DEV-03
     this._esc = e=>{ if(e.key === 'Escape') this.backFromStudent(); }; document.addEventListener('keydown', this._esc);
   },
@@ -568,6 +569,7 @@ const School = {
           <div class="schl-docs">${p.docs.file_name ? `<button type="button" class="schl-btn ghost" data-doc="resume">자기소개서 · ${escapeHtml(p.docs.file_name)}</button>` : ''}${p.docs.cv_file_name ? `<button type="button" class="schl-btn ghost" data-doc="cv">이력서 · ${escapeHtml(p.docs.cv_file_name)}</button>` : ''}</div><pre class="schl-doc" id="schl-doc" hidden></pre>`
           : '<p class="schl-empty">올린 서류가 없거나, 학생이 교직원 공유를 켜지 않았어요.</p>'}</section>
         <section><h3>면접 준비</h3><p class="schl-dim">저장한 경험 ${p.expN}개 · 질문 미리 연습 ${p.prepN}개 완료</p></section>
+        ${(()=>{ try{ return SchoolHelp.stuSec(); }catch(_){ return ''; } })()}
         <section id="schl-rc-sec"><h3>학생에게 남긴 한마디 <small>누르면 그 기록 · 학생이 읽었는지</small></h3><div id="schl-rc"><p class="schl-dim">불러오는 중…</p></div></section>
         <section><h3>상담 메모 <small>학생에게는 보이지 않아요</small></h3><div id="schl-notes"><p class="schl-dim">불러오는 중…</p></div>
           <div class="schl-note-add"><label class="sr" for="schl-note">상담 메모</label><textarea id="schl-note" maxlength="2000" rows="3" placeholder="예: 11/3 상담 — 지원 동기를 회사 사업과 연결하는 연습 필요. 다음 주 모의면접 1회 약속"></textarea><button type="button" class="schl-btn" data-noteadd="1">메모 남기기</button></div></section>
@@ -885,6 +887,7 @@ const School = {
     on('tr[data-stu],tr[data-rec],tr[data-godept]', 'keydown', e=>{ if(e.key === 'Enter') e.currentTarget.click(); });
     on('[data-godept]', 'click', e=>{ const d = e.currentTarget.dataset.godept, x = this.depts().find(y=>y[1] === d); this.f = { q:'', college: x ? x[0] : '', dept: d, chip:'' }; this.open('students'); });
     on('[data-gochip]', 'click', e=>{ this.f = { q:'', college:'', dept:'', chip: e.currentTarget.dataset.gochip }; this.open('students'); });
+    on('[data-hrec]', 'click', e=>{ e.stopPropagation(); this.openRecord(e.currentTarget.dataset.hrec, null); });   // 2026-12-08 '다음 상담에 참고' 줄의 최근 기록 → 기록 창(한마디 남기기), 닫으면 현황 그대로
     const sq = this.G('schl-q'); if(sq) sq.oninput = ()=>{ clearTimeout(this._t); this._t = setTimeout(()=>{ const pos = sq.selectionStart; this.f.q = sq.value; this.render(); const n = this.G('schl-q'); n.focus(); try{ n.setSelectionRange(pos, pos); }catch(_){} }, 200); };
     const sc = this.G('schl-col'); if(sc) sc.onchange = ()=>{ this.f.college = sc.value; this.f.dept = ''; this.render(); };
     const sd = this.G('schl-dept'); if(sd) sd.onchange = ()=>{ this.f.dept = sd.value; this.render(); };
@@ -2256,4 +2259,33 @@ const SchoolHelp = {
   /** 학생 목록 거르기 칩 */
   chips(chips){ const k = chips.findIndex(c=>c[0] === 'low') + 1, add = [['drop', '점수 떨어짐']]; if(this.taskOn()) add.push(['task', '과제 0회']); if(this.unOn()) add.push(['unread', '한마디 안 읽음']); chips.splice(k || chips.length, 0, ...add); return chips; },
   chipOk(chip, p){ return chip === 'drop' ? !!this.drop(p) : chip === 'task' ? this.tasks(p).length > 0 : chip === 'unread' ? !!(this.un && this.un[p.id]) : true; },
+  /* 2026-12-08 학생 상세 '받은 연습 과제' (사용자 "2번 진행해", DB 변경 없음): 이 학생이 받은 과제(대상 학과)마다 진행 n/need회·기간·상태.
+     진행 중·시작 전·30일 안에 끝난 과제만, 8개까지. 셈은 연습 과제 칸과 같음(TaskCalc.hits · SchoolTasks가 읽은 과제·기록을 같이 씀). 누르면 연습 과제 칸의 그 과제 상세.
+     과제 표가 없으면(047 전) 칸을 숨김 · 못 읽으면 알림 · 읽는 사이 다른 학생을 열면 그리지 않음 */
+  stuSec(){ return '<section id="schl-tk-sec"><h3>받은 연습 과제 <small>진행 중·최근 끝난 과제 · 누르면 과제 상세</small></h3><div id="schl-tk"><p class="schl-dim">불러오는 중…</p></div></section>'; },
+  async wait(f, ms){ const t = Date.now(); while(!f() && Date.now() - t < (ms || 10000)) await new Promise(r=>setTimeout(r, 200)); return f(); },
+  stuTasks(p, today){ const T = SchoolTasks; today = today || TaskCalc.ymd(); const old = TaskCalc.day(today); if(old) old.setDate(old.getDate() - 30); const lim = old ? TaskCalc.ymd(old) : '';
+    const rank = t=>{ const s = TaskCalc.stateOf(t, today); return s === 'on' ? 0 : s === 'soon' ? 1 : 2; };
+    return (T.list || []).filter(t=>TaskCalc.forMe(t, p.dept) && (TaskCalc.stateOf(t, today) !== 'end' || (t.due_on >= lim && t.active)))
+      .sort((a, b)=>rank(a) - rank(b) || (rank(a) === 2 ? (a.due_on < b.due_on ? 1 : a.due_on > b.due_on ? -1 : 0) : (a.due_on < b.due_on ? -1 : a.due_on > b.due_on ? 1 : 0))); },
+  async paintStu(p){
+    const box = document.getElementById('schl-tk'), cur = ()=>School.sel === p.id && box.isConnected; if(!box || !p) return;
+    const T = SchoolTasks; T.sync();
+    if(!T.list && !T.missing && !T.err){ if(!T.loading) await T.load(); else await this.wait(()=>!T.loading); }
+    if(!cur()) return;
+    if(T.missing){ const s = document.getElementById('schl-tk-sec'); if(s) s.remove(); return; }
+    if(!T.list){ box.innerHTML = '<p class="schl-warn">연습 과제를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
+    if(!T.recs && !T.recErr){ if(!T.recBusy) await T.loadRecs(); else await this.wait(()=>!T.recBusy); }
+    if(!cur()) return;
+    const L = this.stuTasks(p), E = s=>escapeHtml(s == null ? '' : String(s)), today = TaskCalc.ymd();
+    if(!L.length){ box.innerHTML = '<p class="schl-dim">지금 받은 과제가 없어요.</p>'; return; }
+    const ok = !!T.recs && !T.recErr, d = s=>{ const x = TaskCalc.day(s); return x ? `${x.getMonth() + 1}.${x.getDate()}` : ''; };
+    box.innerHTML = (ok ? '' : '<p class="schl-warn">학생 연습 기록을 불러오지 못해 진행을 세지 못했어요.</p>') + `<ul class="schl-recs tk-stu-list">${L.slice(0, 8).map(t=>{ const [k, lab] = T.stTxt(t, today), n = ok ? TaskCalc.hits(t, T.recs[p.id]).length : null, done = n != null && n >= t.need;
+      const pr = n == null ? '–' : done ? `다 함 (${Math.min(n, t.need)}/${t.need}회)` : `${n}/${t.need}회`;
+      return `<li><button type="button" class="schl-link" data-tkgo="${E(t.id)}"><span>${E(d(t.starts_on))}~${E(d(t.due_on))}</span><b>${E(t.title)}</b><small>${E(TaskCalc.whatMs(t))}</small><em class="tk-pr${done ? ' on' : n === 0 && k !== 'soon' ? ' zero' : ''}">${E(pr)}</em><i class="spt-tag ${E(k)}">${E(lab)}</i></button></li>`; }).join('')}</ul>`
+      + (L.length > 8 ? `<p class="schl-dim">그 밖 ${L.length - 8}개는 연습 과제 칸에서 볼 수 있어요.</p>` : '');
+    box.querySelectorAll('[data-tkgo]').forEach(b=>b.onclick = ()=>{ try{ T.form = null; T.sel = b.dataset.tkgo; T.stab = 'zero'; T.more = false; School.open('tasks'); }catch(e){ console.warn('[받은 과제]', e); } });
+  },
+  /** '다음 상담에 참고' 줄의 '최근 기록' 버튼 — 그 학생의 가장 최근 연습 기록 창(거기서 한마디를 남김) */
+  recBtn(p){ const r = p && p.recs && p.recs[0]; return r ? ` <button type="button" class="schl-btn ghost sm" data-hrec="${escapeHtml(String(r.id))}" data-hstu="${escapeHtml(String(p.id))}" aria-label="${escapeHtml(p.name || '')} 최근 기록 열기">최근 기록</button>` : ''; },
 };

@@ -6,6 +6,7 @@
 //  [4] 현황 목록: 이미 있는 학생엔 사유를 덧붙이고 새 학생은 더함 · 사유 많은 학생이 위로 · HTML 글자로 · 부제·'세는 중'·못 읽음 알림
 //  [5] 학생 목록: '도움 필요'에도 들어감 · 칩은 과제·읽음을 읽은 뒤에만 · 칩으로 거르기 · 찾기 칸에 쓰는 중이면 다시 그리지 않음
 //  [6] 다 읽으면 화면을 다시 그림 (과제 → 기록 → 끝, 되풀이 없음) · 이어 붙인 자리(try로 감쌈)
+//  [7] 학생 상세 '받은 연습 과제'(진행 중·시작 전·30일 안 끝난 것, 진행 n/need, 표 없음·못 읽음·다른 학생) · 상담 참고 줄 '최근 기록' 버튼 (2026-12-08)
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
@@ -226,5 +227,46 @@ const route = m => q => (m[q.table] ? m[q.table](q) : { data: [], error: null })
     ok(/try\{ return SchoolHelp\.extra\(p\)\.length > 0; \}catch\(_\)\{ return false; \}/.test(src), 'needHelp: try로 감쌈');
     ok(/try\{ SchoolHelp\.repaint\(\); \}catch\(_\)\{\}/.test(src), 'SchoolTasks.repaint에서 try로 부름');
   }
+  console.log('[7] 학생 상세 받은 연습 과제 · 상담 참고 줄의 최근 기록 (2026-12-08 사용자 요청 2번)');
+  const box = () => { const b = { isConnected: true, innerHTML: '', querySelectorAll: () => [] }; return b; };
+  const withBox = (c, b, sec) => { c.document.getElementById = id => id === 'schl-tk' ? b : id === 'schl-tk-sec' ? sec : null; };
+  { const a = stu('a', '가', '심리학과'); a.recs = [{ id: 'r1', user_id: 'a', score: 80, created_at: at(-2) }];
+    const tasks = [task({ id: 1, title: '진행 <b>과제</b>', need: 2 }), task({ id: 2, title: '다 한 과제', need: 1, due_on: ymd(dayOff(1)) }), task({ id: 3, title: '다른 학과', depts: ['경제학과'] }), task({ id: 4, title: '시작 전', starts_on: ymd(dayOff(2)), due_on: ymd(dayOff(9)) }),
+      task({ id: 5, title: '최근 끝남', starts_on: ymd(dayOff(-20)), due_on: ymd(dayOff(-10)) }), task({ id: 6, title: '오래전 끝남', starts_on: ymd(dayOff(-60)), due_on: ymd(dayOff(-40)) }), task({ id: 7, title: '닫은 과제', active: false })];
+    const c = mk({ students: [a], sb: route({ practice_tasks: () => ({ data: tasks, error: null }), interview_records: () => ({ data: [{ id: 'r1', user_id: 'a', created_at: at(-2), score: 80, purpose: 'major' }], error: null }) }) });
+    const b = box(), sec = { removed: false, remove() { this.removed = true; } }; withBox(c, b, sec); c.S.sel = 'a';
+    ok(c.H.stuSec().includes('id="schl-tk"') && /받은 연습 과제/.test(c.H.stuSec()), '학생 상세 칸 틀');
+    await c.H.paintStu(a);
+    const ids = c.H.stuTasks(a).map(t => t.id);
+    ok(ids.join() === '2,1,4,5', `진행 중(마감 가까운 순) → 시작 전 → 30일 안에 끝난 것 · 다른 학과·오래된·닫은 과제 빼기 (${ids.join()})`);
+    ok(/1\/2회/.test(b.innerHTML) && /다 함 \(1\/1회\)/.test(b.innerHTML), '진행 n/need회 · 다 했으면 "다 함" (연습 과제 칸과 같은 셈)');
+    ok(!/<b>과제<\/b>/.test(b.innerHTML) && /&lt;b&gt;과제/.test(b.innerHTML), '과제 이름에 HTML이 섞여도 글자로');
+    ok((b.innerHTML.match(/data-tkgo="/g) || []).length === 4, '과제마다 상세로 가는 버튼');
+    ok(c.sb.calls.filter(q => q.table === 'practice_tasks').length === 1 && c.sb.calls.filter(q => q.table === 'interview_records').length === 1, '과제·기록을 연습 과제 칸과 같이 한 번씩만 읽음');
+    await c.H.paintStu(a); ok(c.sb.calls.length === 2, '다시 열어도 또 읽지 않음');
+  }
+  { const a = stu('a', '가', '심리학과'); const c = mk({ students: [a], sb: route({ practice_tasks: () => ({ data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.practice_tasks'" } }) }) });
+    const b = box(), sec = { removed: false, remove() { this.removed = true; } }; withBox(c, b, sec); c.S.sel = 'a'; await c.H.paintStu(a);
+    ok(sec.removed, '과제 표가 없으면(047 전) 칸을 숨김'); }
+  { const a = stu('a', '가', '심리학과'); const c = mk({ students: [a], sb: route({ practice_tasks: () => ({ data: null, error: { message: 'Failed to fetch' } }) }) });
+    const b = box(); withBox(c, b, null); c.S.sel = 'a'; await c.H.paintStu(a); ok(/불러오지 못했어요/.test(b.innerHTML), '과제를 못 읽으면 알림'); }
+  { const a = stu('a', '가', '심리학과'); const c = mk({ students: [a], sb: route({ practice_tasks: () => ({ data: [task()], error: null }), interview_records: () => ({ data: null, error: { message: 'x' } }) }) });
+    const b = box(); withBox(c, b, null); c.S.sel = 'a'; await c.H.paintStu(a); ok(/진행을 세지 못했어요/.test(b.innerHTML) && /–/.test(b.innerHTML) && !/0\/3회/.test(b.innerHTML), '기록을 못 읽으면 진행 대신 "–" (0회로 잘못 보이지 않음)'); }
+  { const a = stu('a', '가', '심리학과'); const c = mk({ students: [a], sb: route({ practice_tasks: () => ({ data: [task({ depts: ['경제학과'] })], error: null }) }) });
+    const b = box(); withBox(c, b, null); c.S.sel = 'a'; await c.H.paintStu(a); ok(/받은 과제가 없어요/.test(b.innerHTML), '받은 과제가 없으면 안내'); }
+  { let rel; const a = stu('a', '가', '심리학과'); const c = mk({ students: [a], sb: route({ practice_tasks: () => new Promise(r => { rel = () => r({ data: [task()], error: null }); }) }) });
+    const b = box(); withBox(c, b, null); c.S.sel = 'a'; const p = c.H.paintStu(a); await ticks(); c.S.sel = 'zz'; rel(); await p; await ticks();
+    ok(/불러오는 중/.test(b.innerHTML) || b.innerHTML === '', '읽는 사이 다른 학생을 열면 그리지 않음'); }
+  { const many = Array.from({ length: 11 }, (_, i) => task({ id: i + 1, title: 't' + i })); const a = stu('a', '가', '심리학과');
+    const c = mk({ students: [a], sb: route({ practice_tasks: () => ({ data: many, error: null }) }) }); const b = box(); withBox(c, b, null); c.S.sel = 'a'; await c.H.paintStu(a);
+    ok((b.innerHTML.match(/data-tkgo="/g) || []).length === 8 && /그 밖 3개/.test(b.innerHTML), '8개까지 · 나머지는 개수'); }
+  // 최근 기록 버튼
+  { const c = mk(), a = stu('a', '<i>가</i>', '심리학과', { scores: [70] }), z = stu('z', '나', '심리학과');
+    ok(/data-hrec="a-0"/.test(c.H.recBtn(a)) && /최근 기록/.test(c.H.recBtn(a)) && !/<i>가/.test(c.H.recBtn(a)), '연습한 학생: 가장 최근 기록 버튼 (이름은 글자로)');
+    ok(c.H.recBtn(z) === '' && c.H.recBtn(null) === '', '연습이 없으면 버튼 없음');
+    const d = mk({ students: [stu('b', '다', '심리학과', { scores: [40, 40, 40, 80, 80] }), stu('y', '라', '심리학과', { joined: -20 })] }); await ready(d);
+    const html = d.S.vOverview(); ok(/data-hrec="b-0"/.test(html) && !/data-hrec="y-/.test(html), '현황 줄: 연습한 학생에게만 최근 기록 버튼');
+  }
+  ok(APP.includes("on('[data-hrec]', 'click', e=>{ e.stopPropagation(); this.openRecord(e.currentTarget.dataset.hrec, null); });") && APP.includes("try{ SchoolHelp.paintStu(p); }catch(_){}") && APP.includes("try{ return SchoolHelp.stuSec(); }catch(_){ return ''; }"), '이어 붙인 자리: 기록 창 열기(닫으면 현황 그대로) · 학생 상세 칸·그리기 try로');
   done();
 })();

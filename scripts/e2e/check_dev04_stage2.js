@@ -9,6 +9,8 @@
 //   comment-after (12-08) 한마디 뒤 다시 연습했는지: 교직원 기록 창 한마디 줄 '학생이 이 질문을 다시 연습했어요 · 날짜 · 처음 → 다시' / '아직 …' · 남기기 뒤 다시 그려도 · 학교 관리 학생 상세 목록 짧은 글
 //   comment-tpl   (12-08) 한마디 틀: 교직원 쓰는 칸의 '자주 쓰는 문장' 펼치기 → 문장 누르기(끝에·커서 자리·같은 문장 두 번 안 넣음) → 남기기 뒤에도 펼친 채 · 서버엔 남기기 1번만
 //   school-help   (12-08) 학교 관리 › 현황 '다음 상담에 참고'에 더한 사유(점수 떨어짐·과제 0회·한마디 안 읽음): 학교 관리 자료를 흉내 내 진짜 School.load → 현황 → 학생 목록 칩
+//   stu-tasks     (12-08) 학교 관리 학생 상세 '받은 연습 과제'(진행 n/need·시작 전·최근 끝남, 다른 학과 빼기, 누르면 과제 상세) · 현황 '다음 상담에 참고' 줄 '최근 기록' 버튼(닫으면 현황 그대로)
+//   comment-mine  (12-08) 한마디 틀 '내 문장': 빈 글 막기 → 지금 쓴 글 넣기 → 같은 글 두 번 막기 → 누르면 칸에 넣기 → 다시 열어도 남음 → 지우기 (서버엔 아무것도 안 보냄)
 //   comment-edit  (12-08) 교직원 한마디 고치기: 051 뒤 흉내(고친 때 칸 있음) · 고치기 → 글 칸 → 저장 → '고침' · 취소 · 051 전(칸 없음)엔 버튼 없음 · 학생 쪽 '고침'
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const vis = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -112,17 +114,17 @@ if (ARGS[0] === 'comment-edit') {
   const h2 = document.createElement('div'); h2.id = 'zv-rc-edit'; h2.style.cssText = 'position:fixed;inset:60px;z-index:9999;overflow:auto;background:#fff;padding:20px;max-width:720px'; document.body.appendChild(h2);
   await RecordComments.mountStaff(h2, 'rec-1', [0, 1, 2]); const box = h2.querySelector('.rc-staff');
   const e1 = box.querySelector('[data-rcedit]'), d1 = box.querySelector('[data-rcdel]');
-  out.after051 = { edit: box.querySelectorAll('[data-rcedit]').length, del: box.querySelectorAll('[data-rcdel]').length, editBtn: e1 && { vis: vis(e1), ...box2(e1) }, delBtn: d1 && { vis: vis(d1), ...box2(d1) }, otherMeta: box.querySelectorAll('.rc-meta')[1].innerText.replace(/s+/g, ' ') };
+  out.after051 = { edit: box.querySelectorAll('[data-rcedit]').length, del: box.querySelectorAll('[data-rcdel]').length, editBtn: e1 && { vis: vis(e1), ...box2(e1) }, delBtn: d1 && { vis: vis(d1), ...box2(d1) }, otherMeta: box.querySelectorAll('.rc-meta')[1].innerText.replace(/\s+/g, ' ') };
   box.querySelector('[data-rcbody]').value = '새로 쓰던 글'; e1.click(); await sleep(100);
   const ta = box.querySelector('[data-rcebody]'), sv = box.querySelector('[data-rcsave]'), cc = box.querySelector('[data-rccancel]');
   out.editing = { ta: ta && { vis: vis(ta), value: ta.value, focused: document.activeElement === ta, ...box2(ta) }, save: sv && { vis: vis(sv), text: sv.innerText }, cancel: cc && { vis: vis(cc), text: cc.innerText }, draftKept: box.querySelector('[data-rcbody]').value, delHidden: !box.querySelector('[data-rcdel="7"]'), item: box2(box.querySelector('.rc-editing')) };
   cc.click(); await sleep(100); out.cancelled = { ta: !!box.querySelector('[data-rcebody]'), body: box.querySelector('.rc-item p').innerText, sentUpdate: sent.some(x => /update/.test(x[1])) };
   box.querySelector('[data-rcedit]').click(); await sleep(100); box.querySelector('[data-rcebody]').value = '전체적으로 차분했어요. 다음엔 결론부터 말해 보세요.'; box.querySelector('[data-rcsave]').click(); await sleep(600);
-  out.saved = { ta: !!box.querySelector('[data-rcebody]'), meta: box.querySelector('.rc-meta').innerText.replace(/s+/g, ' '), body: box.querySelector('.rc-item p').innerText, toast: (document.querySelector('.toast, #toast') || {}).innerText, draftKept: box.querySelector('[data-rcbody]').value };
+  out.saved = { ta: !!box.querySelector('[data-rcebody]'), meta: box.querySelector('.rc-meta').innerText.replace(/\s+/g, ' '), body: box.querySelector('.rc-item p').innerText, toast: (document.querySelector('.toast, #toast') || {}).innerText, draftKept: box.querySelector('[data-rcbody]').value };
   // 학생 쪽: 고친 것에 '고침'
   T.record_comments = T.record_comments.map(r => Object.assign({}, r, { student_id: uid }));
   const h3 = document.createElement('div'); document.body.appendChild(h3); await RecordComments.mountStudent(h3, 'rec-1');
-  out.student = { metas: [...h3.querySelectorAll('.rc-meta')].map(m => m.innerText.replace(/s+/g, ' ')), edit: h3.querySelectorAll('[data-rcedit],[data-rcdel],[data-rcebody]').length }; h3.remove();
+  out.student = { metas: [...h3.querySelectorAll('.rc-meta')].map(m => m.innerText.replace(/\s+/g, ' ')), edit: h3.querySelectorAll('[data-rcedit],[data-rcdel],[data-rcebody]').length }; h3.remove();
   if (!ARGS.includes('keep')) h2.remove();
 }
 if (ARGS[0] === 'comment-retry') {
@@ -137,7 +139,7 @@ if (ARGS[0] === 'comment-retry') {
   if (btns[0]) { btns[0].click(); await sleep(1200); }
   host.remove();
   const s = StartFlow.s; out.flow = s ? { step: s.step, label: s.review && s.review.label, list: s.review && s.review.list.map(x => x.q), qcount: s.qcount } : null;
-  const fl = document.querySelector('#modal-flow.active, #modal-flow[open], .fl-wrap'); out.flowVisible = !!(fl && vis(fl)); out.flowText = fl ? fl.innerText.replace(/s+/g, ' ').slice(0, 300) : '';
+  const fl = document.querySelector('#modal-flow.active, #modal-flow[open], .fl-wrap'); out.flowVisible = !!(fl && vis(fl)); out.flowText = fl ? fl.innerText.replace(/\s+/g, ' ').slice(0, 300) : '';
   out.screen = (document.querySelector('.screen.active') || {}).id;
   if (!ARGS.includes('keep')) { try { StartFlow.close(); } catch (_) {} }
 }
@@ -152,7 +154,7 @@ if (ARGS[0] === 'comment-seen') {
   const h2 = document.createElement('div'); h2.className = 'schl-dr-body'; h2.style.cssText = 'position:fixed;inset:60px;z-index:9999;overflow:auto;background:#fff;padding:20px;max-width:720px';
   h2.innerHTML = '<section id="schl-rc-sec"><h3>학생에게 남긴 한마디</h3><div id="schl-rc"><p class="schl-dim">불러오는 중…</p></div></section>'; document.body.appendChild(h2);
   await RecordComments.stuLoad(sid, () => true); const li = h2.querySelector('.rc-stu-list li .schl-link');
-  out.school = { sum: (h2.querySelector('.rc-stu-sum') || {}).innerText, items: h2.querySelectorAll('.rc-stu-list li').length, row: li ? li.innerText.replace(/s+/g, ' ') : null, rowH: li ? Math.round(li.getBoundingClientRect().height) : 0, cols: li ? getComputedStyle(li).gridTemplateColumns : '' };
+  out.school = { sum: (h2.querySelector('.rc-stu-sum') || {}).innerText, items: h2.querySelectorAll('.rc-stu-list li').length, row: li ? li.innerText.replace(/\s+/g, ' ') : null, rowH: li ? Math.round(li.getBoundingClientRect().height) : 0, cols: li ? getComputedStyle(li).gridTemplateColumns : '' };
   if (!ARGS.includes('keep')) h2.remove();
   // 학생이 읽음 → 읽음 함수
   const got = []; R.record_comments_seen = a => { got.push(a.p_ids); return a.p_ids.length; };
@@ -172,7 +174,7 @@ if (ARGS[0] === 'comment-report') {
     RecordComments._rp = null; const h0 = RecordComments.rpSec(P); await sleep(500); const h = RecordComments.rpSec(P);
     const host = document.createElement('div'); host.className = 'rp-wrap'; host.style.cssText = 'position:fixed;inset:40px;z-index:9999;overflow:auto;background:#f4f4f2;padding:20px'; host.innerHTML = '<article class="rp-doc">' + h + '</article>'; document.body.appendChild(host);
     const sec = host.querySelector('#rp-fb'), kp = [...host.querySelectorAll('#rp-fb .rp-kpi')];
-    out.report = { loadingFirst: /불러오는 중/.test(h0), renders, sum: (sec.querySelector('.rp-sum') || {}).innerText, kpis: kp.map(k => k.innerText.replace(/s+/g, ' ')), kpiTop: [...new Set(kp.map(k => Math.round(k.getBoundingClientRect().top)))].length, rows: [...sec.querySelectorAll('tbody tr')].map(t => t.innerText.replace(/s+/g, ' ')), secW: Math.round(sec.getBoundingClientRect().width) };
+    out.report = { loadingFirst: /불러오는 중/.test(h0), renders, sum: (sec.querySelector('.rp-sum') || {}).innerText, kpis: kp.map(k => k.innerText.replace(/\s+/g, ' ')), kpiTop: [...new Set(kp.map(k => Math.round(k.getBoundingClientRect().top)))].length, rows: [...sec.querySelectorAll('tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ')), secW: Math.round(sec.getBoundingClientRect().width) };
     out.csv = RecordComments.csvRows(P).filter(r => r.length).slice(0, 6).map(r => r.join(','));
     if (!ARGS.includes('keep')) host.remove();
   } finally { School.d = keep.d; School.view = keep.view; School.sel = keep.sel; School.render = keep.render; state.adminView = keep.av; RecordComments._rp = null; }
@@ -228,11 +230,54 @@ if (ARGS[0] === 'school-help') {
   School.d = null; SchoolTasks.reset(); SchoolTasks.sel = null; SchoolTasks.form = null; SchoolHelp.key = '';
   await School.open('overview'); await sleep(2000);
   const card = [...document.querySelectorAll('#schl-main .schl-card')].find(c => /다음 상담에 참고/.test(c.innerText));
-  out.overview = card ? { sub: (card.querySelector('small') || {}).innerText, rows: [...card.querySelectorAll('.schl-help li')].map(li => li.innerText.replace(/s+/g, ' ')), tagTops: [...card.querySelectorAll('.schl-help li')].map(li => [...new Set([...li.querySelectorAll('.schl-tag')].map(t => Math.round(t.getBoundingClientRect().top)))].length), note: [...card.querySelectorAll('.schl-help-note')].map(x => x.innerText) } : null;
+  out.overview = card ? { sub: (card.querySelector('small') || {}).innerText, rows: [...card.querySelectorAll('.schl-help li')].map(li => li.innerText.replace(/\s+/g, ' ')), tagTops: [...card.querySelectorAll('.schl-help li')].map(li => [...new Set([...li.querySelectorAll('.schl-tag')].map(t => Math.round(t.getBoundingClientRect().top)))].length), note: [...card.querySelectorAll('.schl-help-note')].map(x => x.innerText) } : null;
   await School.open('students'); await sleep(800);
   out.chips = [...document.querySelectorAll('#schl-main [data-chip]')].map(b => b.innerText);
   out.byChip = {}; for (const k of ['help', 'drop', 'task', 'unread']) { const b = document.querySelector('#schl-main [data-chip="' + k + '"]'); if (!b) { out.byChip[k] = null; continue; } b.click(); await sleep(150); out.byChip[k] = [...document.querySelectorAll('#schl-main .schl-stu tbody tr b')].map(x => x.innerText); }
   if (!ARGS.includes('keep')) { const b = document.querySelector('#schl-main [data-chip=""]'); if (b) b.click(); await School.open('overview'); }
+}
+if (ARGS[0] === 'stu-tasks') {   // 12-08 학생 상세 '받은 연습 과제' · 현황 '다음 상담에 참고' 줄의 '최근 기록'
+  const sc = (u, n, list) => list.map((v, i) => ({ id: u + '-' + i, user_id: u, field_id: null, field_name: '전공', company_id: null, company_name: null, score: v, question_count: 5, duration_label: '', created_at: ago(n + i), mode: 'practice', set_kind: null, purpose: 'major' }));
+  const P = [['s1', '김가영', '심리학과', 60], ['s2', '이나래', '경제학과', 60]].map(([id, name, dept, j]) => ({ id, name, note: '', role: 'student', college: '사회과학대학', dept, scope_depts: null, status: null, created_at: ago(j), phone: '', is_test: false }));
+  const recs = [].concat(sc('s1', 1, [40, 40, 40, 70, 70]), sc('s2', 1, [70, 72])).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+  const tk = (id, title, o) => Object.assign({ id, title, memo: null, kind: 'any', company_id: null, company_name: null, need: 3, min_score: null, starts_on: ymd(-4), due_on: ymd(3), depts: null, active: true, created_by: uid }, o);
+  Object.assign(T, { profiles: P, interview_records: recs, interview_answers: [], career_inbody: [], user_resumes: [], prep_state: [], activity_log: [], debate_practice: [], record_comments: [],
+    practice_tasks: [tk(1, '이번 주 3회'), tk(2, '전공 2회 (60점 이상)', { kind: 'major', need: 2, min_score: 60, due_on: ymd(1) }), tk(3, '경제학과만', { depts: ['경제학과'] }), tk(4, '다음 주 과제', { starts_on: ymd(3), due_on: ymd(10) }), tk(5, '지난 과제', { starts_on: ymd(-20), due_on: ymd(-8) })] });
+  R.school_user_emails = () => [];
+  School.d = null; SchoolTasks.reset(); SchoolTasks.sel = null; SchoolTasks.form = null; SchoolHelp.key = '';
+  await School.open('overview'); await sleep(2000);
+  const card = [...document.querySelectorAll('#schl-main .schl-card')].find(c => /다음 상담에 참고/.test(c.innerText));
+  const rb = card && card.querySelector('[data-hrec]'); out.recBtn = rb ? { text: rb.innerText, rec: rb.dataset.hrec, vis: vis(rb), sameLine: Math.abs(rb.getBoundingClientRect().top - rb.closest('li').querySelector('b').getBoundingClientRect().top) < 30 } : null;
+  if (rb) { rb.click(); await sleep(1500); const m = document.getElementById('modal-record'); out.recOpen = m && m.classList.contains('active'); out.drawerOpen = !!document.querySelector('.schl-drawer.open, #schl-drawer.open');
+    const back = [...m.querySelectorAll('button')].find(b => vis(b) && /닫기|뒤로|←|✕|×/.test(b.innerText + (b.getAttribute('aria-label') || ''))); if (back) back.click(); else closeRecordModal(); await sleep(500);
+    out.afterClose = { modal: m.classList.contains('active'), view: School.view, drawer: !!document.querySelector('.schl-drawer.open, #schl-drawer.open') }; }
+  await School.openStudent('s1'); await sleep(1500);
+  const sec = document.getElementById('schl-tk-sec'), box = document.getElementById('schl-tk');
+  out.stu = sec ? { order: [...sec.previousElementSibling ? [sec.previousElementSibling.querySelector('h3') && sec.previousElementSibling.querySelector('h3').innerText] : []], next: sec.nextElementSibling && sec.nextElementSibling.id, rows: [...box.querySelectorAll('li')].map(li => li.innerText.replace(/\s+/g, ' ')), oneLine: [...box.querySelectorAll('li .schl-link')].map(b => [...new Set([...b.children].map(c => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2)))].length) } : null;
+  const go = box && box.querySelector('[data-tkgo="2"]'); if (go) { go.click(); await sleep(1500); out.toTask = { view: School.view, sel: SchoolTasks.sel, head: ((document.querySelector('#schl-main h2, #schl-main h3') || {}).innerText || '').slice(0, 60) }; }
+  if (!ARGS.includes('keep')) { await School.open('overview'); }
+}
+if (ARGS[0] === 'comment-mine') {   // 12-08 한마디 틀 '내 문장' (이 기기에만)
+  const sid = '00000000-0000-4000-8000-00000000f1f1', key = 'zp_rc_mytpl:' + uid;
+  if (!ARGS.includes('keepls')) localStorage.removeItem(key);
+  T.interview_records = [{ user_id: sid }]; T.record_comments = [];
+  const h = document.createElement('div'); h.style.cssText = 'position:fixed;inset:60px;z-index:9999;overflow:auto;background:#fff;padding:20px;max-width:720px'; document.body.appendChild(h);
+  await RecordComments.mountStaff(h, 'rec-1', [0, 1, 2]); const box = () => h.querySelector('.rc-staff') || h, ta = () => box().querySelector('[data-rcbody]');
+  box().querySelector('.rc-tpl summary').click(); await sleep(100);
+  const g = () => box().querySelector('.rc-tpl-mine'), toast = () => [...document.querySelectorAll('#toast-container .toast:not(.out) .toast-msg')].map(x => x.textContent).pop() || '';
+  out.mine = { empty: g() ? g().innerText.replace(/\s+/g, ' ') : null };
+  box().querySelector('[data-rctpladd]').click(); await sleep(150); out.mine.emptyAdd = toast();
+  ta().value = '면접관 눈을 보며 천천히 말해 보세요.'; box().querySelector('[data-rctpladd]').click(); await sleep(200);
+  out.mine.added = { open: !!box().querySelector('.rc-tpl').open, chips: [...box().querySelectorAll('[data-rctplm]')].map(b => b.innerText), text: ta().value, ls: localStorage.getItem(key), toast: toast() };
+  box().querySelector('[data-rctpladd]').click(); await sleep(150); out.mine.dupToast = toast(); out.mine.dupN = box().querySelectorAll('[data-rctplm]').length;
+  ta().value = ''; box().querySelector('[data-rctplm]').click(); await sleep(50); out.mine.ins = ta().value;
+  const x = box().querySelector('[data-rctplx]'); out.mine.xLabel = x && x.getAttribute('aria-label'); out.mine.xSize = x ? [Math.round(x.getBoundingClientRect().width), Math.round(x.getBoundingClientRect().height)] : null;
+  h.remove(); const h2 = document.createElement('div'); h2.style.cssText = h.style.cssText; document.body.appendChild(h2); await RecordComments.mountStaff(h2, 'rec-1', [0, 1, 2]);
+  out.mine.reopen = [...h2.querySelectorAll('[data-rctplm]')].map(b => b.textContent);
+  h2.querySelector('.rc-tpl summary').click(); await sleep(50); const x2 = h2.querySelector('[data-rctplx]'); if (x2) x2.click(); await sleep(150);
+  out.mine.afterDel = { chips: h2.querySelectorAll('[data-rctplm]').length, ls: localStorage.getItem(key), open: !!(h2.querySelector('.rc-tpl') || {}).open, keepText: (h2.querySelector('[data-rcbody]') || {}).value };
+  out.mine.serverWrites = sent.filter(s => /insert|update|delete/.test(s[1])).length;
+  if (!ARGS.includes('keep')) h2.remove();
 }
 out.sent = sent.map(x => x.join(':')).filter((x, i, a) => a.indexOf(x) === i);
 return out;

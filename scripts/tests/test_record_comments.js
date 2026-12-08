@@ -11,6 +11,7 @@
 //  [11] 2026-12-08 이용 보고서 '교직원 피드백' 절: 기간 숫자(남긴 한마디·받은 학생·읽음·받은 뒤 다시 연습·점수) · 학교 관리에 보이는 학생만 · 표 없음이면 절 없음 · 못 읽음·일부만 · 늦은 결과 버림 · 엑셀 줄
 //  [12] 2026-12-08 한마디 틀(자주 쓰는 문장): 교직원 쓰는 칸에만 · 커서 자리에 띄어 넣기 · 안 눌렀으면 끝에 · 같은 문장 두 번 안 넣음 · 500자 넘으면 알림 · 서버에 안 보냄 · 펼친 채 다시 그림 · HTML 글자로
 //  [13] 2026-12-08 한마디 뒤 다시 연습했는지: 질문 한마디만 · 한마디 뒤 기록에서 같은 질문(띄어쓰기 무시·꼬리질문 빼기) · 첫 기록 점수와 처음 점수 · 몇 번 · 아직 안 함 · 모르면 안 보임 · 다른 학생 것 빼기 · 못 읽으면 null(예전 그대로) · 1,000행 넘음 · 창이 닫히면 안 붙임 · 다시 그려도 보임 · HTML 글자로
+//  [14] 2026-12-08 한마디 틀 내 문장: 더하기(빈 글·같은 문장·120자·12개) · 지우기(확인 창 없음) · 계정별·이 기기에만 · 깨진 값 · 저장 실패 알림 · HTML 글자로 · 서버에 안 보냄
 //  [9] 2026-12-08 한마디에서 이 질문 다시 연습: 질문에 남긴 것만(꼬리질문 빼고) · 그 질문 하나로 복습 면접 · 질문 글 못 읽으면 버튼만 없음 · 교직원 화면엔 없음
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
@@ -525,5 +526,34 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     // 이어 붙인 자리
     ok(APP.includes("try{ this.afterMount(box, sid, r.data || []); }catch(_){}") && APP.includes("try{ const m = await this.afterFor(sid, L.slice(0, 12));"), '기록 창·학생 상세에서 try로 부름 (기다리지 않거나 목록을 먼저 그림)');
   }
+  console.log('[14] 한마디 틀 내 문장 (2026-12-08 사용자 요청 3번)');
+  { const c = mk(), R = c.RecordComments, key = 'zp_rc_mytpl:staff1';
+    ok(R.myGet().length === 0 && /rc-tpl-none/.test(R.myHtml()) && /data-rctpladd/.test(R.myHtml()), '처음엔 비어 있음 · 안내 글 · 더하기 버튼');
+    ok(R.myAdd('  결론부터   다시\n말해 보세요. ') === true && R.myGet()[0] === '결론부터 다시 말해 보세요.' && JSON.parse(c.store.get(key))[0] === '결론부터 다시 말해 보세요.', '지금 쓴 글을 저장 (띄어쓰기 정리) · 계정별 칸');
+    const t0 = c.out.toasts.length;
+    ok(R.myAdd('') === false && /먼저 글 칸/.test(c.out.toasts[t0]), '빈 글: 저장 안 하고 알림');
+    ok(R.myAdd('결론부터 다시 말해 보세요.') === false && /이미 있는/.test(c.out.toasts[t0 + 1]), '같은 문장: 두 번 안 넣음');
+    ok(R.myAdd(R.TPL[0][2]) === false && R.myGet().length === 1, '정해 둔 문장과 같으면 안 넣음');
+    ok(R.myAdd('가'.repeat(121)) === false && /120자/.test(c.out.toasts[c.out.toasts.length - 1]) && R.myAdd('가'.repeat(120)) === true, '120자까지');
+    for (let i = 0; i < 10; i++) R.myAdd('문장 ' + i);
+    ok(R.myGet().length === 12 && R.myAdd('하나 더') === false && /12개까지/.test(c.out.toasts[c.out.toasts.length - 1]), '12개까지 · 넘으면 알림');
+    ok(R.myDel(0) === true && R.myGet().length === 11 && R.myGet()[0] === '가'.repeat(120) && /지웠어요/.test(c.out.toasts[c.out.toasts.length - 1]), '지우기: 확인 창 없이 바로');
+    ok(R.myDel(99) === false && R.myDel(-1) === false && R.myGet().length === 11, '없는 번호는 아무것도 안 함');
+    const h = R.myHtml(); ok((h.match(/data-rctplm="/g) || []).length === 11 && (h.match(/data-rctplx="/g) || []).length === 11 && /이 기기에만/.test(h), '내 문장마다 넣기·지우기 버튼 · "이 기기에만"');
+  }
+  { const c = mk({ ls: { 'zp_rc_mytpl:staff1': '{깨짐' } }); ok(c.RecordComments.myGet().length === 0, '저장된 값이 깨져 있으면 빈 목록 (멈추지 않음)'); }
+  { const c = mk({ ls: { 'zp_rc_mytpl:staff1': JSON.stringify({ a: 1 }) } }); ok(c.RecordComments.myGet().length === 0, '배열이 아니면 빈 목록'); }
+  { const c = mk({ ls: { 'zp_rc_mytpl:staff1': JSON.stringify([1, null, ' ', '좋아요', 'x'.repeat(300)].concat(Array.from({ length: 20 }, (_, i) => 'n' + i))) } });
+    const L = c.RecordComments.myGet(); ok(L[0] === '좋아요' && L[1].length === 120 && L.length === 12, '이상한 값은 빼고 · 120자로 자르고 · 12개까지'); }
+  { const c = mk({ ls: { 'zp_rc_mytpl:other': JSON.stringify(['남의 문장']) } }); ok(c.RecordComments.myGet().length === 0, '다른 계정의 내 문장은 안 보임'); }
+  { const c = mk({ lsFail: true }); ok(c.RecordComments.myAdd('좋아요') === false && /저장하지 못했어요/.test(c.out.toasts[0]), '기기에 저장 못 하면 알림 · 저장 안 됨'); }
+  { const c = mk({ user: null }); ok(c.RecordComments.myAdd('좋아요') === false && c.store.size === 0, '로그인이 없으면 저장 안 함'); }
+  { const c = mk(), R = c.RecordComments; R.myAdd('<b>굵게</b> "따옴표"'); const h = R.myHtml(); ok(!/<b>굵게/.test(h) && /&lt;b&gt;굵게/.test(h), '내 문장에 HTML이 섞여도 글자로');
+    const ta = { value: '앞말', dataset: {}, focus() {}, setSelectionRange() {} }; ok(R.tplIns({ querySelector: () => ta }, -1, R.myGet()[0]) === true && ta.value === '앞말 <b>굵게</b> "따옴표"', '내 문장 누르면 글 칸에 넣음 (정해 둔 문장과 같은 방법)');
+    ok(R.tplIns({ querySelector: () => ta }, -1, undefined) === false, '없는 내 문장 번호면 아무것도 안 함');
+    const host = el(); R.paintStaff(host, 'r1', 'stu1', [], ['0']); ok(/rc-tpl-mine/.test(host.innerHTML) && /data-rctplm="0"/.test(host.innerHTML) && host.innerHTML.indexOf('rc-tpl-mine') < host.innerHTML.indexOf('</details>'), '교직원 쓰는 칸의 자주 쓰는 문장 안에 "내 문장" 줄');
+    ok(c.sb.calls.length === 0, '내 문장은 서버에 보내지 않음 (기기에만)');
+  }
+  ok(APP.includes("try{ return this.myHtml(); }catch(_){ return ''; }") && APP.includes("if(this.myAdd(t ? t.value : '')) re();") && APP.includes("if(this.myDel(+b.dataset.rctplx)) re();"), '쓰는 칸: try로 감쌈 · 더하기·지우기 뒤 다시 그림(쓰던 글 그대로)');
   done();
 })().catch(e => { console.error(e); process.exitCode = 1; });
