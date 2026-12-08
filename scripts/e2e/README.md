@@ -25,7 +25,7 @@ N=/c/Users/user/AppData/Local/Programs/cursor/Cursor.exe     # Node가 없으면
 ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/serve.js . 5500 &        # 1) 앱 서버 (이미 떠 있으면 건너뜀)
 bash scripts/e2e/launch.sh chrome 9341                         # 2) 서버 막은 크롬 (엣지는 edge)
 ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/cdp.js 9341 scripts/e2e/fake_login.js 2000 -- student   # 3) 가짜 학생 (staff·dept)
-ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/cdp.js 9341 scripts/e2e/check_dev04_stage2.js 1500 -- home   # 4) 확인 (home·debate·staff·comment-edit·comment-retry·comment-seen·comment-report·school-help·comment-tpl·comment-after·stu-tasks·comment-mine)
+ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/cdp.js 9341 scripts/e2e/check_dev04_stage2.js 1500 -- home   # 4) 확인 (home·debate·staff·comment-edit·comment-retry·comment-seen·comment-report·school-help·comment-tpl·comment-after·stu-tasks·comment-mine·fixes-1208·fixes-1208-stu(학생))
 ELECTRON_RUN_AS_NODE=1 $N scripts/e2e/cdp.js 9341 -e "return document.title" 300            # 한 줄 실행도 됨
 ```
 

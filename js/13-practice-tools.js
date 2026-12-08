@@ -1114,7 +1114,8 @@ const StudyHost = {
     if(x === 'failed' && w){ w.hidden = false; w.innerHTML = `<b>영상 연결이 되지 않았어요</b><p>학교·회사 와이파이에서는 막힐 수 있어요. 휴대폰 데이터(LTE)로 바꾸거나, 같이 있거나 다른 영상통화를 켜고 진행해 주세요. 점수 매기기는 그대로 돼요.</p><button type="button" class="pk-btn" onclick="StudyHost.call && StudyHost.call.offer()">다시 연결</button>`; }
     if(x === 'bye' && w){ w.hidden = false; w.innerHTML = `<b>친구가 연습을 마쳤어요</b><p>친구가 점수를 보내면 '친구와 함께 연습'에서 볼 수 있어요.</p><button type="button" class="pk-btn pri" onclick="StudyHost.end()">닫기</button>`; }
   },
-  showQ(i, n, text){ const q = document.getElementById('sv-q'); if(!q) return; q.innerHTML = i < 0 ? `<small>질문 끝</small><p>친구가 마지막 한마디를 쓰고 있어요</p>` : `<small>질문 ${i + 1} / ${n}</small><p>${escapeHtml(text || '')}</p>`; },
+  showQ(i, n, text){ const q = document.getElementById('sv-q'); if(!q) return; i = Math.floor(Number(i)); n = Math.floor(Number(n)); if(!isFinite(i)) return; if(!isFinite(n) || n < 1) n = '?';   // 2026-12-08 친구 쪽에서 오는 번호는 확인 없는 값이라 숫자만 씀 — 글이 섞여 오면 HTML로 실행될 수 있던 것
+    q.innerHTML = i < 0 ? `<small>질문 끝</small><p>친구가 마지막 한마디를 쓰고 있어요</p>` : `<small>질문 ${i + 1} / ${n}</small><p>${escapeHtml(text || '')}</p>`; },
   toggle(kind){ const s = this.call && this.call.stream; if(!s) return; const tr = kind === 'audio' ? s.getAudioTracks() : s.getVideoTracks(); if(!tr.length) return; const on = !tr[0].enabled; tr.forEach(t=>t.enabled = on); if(kind === 'audio') this.mic = on; else this.cam = on; this.paintCtl(); },
   paintCtl(){ const a = document.getElementById('sv-mic'), v = document.getElementById('sv-cam'); if(a){ a.textContent = this.mic ? '🎙 마이크 끄기' : '🔇 마이크 켜기'; a.classList.toggle('off', !this.mic); } if(v){ v.textContent = this.cam ? '📷 카메라 끄기' : '🚫 카메라 켜기'; v.classList.toggle('off', !this.cam); } },
   end(){ try{ if(this.call) this.call.close(); }catch(_){} this.call = null; const ov = document.getElementById('sv-ov'); if(ov) ov.remove(); document.documentElement.classList.remove('sv-open'); Study.open(); },

@@ -353,7 +353,7 @@ const School = {
     const af = this.G('afind'); if(af) af.hidden = !this.can('admin');   // 예전 관리 기능 찾기는 관리자만
     const st = document.querySelector('#screen-admin .admin-sidebar-title'); if(st) st.textContent = r === 'admin' ? '관리자 메뉴' : `${SC_ROLE[r]} 메뉴`;
   },
-  show(sub){ this.view = sub; this.closeStudent(); if(sub !== 'roles') this.edit = null; this.paintNav(); if(!this.d) this.load(); else this.render(); },
+  show(sub){ this.view = sub; this.closeStudent(); if(sub !== 'roles') this.edit = null; this.paintNav(); if(!this.d){ const uid = (state.currentUser || {}).id; if(!this._ldP || this._ldUid !== uid){ this._ldUid = uid; const p = this._ldP = Promise.resolve().then(()=>this.load()).catch(e=>console.warn('[학교 관리 불러오기]', e)).finally(()=>{ if(this._ldP === p) this._ldP = null; }); } } else this.render(); },   // 2026-12-08 처음 불러오는 중에 메뉴를 누르면 표 8개 전체 읽기가 누른 만큼 겹쳐 돌던 것 — 읽는 중이면 그 결과를 기다림(다 읽으면 마지막 고른 화면을 그림)
   /** 2026-11-12z2 시안 45~51: 교직원·학과 담당은 위 글자 메뉴 하나로 (관리자는 기존 메뉴 그대로) */
   paintNav(){ const on = this.isOn(), adm = this.can('admin'), sc = document.getElementById('screen-admin'), nv = this.G('schl-tnav');
     if(sc){ sc.classList.toggle('schl-lite', on && !adm); sc.classList.toggle('adm-lite', on && adm); } if(!nv) return; nv.hidden = !on; if(!on) return;
@@ -404,6 +404,7 @@ const School = {
   },
   deptOf(p){ if(p.dept) return [p.college || '', p.dept]; const m = String(p.note || '').match(/^(\S+대학)\s+(\S+)$/); return m ? [m[1], m[2]] : ['', '']; },
   async load(){
+    const seq = this._ldSeq = (this._ldSeq || 0) + 1, uid = (state.currentUser || {}).id;   // 2026-12-08 '새로고침'·'테스트 계정 제외'를 빨리 여러 번 누르면 늦게 끝난 앞 읽기가 새 설정 결과를 덮던 것 — 마지막 읽기만 씀
     const main = this.G('schl-main'); main.innerHTML = '<p class="schl-load">학생 정보를 불러오는 중…</p>';
     const q = p=>Promise.resolve(p).then(r=>r, e=>({ error:e }));
     const since30 = new Date(Date.now() - 30 * 86400000).toISOString();
@@ -435,6 +436,7 @@ const School = {
     const sid = new Set(students.map(x=>x.id)), sMap = {}; students.forEach(x=>{ sMap[x.id] = x; });
     const recs = ((rc && rc.data) || []).filter(r=>sid.has(r.user_id));
     const dbs = ((db && !db.error && db.data) || []).filter(r=>sid.has(r.user_id));
+    if(seq !== this._ldSeq || (state.currentUser || {}).id !== uid) return;   // 그사이 다른 계정으로 바뀌었으면 쓰지 않음
     this.d = { people, pMap: Object.fromEntries(people.map(p=>[p.id, p])), students, sMap, recs, dbs, errs, at: Date.now() };
     if(this.can('manage')) this.loadFbCount();
     this.render();
@@ -602,7 +604,9 @@ const School = {
   },
   async addNote(p){
     const t = this.G('schl-note'), body = (t.value || '').trim(); if(!body) return showToast('메모 내용을 적어 주세요');
-    const { error } = await sb.from('staff_notes').insert({ student_id: p.id, author_id: state.currentUser.id, body });
+    if(this._noteBusy) return; const bt = document.querySelector('[data-noteadd]');   // 2026-12-08 저장하는 동안 버튼을 막음 — 두 번 누르면 같은 메모가 두 개 생기던 것
+    this._noteBusy = true; if(bt) bt.disabled = true;
+    let error; try{ ({ error } = await sb.from('staff_notes').insert({ student_id: p.id, author_id: state.currentUser.id, body })); }catch(e){ error = e; } finally { this._noteBusy = false; if(bt) bt.disabled = false; }
     if(error) return showToast('메모를 남기지 못했어요. ' + friendlyErr(error), 'warn');
     t.value = ''; showToast('상담 메모를 남겼어요', 'ok'); try{ Activity.log('school_note', { student: p.id }); }catch(_){} this.loadNotes(p);
   },
@@ -665,7 +669,9 @@ const School = {
   async addNotice(){
     const t = this.G('schl-nt-t').value.trim(), b = this.G('schl-nt-b').value.trim(), e = this.G('schl-nt-e').value;
     if(!t) return showToast('공지 제목을 적어 주세요');
-    const { error } = await sb.from('notices').insert({ title: t, body: b, ends_at: e ? new Date(e + 'T23:59:59+09:00').toISOString() : null, active: true });
+    if(this._ntBusy) return; const bt = document.querySelector('[data-ntadd]');   // 2026-12-08 저장하는 동안 버튼을 막음 — 두 번 누르면 공지가 학생 화면에 두 번 뜨던 것
+    this._ntBusy = true; if(bt) bt.disabled = true;
+    let error; try{ ({ error } = await sb.from('notices').insert({ title: t, body: b, ends_at: e ? new Date(e + 'T23:59:59+09:00').toISOString() : null, active: true })); }catch(e2){ error = e2; } finally { this._ntBusy = false; if(bt) bt.disabled = false; }
     if(error) return showToast('공지를 올리지 못했어요. ' + friendlyErr(error), 'warn');
     showToast('공지를 올렸어요. 학생 화면에 바로 보여요.', 'ok'); this.G('schl-nt-t').value = ''; this.G('schl-nt-b').value = ''; this.G('schl-nt-e').value = ''; this.loadTalk();
   },
@@ -1673,7 +1679,7 @@ async function openGrowthView(field){
   document.getElementById('record-modal-desc').textContent = `${fname} · 연습 ${pool.length}회`;
   state.recordBackFn = null;
   document.getElementById('record-back-btn').style.display = '';
-  const body = document.getElementById('record-modal-body');
+  const body = document.getElementById('record-modal-body'); delete body.dataset.rid;   // 2026-12-08 같은 창에 실력 변화를 그림 — 늦게 온 기록이 덮어쓰지 않게 (openRecordDetailOld)
   document.getElementById('modal-record').classList.add('active');
   const chips = fields.length > 1 ? `<div class="gr-fields">${[['','전체']].concat(fields.map(id=>[id, (FIELDS.find(f=>f.id===id)||{}).name || id])).map(([id,nm])=>`<button type="button" class="chip${id===field?' sel':''}" onclick="openGrowthView('${id}')">${escapeHtml(nm)}</button>`).join('')}</div>` : '';
   if(pool.length < 2){ body.innerHTML = chips + '<div class="qa-empty">2회 이상 연습하면 실력 변화를 보여 드려요.</div>'; return; }

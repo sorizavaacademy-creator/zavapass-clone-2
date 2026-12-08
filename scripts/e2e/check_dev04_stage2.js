@@ -11,6 +11,8 @@
 //   school-help   (12-08) 학교 관리 › 현황 '다음 상담에 참고'에 더한 사유(점수 떨어짐·과제 0회·한마디 안 읽음): 학교 관리 자료를 흉내 내 진짜 School.load → 현황 → 학생 목록 칩
 //   stu-tasks     (12-08) 학교 관리 학생 상세 '받은 연습 과제'(진행 n/need·시작 전·최근 끝남, 다른 학과 빼기, 누르면 과제 상세) · 현황 '다음 상담에 참고' 줄 '최근 기록' 버튼(닫으면 현황 그대로)
 //   comment-mine  (12-08) 한마디 틀 '내 문장': 빈 글 막기 → 지금 쓴 글 넣기 → 같은 글 두 번 막기 → 누르면 칸에 넣기 → 다시 열어도 남음 → 지우기 (서버엔 아무것도 안 보냄)
+//   fixes-1208    (12-08 코드 점검) 교직원: 학교 관리 메뉴를 빨리 눌러도 읽기 한 번 · 메모·공지 두 번 눌러도 한 번 · 기록 창 늦게 온 앞 기록이 뒤 기록·목록을 덮지 않음
+//   fixes-1208-stu (12-08 코드 점검) 학생(fake_login student): 지난 기록 → 결과 화면(예전 그대로) · 0.5초 넘으면 '여는 중' · 마지막에 누른 것만 · 그사이 다른 화면이면 열지 않음
 //   comment-edit  (12-08) 교직원 한마디 고치기: 051 뒤 흉내(고친 때 칸 있음) · 고치기 → 글 칸 → 저장 → '고침' · 취소 · 051 전(칸 없음)엔 버튼 없음 · 학생 쪽 '고침'
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const vis = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
@@ -278,6 +280,57 @@ if (ARGS[0] === 'comment-mine') {   // 12-08 한마디 틀 '내 문장' (이 기
   out.mine.afterDel = { chips: h2.querySelectorAll('[data-rctplm]').length, ls: localStorage.getItem(key), open: !!(h2.querySelector('.rc-tpl') || {}).open, keepText: (h2.querySelector('[data-rcbody]') || {}).value };
   out.mine.serverWrites = sent.filter(s => /insert|update|delete/.test(s[1])).length;
   if (!ARGS.includes('keep')) h2.remove();
+}
+// 12-08 코드 점검 고친 것: 기록 하나의 답만 늦게 돌려주는 흉내 (그 기록 번호로 eq 하면 1.5초 늦게)
+const slowAns = slowId => { const f0 = sb.from; sb.from = t => { const q = f0(t); if (t !== 'interview_answers') return q; let slow = false;
+  const w = new Proxy(q, { get(o, k) { if (k === 'then') return (a, b) => sleep(slow ? 1500 : 0).then(() => new Promise((r, j) => o.then(r, j))).then(a, b);
+    if (k === 'eq') return (c, v) => { if (v === slowId) slow = true; o.eq(c, v); return w; }; const f = o[k]; return typeof f === 'function' ? (...x) => { f(...x); return w; } : f; } }); return w; };
+  return () => { sb.from = f0; }; };
+const ansRows = (rid, tag) => [0, 1].map(i => ({ id: rid + '-' + i, record_id: rid, question_index: i, question_text: tag + ' 질문 ' + (i + 1), answer_text: tag + ' 답 ' + (i + 1), score: 70 + i, feedback: '', kind: null }));
+if (ARGS[0] === 'fixes-1208') {   // 교직원: 학교 관리 읽기 한 번 · 메모·공지 두 번 눌러도 한 번 · 기록 창 늦게 온 앞 기록
+  const P = [['s1', '김가영', '심리학과']].map(([id, name, dept]) => ({ id, name, note: '', role: 'student', college: '사회과학대학', dept, scope_depts: null, status: null, created_at: ago(30), phone: '', is_test: false }));
+  Object.assign(T, { profiles: P, interview_records: ops => { const e = (ops.find(o => o[0] === 'eq') || []); return e[1] === 'id' ? [{ id: e[2], user_id: 's1', set_kind: null }] : [{ id: 'rec-A', user_id: 's1', field_id: null, field_name: '전공', score: 70, question_count: 2, duration_label: '', created_at: ago(2), mode: 'practice', purpose: 'major' }]; },
+    interview_answers: ops => { const e = (ops.find(o => o[0] === 'eq') || []); return e[2] === 'rec-A' ? ansRows('rec-A', 'A기록') : e[2] === 'rec-B' ? ansRows('rec-B', 'B기록') : []; },
+    career_inbody: [], user_resumes: [], prep_state: [], activity_log: [], debate_practice: [], practice_tasks: [], record_comments: [], staff_notes: [], notices: [], feedback: [] });
+  R.school_user_emails = () => [];
+  School.d = null; School._ldP = null; SchoolTasks.reset(); SchoolHelp.key = '';
+  const n0 = sent.length; School.open('overview'); School.open('students'); School.open('records'); await sleep(2000);
+  out.load = { profilesReads: sent.slice(n0).filter(x => x[0] === 'profiles').length, view: School.view, main: (document.querySelector('#schl-main h2') || {}).innerText };
+  await School.openStudent('s1'); await sleep(800);
+  const ta = document.getElementById('schl-note'), nb = document.querySelector('[data-noteadd]'); ta.value = '두 번 눌러 보는 메모'; const n1 = sent.length; nb.click(); const dis = nb.disabled; nb.click(); nb.click(); await sleep(800);
+  out.note = { inserts: sent.slice(n1).filter(x => x[0] === 'staff_notes' && /insert/.test(x[1])).length, disabledWhileSaving: dis, after: { disabled: nb.disabled, cleared: ta.value === '' } };
+  School.closeStudent(); await School.open('talk'); await sleep(800);
+  const nt = document.getElementById('schl-nt-t'), ntb = document.querySelector('[data-ntadd]'); nt.value = '두 번 눌러 보는 공지'; const n2 = sent.length; ntb.click(); ntb.click(); await sleep(800);
+  out.notice = { inserts: sent.slice(n2).filter(x => x[0] === 'notices' && /insert/.test(x[1])).length, after: { disabled: ntb.disabled, cleared: nt.value === '' } };
+  // 기록 창: A(늦게 옴)를 열고 바로 B를 엶 → B만
+  state.historyRecords = [{ id: 'rec-A', fieldName: 'A분야', score: 70, durationLabel: '', dateLabel: 'A날' }, { id: 'rec-B', fieldName: 'B분야', score: 80, durationLabel: '', dateLabel: 'B날' }];
+  const undo = slowAns('rec-A'); state.recordViewOther = true; openRecordDetail('rec-A'); await sleep(300); state.recordViewOther = true; openRecordDetail('rec-B'); await sleep(2600); undo();
+  const body = document.getElementById('record-modal-body');
+  out.recRace = { title: document.getElementById('record-modal-title').textContent, hasB: /B기록 답 1/.test(body.innerText), hasA: /A기록/.test(body.innerText), staffBoxes: body.querySelectorAll('.rc-staff').length, rid: body.dataset.rid, pdfName: RecordPdf.ctx && RecordPdf.ctx.recordId };
+  // 기록 A(늦게 옴)를 열고 '목록으로' → 목록이 덮이지 않음
+  const undo2 = slowAns('rec-A'); state.recordViewOther = true; openRecordDetail('rec-A', true); for (let i = 0; i < 40 && !(body.dataset.rid === 'rec-A' && /불러오는 중/.test(body.innerText)); i++) await sleep(100); const wasLoading = /불러오는 중/.test(body.innerText); state.currentUser.isAdmin = true; try{ openAllHistory(); }finally{ state.currentUser.isAdmin = false; } const listHtml = body.innerHTML; await sleep(3000); undo2();   // 목록을 이 창에 그리는 길(관리자)로
+  out.recBackList = { wasLoading, kept: body.innerHTML === listHtml, hasA: /A기록/.test(body.innerText), isList: /record-list-row/.test(body.innerHTML) };
+  closeRecordModal();
+}
+if (ARGS[0] === 'fixes-1208-stu') {   // 학생: 지난 기록 열기 — 예전처럼 결과 화면 · "여는 중" · 마지막에 누른 것만 · 다른 화면으로 가면 열지 않음
+  const recOf = id => ({ id, user_id: uid, field_id: null, field_name: '전공', score: 72, question_count: 2, duration_label: '3분', created_at: ago(1), mode: 'dialog', purpose: 'major', company_name: null, nonverbal: null });
+  T.interview_records = ops => { const e = (ops.find(o => o[0] === 'eq') || []); return e[1] === 'id' ? [recOf(e[2])] : [recOf('rec-A'), recOf('rec-B')]; };
+  T.interview_answers = ops => { const e = (ops.find(o => o[0] === 'eq') || []); return e[2] === 'rec-A' ? ansRows('rec-A', 'A기록') : e[2] === 'rec-B' ? ansRows('rec-B', 'B기록') : []; };
+  T.record_comments = []; T.answer_retries = [];
+  showScreen('screen-dashboard'); await sleep(300);
+  await openRecordDetail('rec-B'); await sleep(800);
+  out.normal = { screen: (document.querySelector('.screen.active') || {}).id, saved: state.savedRecordId, q: (state.interviewQuestions || []).map(q => q.q).join('|') };
+  showScreen('screen-dashboard'); await sleep(300);
+  const toasts0 = document.querySelectorAll('#toast-container .toast').length;
+  const undo = slowAns('rec-A'); const pA = openRecordDetail('rec-A'); await sleep(700);
+  out.toast = [...document.querySelectorAll('#toast-container .toast-msg')].map(x => x.textContent).filter(t => /여는 중/.test(t));
+  const pB = openRecordDetail('rec-B'); await Promise.all([pA, pB]); await sleep(300); undo();
+  out.race = { screen: (document.querySelector('.screen.active') || {}).id, saved: state.savedRecordId, recordModal: document.getElementById('modal-record').classList.contains('active') };
+  showScreen('screen-dashboard'); await sleep(300);
+  const undo2 = slowAns('rec-A'); const pC = openRecordDetail('rec-A'); await sleep(300); const other = [...document.querySelectorAll('.screen')].find(s => s.id !== 'screen-dashboard' && s.id !== 'screen-result' && s.id !== 'screen-login' && /mypage|history|prep|practice/.test(s.id)); if (other) showScreen(other.id);
+  await pC; await sleep(300); undo2();
+  out.away = { went: other && other.id, screen: (document.querySelector('.screen.active') || {}).id, recordModal: document.getElementById('modal-record').classList.contains('active') };
+  showScreen('screen-dashboard');
 }
 out.sent = sent.map(x => x.join(':')).filter((x, i, a) => a.indexOf(x) === i);
 return out;

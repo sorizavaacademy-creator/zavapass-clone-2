@@ -995,6 +995,7 @@ function openAllHistory(){
   document.getElementById('record-modal-title').textContent = '리포트';
   document.getElementById('record-modal-desc').textContent = `최근 ${list.length}회 · 기록을 클릭하면 답변과 피드백을 다시 볼 수 있어요.`;
   document.getElementById('record-back-btn').style.display = 'none';
+  delete document.getElementById('record-modal-body').dataset.rid;   // 2026-12-08 목록을 그림 — 늦게 온 기록이 덮어쓰지 않게 (openRecordDetailOld)
   document.getElementById('record-modal-body').innerHTML = (list.length >= 2 ? `<button type="button" class="gr-open" onclick="openGrowthView()"><b>내 실력 변화 보기</b><span>점수 흐름 · 항목별 변화 · 같은 질문 다시 답한 기록</span></button>` : '') + (list.length
     ? list.map(h=>`
         <div class="record-list-row" onclick="openRecordDetail('${h.id}', true)">
@@ -1017,6 +1018,7 @@ async function openRecordDetailOld(recordId, fromList){
   const other = !!state.recordViewOther || !!(state.currentUser && state.currentUser.isAdmin); state.recordViewOther = false;   // 2026-11-13d 다른 사람(학생)의 기록을 보는 중
   const rec = (state.historyRecords || []).find(h=>String(h.id)===String(recordId));
   const body = document.getElementById('record-modal-body');
+  const seq = openRecordDetailOld._seq = (openRecordDetailOld._seq || 0) + 1; body.dataset.rid = String(recordId);   // 2026-12-08 기록 A를 열었다 바로 B를 열면 늦게 온 A의 답이 B 제목 아래 그려지고(PDF도 B 이름에 A 내용) 한마디도 섞이던 것 — 마지막에 연 기록만 그림
   document.getElementById('record-modal-title').textContent = rec ? `${rec.fieldName} 모의면접` : '면접 기록';
   document.getElementById('record-modal-desc').textContent = rec
     ? `${rec.dateLabel}${rec.durationLabel ? ' · 소요 '+durText(rec.durationLabel) : ''} · 종합 ${rec.score}점`
@@ -1031,6 +1033,7 @@ async function openRecordDetailOld(recordId, fromList){
     sb.from('interview_answers').select('*').eq('record_id', recordId).order('question_index', {ascending:true}),
     sb.from('interview_records').select('set_kind, set_overtime, set_review, nonverbal').eq('id', recordId).maybeSingle().then(r=>r && r.error ? sb.from('interview_records').select('set_kind, set_overtime, set_review').eq('id', recordId).maybeSingle() : r, ()=>({data:null})),
   ]);
+  if(seq !== openRecordDetailOld._seq || body.dataset.rid !== String(recordId) || !document.getElementById('modal-record').classList.contains('active')) return;   // 2026-12-08 그사이 다른 기록·목록을 열었거나 창을 닫음
   const { data, error } = ansRes;
   const setRow = setRes && !setRes.error ? setRes.data : null;
   const setHead = ((setRow && setRow.set_kind) ? setReviewMiniHtml(setRow) : '') + (setRow && setRow.nonverbal ? nonverbalMiniHtml(setRow.nonverbal) : '');
@@ -1256,7 +1259,7 @@ const RecordComments = {
     const box = document.createElement('section'); box.className = 'rc-wrap rc-staff'; box.setAttribute('aria-label', '학생에게 남기는 한마디'); host.appendChild(box);
     let sid = null; try{ const x = await sb.from('interview_records').select('user_id').eq('id', rid).maybeSingle(); sid = x && !x.error && x.data ? x.data.user_id : null; }catch(_){}
     const r = await this.list(rid);
-    if(!box.isConnected) return;
+    if(!box.isConnected || (host.id === 'record-modal-body' && host.dataset.rid !== String(rid))) return;   // 2026-12-08 다른 기록을 열었으면 그리지 않음
     if(r.error){ if(this.missing(r.error)){ box.remove(); return; } box.innerHTML = `<p class="rc-warn">학생에게 남긴 한마디를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>`; return; }
     if(!sid || sid === u.id){ box.remove(); return; }   // 내 기록이거나 기록 주인을 모르면 쓰는 칸을 두지 않음
     this.paintStaff(box, rid, sid, r.data || [], qs || []);
@@ -1325,10 +1328,11 @@ const RecordComments = {
   async mountStudent(host, rid){
     if(!host || !rid || !state.currentUser) return;
     const old = host.querySelector('.rc-student'); if(old) old.remove();
+    const on = ()=>host.isConnected && (host.id !== 'record-modal-body' || host.dataset.rid === String(rid)) && !!state.currentUser;   // 2026-12-08 기록 창 본문은 기록이 바뀌어도 같은 요소라, 그사이 다른 기록·목록을 열었으면 붙이지 않음
     const r = await this.list(rid);
-    if(r.error || !(r.data || []).length || !host.isConnected) return;
+    if(r.error || !(r.data || []).length || !on()) return;
     const L = r.data.filter(c=>c.student_id === state.currentUser.id); if(!L.length) return;
-    const qs = await this.retryQs(rid, L); if(!host.isConnected) return;   // 2026-12-08 질문에 남긴 한마디는 그 질문 다시 연습 (못 읽으면 버튼 없이 예전 그대로)
+    const qs = await this.retryQs(rid, L); if(!on()) return;   // 2026-12-08 질문에 남긴 한마디는 그 질문 다시 연습 (못 읽으면 버튼 없이 예전 그대로)
     const box = document.createElement('section'); box.className = 'rc-wrap rc-student'; box.setAttribute('aria-label', '선생님이 남긴 한마디');
     box.innerHTML = `<h4 class="rc-h">선생님이 남긴 한마디 <small>${L.length}개</small></h4><ul class="rc-list">${L.map(c=>this.item(c, false, null, c.answer_index != null ? qs[+c.answer_index] : '')).join('')}</ul>`;
     box.querySelectorAll('[data-rcretry]').forEach(b=>b.onclick = ()=>this.retry(qs[+b.dataset.rcretry], rid, +b.dataset.rcretry));

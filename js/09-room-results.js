@@ -1312,10 +1312,15 @@ const ResultView = {
   async openRecord(id, fromList){
     const u = state.currentUser; if(!u || u.isAdmin) return false;
     if(state.saveInFlight || (state.savePayload && !state.saveDone)) return false;   // 막 끝난 결과를 아직 저장하는 중이면 그 화면을 지키려고 예전 창
-    const [rr, ar] = await Promise.all([sb.from('interview_records').select('*').eq('id', id).maybeSingle(), sb.from('interview_answers').select('*').eq('record_id', id).order('question_index', { ascending:true })]);
+    // 2026-12-08 지난 기록을 누르면 몇 초 동안 아무 표시가 없어 다시 누르게 되고, 다른 기록을 또 누르면 먼저 누른 것이 늦게 와서 덮어쓰던 것 — 0.5초 넘으면 "여는 중" 알림, 마지막에 누른 것만, 그사이 다른 화면으로 가면 열지 않음
+    const seq = this._orSeq = (this._orSeq || 0) + 1, scr0 = (document.querySelector('.screen.active') || {}).id, tm = setTimeout(()=>{ if(seq === this._orSeq) showToast('지난 기록을 여는 중이에요…'); }, 500);
+    const stale = ()=>seq !== this._orSeq || (document.querySelector('.screen.active') || {}).id !== scr0 || !state.currentUser || state.currentUser.id !== u.id;
+    let rr, ar; try{ [rr, ar] = await Promise.all([sb.from('interview_records').select('*').eq('id', id).maybeSingle(), sb.from('interview_answers').select('*').eq('record_id', id).order('question_index', { ascending:true })]); }finally{ clearTimeout(tm); }
+    if(stale()) return true;
     const rec = rr && !rr.error ? rr.data : null, ans = ar && !ar.error ? (ar.data || []) : [];
     if(!rec || rec.user_id !== u.id || !ans.length) return false;
     try{ await Promise.race([AeReport.load(), new Promise(r=>setTimeout(r, 3000))]); }catch(_){}
+    if(stale()) return true;
     const KEY = Object.fromEntries(Object.entries(Rubric.AXIS_LABELS).map(([k, v])=>[v, k]));
     const VOL = { '고름':'처음부터 끝까지 비슷한 크기로 말했어요.', '끝부분이 작아짐':'답변 끝부분이 처음보다 작아졌어요. 마지막 문장까지 또렷하게 맺어 보세요.', '작게 들어옴':'소리가 아주 작게 들어온 시간이 많았어요. 마이크에 조금 더 가까이 말해 보세요.', '작고 끝이 작아짐':'소리가 작게 들어오고 끝부분이 더 작아졌어요. 한 톤 크게, 마지막까지 또렷하게 말해 보세요.' };
     const parse = a=>{ const fb = String(a.feedback || ''), cut = fb.indexOf('\n['), body = (cut >= 0 ? fb.slice(0, cut) : fb).trim();

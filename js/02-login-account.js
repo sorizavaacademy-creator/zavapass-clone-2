@@ -369,6 +369,7 @@ function userScopeReset(nextUid){
   try{ clearTimeout(PrepSync._t); PrepSync._t = 0; PrepSync._p = null; PrepSync.loaded = false; PrepSync.profile = {}; }catch(_){}
   try{ StartFlow.s = null; StartFlow.exps = []; }catch(_){}
   try{ Inbody.d = null; Inbody.peers = null; Inbody.loaded = false; Inbody._p = null; }catch(_){}
+  try{ DocBox._loaded = false; DocBox.share = null; DocBox.busy = ''; DocBox.msg = null; }catch(_){}   // 2026-12-08 같은 창에서 다른 학생이 들어오면 앞 학생의 '교직원과 서류 함께 보기' 동의가 보이고, 저장된 서류도 다시 읽지 않아 '아직 없어요'로 보이던 것 (공용 PC)
   try{ document.getElementById('modal-flow').classList.remove('active'); }catch(_){}
 }
 async function handleLogout(opt){   // 2026-12-07 opt.quiet: 뒤에서 따로 안내를 띄우는 곳(로그인 끊김·기간 만료)은 '로그아웃했어요'를 띄우지 않음 — 알림이 두 개 겹치던 것
@@ -460,6 +461,8 @@ async function tryRestoreSession(){
  * 2) 비대면 승인 (Approval) — 승인 대기 화면에서 서류 합격 캡처를 올려 요청 → 관리자 '승인 요청' 화면에서 보고 승인·반려·캡처 지우기
  * 3) 베타 한 줄 평가 (BetaRate) — 결과 화면 아래 "도움이 됐나요?" 한 번 누르기 (feedback 표, kind '베타 평가') */
 const RR_RESULT = { planned:'면접 예정', waiting:'결과 기다리는 중', pass:'합격', fail:'불합격', unknown:'밝히지 않음' };
+// 2026-12-08 결과 값은 DB에 제한이 없어 학생이 함수를 직접 부르면 아무 글이나 들어감 — 꾸밈 이름(class)에 그대로 넣으면 관리자 화면에서 HTML이 실행될 수 있어, 정해진 값만 쓰고 나머지는 빈 값
+const rrRes = r=>Object.prototype.hasOwnProperty.call(RR_RESULT, r) ? r : '';
 const RR_FIELD_IDS = DEMO_UNIV_FIELDS ? UNIV_FIELDS.map(f=>f.id) : ['assembly','council','court','prosecution','sunflower','education','corporate','freelance'];   // 2026-11-13k 대학 모드는 대학 분야(예전엔 '분야' 칸에 assembly 같은 영어가 보였음)
 function rrFieldName(id){ const f = FIELDS.find(x=>x.id===id); return f ? f.name : (id || ''); }
 /** 2026-10-23g: '국회 면접은 어떠셨어요?'처럼 쓰는 짧은 기관 이름 */
@@ -745,7 +748,7 @@ const RealReport = {
     const rows = this.mine.filter(r=>this.qCount(r));
     l.innerHTML = rows.length ? rows.map(r=>{
       const meta = [rrFieldName(r.field_id), r.org, r.interview_date ? String(r.interview_date).slice(0,10).replace(/-/g,'.') : ''].filter(Boolean).map(escapeHtml).join(' · ');
-      return `<article class="rr-dr-item"><div class="rr-dr-meta"><span>${meta}</span><span class="ra-res ${r.result}">${RR_RESULT[r.result]||''}</span></div>
+      return `<article class="rr-dr-item"><div class="rr-dr-meta"><span>${meta}</span><span class="ra-res ${rrRes(r.result)}">${RR_RESULT[rrRes(r.result)]||''}</span></div>
         <ol>${(r.questions||[]).map(q=>`<li>${escapeHtml(q.q||'')}${(q.follow||[]).length ? `<ul>${q.follow.map(f=>`<li>${escapeHtml(f)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>
         ${r.added_count ? `<p class="rr-dr-added">연습 문항이 된 질문 ${r.added_count}개</p>` : ''}</article>`;
     }).join('') : '<p class="rr-dr-empty">아직 남긴 질문이 없어요. 면접을 보고 나면 기억나는 질문을 남겨 주세요.</p>';
@@ -1199,7 +1202,7 @@ const ReportAdmin = {
   who(r){ const u = (state.adminUsers||[]).find(x=>x.id===r.user_id); return u ? (u.name||'') : (r.person_name || '(이름 없음)'); },
   isNew(r){ return (Date.now() - new Date(r.created_at).getTime()) < 2*86400000; },
   when(iso){ const d = new Date(iso), t = new Date(); const day = Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate()) - new Date(d.getFullYear(),d.getMonth(),d.getDate()))/86400000); return day === 0 ? `오늘 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` : day === 1 ? '어제' : `${d.getMonth()+1}/${d.getDate()}`; },
-  resChip(r){ return `<i class="ra-res ${r}">${RR_RESULT[r]||''}</i>`; },
+  resChip(r){ r = rrRes(r); return `<i class="ra-res ${r}">${RR_RESULT[r]||''}</i>`; },   // 2026-12-08 정해진 값만 (rrRes)
   async load(force){
     const box = document.getElementById('ra-body');
     if(!this.rows || force){
@@ -1355,7 +1358,7 @@ const ReportAdmin = {
     const esc = v=>{ const t = String(v==null?'':v).replace(/"/g,'""'); return /[",\n]/.test(t) ? `"${t}"` : t; };
     const lines = [['이름','분야','기관','면접일','결과','받은 방법','질문','꼬리질문','면접 형식','분위기·팁','등록일'].join(',')];
     rows.forEach(r=>{ const qs = r.questions||[];
-      lines.push([this.who(r), rrFieldName(r.field_id), r.org||'', r.interview_date||'', RR_RESULT[r.result]||'', r.source==='phone'?'전화':'직접',
+      lines.push([this.who(r), rrFieldName(r.field_id), r.org||'', r.interview_date||'', RR_RESULT[rrRes(r.result)]||'', r.source==='phone'?'전화':'직접',
         qs.map((q,i)=>`${i+1}. ${q.q}`).join('\n'), qs.map((q,i)=>(q.follow||[]).length ? `${i+1}. ${(q.follow||[]).join(' / ')}` : '').filter(Boolean).join('\n'),
         r.format_note||'', r.tips||'', formatDateFull(r.created_at)].map(esc).join(',')); });
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' });
@@ -1370,7 +1373,7 @@ const ReportAdmin = {
     const box = document.getElementById('ra-call'); if(!box) return;
     const f = this.callField; const rows = this.rows || [];
     const users = (state.adminUsers||[]).filter(u=>isStudentAcct(u) && (u.allowed_fields||[]).includes(f));
-    const stOf = u=>{ const mine = rows.filter(r=>r.user_id===u.id); const r = mine[0]; if(!r) return { k:0, t:'후기 없음', c:'none' }; return { k:1, t:(RR_RESULT[r.result]||'') + (mine.some(x=>(x.questions||[]).length) ? ' · 질문 있음' : ''), c:r.result }; };
+    const stOf = u=>{ const mine = rows.filter(r=>r.user_id===u.id); const r = mine[0]; if(!r) return { k:0, t:'후기 없음', c:'none' }; return { k:1, t:(RR_RESULT[rrRes(r.result)]||'') + (mine.some(x=>(x.questions||[]).length) ? ' · 질문 있음' : ''), c:rrRes(r.result) }; };
     const list = users.map(u=>({ u, s:stOf(u) })).sort((a,b)=>a.s.k-b.s.k || String(a.u.name||'').localeCompare(String(b.u.name||''),'ko'));
     const none = list.filter(x=>x.s.k===0);
     box.innerHTML = `<div class="ra-call-bar"><select class="voice-select" aria-label="분야" onchange="ReportAdmin.setCallField(this.value)">${RR_FIELD_IDS.map(id=>`<option value="${id}"${id===f?' selected':''}>${escapeHtml(rrFieldName(id))}</option>`).join('')}</select>

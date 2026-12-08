@@ -1362,7 +1362,8 @@ const DocBox = {
   },
   async loadShare(){
     if(!state.currentUser) return;
-    const r = await sb.from('user_resumes').select('share_staff').eq('user_id', state.currentUser.id).maybeSingle();
+    const uid = state.currentUser.id, r = await sb.from('user_resumes').select('share_staff').eq('user_id', uid).maybeSingle();
+    if(!state.currentUser || state.currentUser.id !== uid) return;   // 2026-12-08 읽는 사이 다른 학생으로 바뀌면 앞 학생 동의를 넣지 않음
     if(r.error){ console.warn('[서류 공유 동의 읽기]', r.error.message); return; }
     this.share = !!(r.data && r.data.share_staff);
     const a = document.getElementById('fl-doc-share'), b = document.getElementById('mp-share'); if(a) a.checked = this.share; if(b) b.checked = this.share;
