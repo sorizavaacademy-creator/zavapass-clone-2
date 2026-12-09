@@ -366,7 +366,7 @@ if('speechSynthesis' in window){
 }
 function stopSpeaking(){
   if('speechSynthesis' in window){ window.speechSynthesis.cancel(); }
-  if(typeof StenoVoice !== 'undefined' && StenoVoice.audio){ try{ StenoVoice.audio.pause(); }catch(_){} StenoVoice.audio = null; }
+  if(typeof StenoVoice !== 'undefined' && StenoVoice.audio){ try{ StenoVoice.audio.pause(); StenoVoice.dropUrl(StenoVoice.audio); }catch(_){} StenoVoice.audio = null; }   // 2026-12-09 끊긴 문장 소리 파일도 놓음
 }
 /* 발음 교정 사전: 관리자 목소리 비교 화면에서 "노트북=노트 북" 처럼 한 줄에 하나씩. 브라우저에 저장, 실시간 합성과 녹음 모두에 적용 */
 function loadSpeechFixes(){ try{ return JSON.parse(localStorage.getItem('stenotalk_speech_fixes')||'{}') || {}; }catch(_){ return {}; } }

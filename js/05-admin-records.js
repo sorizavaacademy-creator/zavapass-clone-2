@@ -1299,7 +1299,7 @@ const RecordComments = {
     let r; try{ r = await sb.from('record_comments').insert({ record_id: rid, student_id: sid, author_id: u.id, author_name: String(u.name || u.username || '').slice(0, 40) || null, answer_index: q, body: body.slice(0, 500) }).select().single(); }catch(e){ r = { error: e }; }
     box._busy = false;
     if(!r || r.error || !r.data){ const e = (r && r.error) || {};
-      const m = e.code === '42501' || /row-level security/i.test(e.message || '') ? '이 학생에게는 한마디를 남길 수 없어요. (맡은 학과 학생에게만 남길 수 있어요)' : this.missing(e) ? '한마디 기능이 아직 준비되지 않았어요. (DB 준비 전)' : `남기지 못했어요 (${e.message || '인터넷 연결을 확인해 주세요'}). 적은 내용은 그대로 있어요.`;
+      const m = e.code === '42501' || /row-level security/i.test(e.message || '') ? '이 학생에게는 한마디를 남길 수 없어요. (맡은 학과 학생에게만 남길 수 있어요)' : this.missing(e) ? '한마디 기능이 아직 준비되지 않았어요. (DB 준비 전)' : `남기지 못했어요 (${errText(e) || '인터넷 연결을 확인해 주세요'}). 적은 내용은 그대로 있어요.`;   /* 2026-12-09 영어 원문 → 우리말(errText) */
       return this.paintStaff(box, rid, sid, L, qs, m, draft); }
     L.push(r.data); this.paintStaff(box, rid, sid, L, qs); try{ showToast('한마디를 남겼어요. 학생이 이 기록에서 볼 수 있어요.'); }catch(_){}
     try{ Activity.log('record_comment_add', { record: rid, student: sid }); }catch(_){}
@@ -1308,7 +1308,7 @@ const RecordComments = {
     if(box._busy) return; box._busy = true;
     let r; try{ r = await sb.from('record_comments').delete().eq('id', id).select('id'); }catch(e){ r = { error: e }; }
     box._busy = false;
-    if(!r || r.error || !(r.data || []).length) return this.paintStaff(box, rid, sid, L, qs, r && r.error ? `지우지 못했어요 (${r.error.message || '인터넷 연결을 확인해 주세요'})` : '지우지 못했어요. (내가 쓴 한마디만 지울 수 있어요)', this.keep(box));
+    if(!r || r.error || !(r.data || []).length) return this.paintStaff(box, rid, sid, L, qs, r && r.error ? `지우지 못했어요 (${errText(r.error) || '인터넷 연결을 확인해 주세요'})` : '지우지 못했어요. (내가 쓴 한마디만 지울 수 있어요)', this.keep(box));
     const i = L.findIndex(c=>String(c.id) === String(id)); if(i >= 0) L.splice(i, 1);
     this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); try{ showToast('한마디를 지웠어요.'); }catch(_){}   // 2026-12-08 새로 쓰던 한마디는 그대로
   },
@@ -1395,7 +1395,7 @@ const RecordComments = {
     let r; try{ r = await sbAll(()=>sb.from('record_comments').select('*').gte('created_at', P.ps.toISOString()).lt('created_at', P.e.toISOString()).order('id')); }catch(e){ r = { error: e }; }
     if(this._rp !== me) return;   // 그사이 기간·계정·학교 관리 자료가 바뀌었으면 버림
     me.loading = false; me.at = Date.now();
-    if(!r || (r.error && !(r.data && r.data.length))){ const e = (r && r.error) || {}; if(this.missing(e)) me.missing = true; else me.err = String(e.message || e || '알 수 없는 오류'); }
+    if(!r || (r.error && !(r.data && r.data.length))){ const e = (r && r.error) || {}; if(this.missing(e)) me.missing = true; else me.err = errText(e) || '알 수 없는 오류'; }   /* 2026-12-09 보고서·엑셀에 영어 원문 → 우리말(errText) */
     else { me.list = r.data || []; me.partial = !!r.partial; }
     try{ if(School.d && !School.sel && state.adminView === 'sch-report' && School.view === 'report') School.render(); }catch(e){ console.warn('[교직원 피드백]', e); }
   },

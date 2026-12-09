@@ -13,7 +13,7 @@ const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
 const { obj, fnSrc } = finders(L);
 const { ok, done } = checker();
 
-const SRC = [fnSrc('function escapeHtml(s)'), fnSrc('async function sbAll(make, max)'), obj('School'), obj('TaskCalc'), obj('SchoolTasks'), obj('SchoolHelp'),
+const SRC = [fnSrc('function escapeHtml(s)'), fnSrc('function friendlyErr(e){'), L.find(l => l.startsWith('function errText(')) /* 2026-12-09 오류는 우리말로(errText) */, fnSrc('async function sbAll(make, max)'), obj('School'), obj('TaskCalc'), obj('SchoolTasks'), obj('SchoolHelp'),
   'this.School = School; this.TaskCalc = TaskCalc; this.SchoolTasks = SchoolTasks; this.SchoolHelp = SchoolHelp;'].join('\n');
 
 const D = 86400000;

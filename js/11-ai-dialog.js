@@ -1086,7 +1086,7 @@ const StenoVoice = {
           if(my !== this._seq){ if(objUrl) URL.revokeObjectURL(objUrl); return; }
         }
         MobileAudio.beforeSpeak();
-        const a = MobileAudio.element(src); this.audio = a;
+        const a = MobileAudio.element(src); this.audio = a; a._zvUrl = objUrl;   // 2026-12-09 끊기면 stop()이 놓도록 (dropUrl)
         if(state.interviewMode === 'dialog') Persona.attachAudio(a, !!objUrl && !MobileAudio.isMobile);
         try{ if(state.interviewMode === 'dialog') ImvLip.begin(sanitizeForSpeech(text), a); }catch(_){}   // 2026-11-17 면접관 입 그림
         await new Promise((res, rej)=>{
@@ -1123,7 +1123,7 @@ const StenoVoice = {
         if(my !== this._seq) return;   // 그 사이 다른 발화가 시작됨
         const url = URL.createObjectURL(blob);
         MobileAudio.beforeSpeak();
-        const a = MobileAudio.element(url); this.audio = a;
+        const a = MobileAudio.element(url); this.audio = a; a._zvUrl = url;   // 2026-12-09 끊기면 stop()이 놓도록 (dropUrl)
         if(state.interviewMode === 'dialog') Persona.attachAudio(a, !MobileAudio.isMobile);
         try{ if(state.interviewMode === 'dialog') ImvLip.begin(tt, a); }catch(_){}   // 2026-11-17 면접관 입 그림
         a.onended = ()=>{ URL.revokeObjectURL(url); if(this.audio===a) this.audio=null; if(onDone) onDone(); };
@@ -1233,7 +1233,9 @@ const StenoVoice = {
   },
   stop(){ if(this.audio){ try{ const a = this.audio;   // 2026-11-18f 말이 끝나기 전에 끊긴 횟수를 세어 둠 (면접장 영상 상태 기록에 함께 남김 — '질문이 덜 읽혔는데 넘어감' 점검용)
       if(state.interviewMode === 'dialog' && !a.paused && !a.ended && a.currentTime > 0.3 && isFinite(a.duration) && a.duration - a.currentTime > 0.5){ this.cuts = (this.cuts || 0) + 1; this.lastCut = [+a.currentTime.toFixed(1), +a.duration.toFixed(1)]; }
-      a.pause(); }catch(_){} this.audio=null; } stopSpeaking(); },
+      a.pause(); this.dropUrl(a); }catch(_){} this.audio=null; } stopSpeaking(); },
+  /** 2026-12-09 말하는 도중 끊기면(면접 마치기 → 취소·다음 문장) 끝남 알림이 오지 않아 받아 둔 문장 소리 파일(수십~수백 KB)을 놓지 않고 쌓던 것 → 끊을 때 놓음 */
+  dropUrl(a){ try{ const u = a && a._zvUrl; if(u){ a._zvUrl = null; URL.revokeObjectURL(u); } }catch(_){} },
 };
 /* 2026-11-12z7 미리 만든 목소리를 몇 번 썼는지 (점검용) */
 const PreVoice = { made:0, hit:0 };

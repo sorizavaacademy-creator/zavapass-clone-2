@@ -545,7 +545,7 @@ const School = {
     try{ RecordComments.stuLoad(p.id, ()=>this.sel === p.id); }catch(_){}
     try{ SchoolHelp.paintStu(p); }catch(_){}   // 2026-12-08 받은 연습 과제 (js/04 끝 SchoolHelp, 과제 표가 없으면 칸을 숨김)   // 2026-12-08 학생에게 남긴 한마디·읽음 (js/05 끝, 표가 없으면 칸을 숨김)
     try{ SchoolGrowth.paintStu(p); }catch(e){ console.warn('[역량 변화]', e); }   // 2026-12-03 DEV-03
-    this._esc = e=>{ if(e.key === 'Escape') this.backFromStudent(); }; document.addEventListener('keydown', this._esc);
+    this._esc = e=>{ if(e.key === 'Escape'){ if(e.target && e.target.closest && e.target.closest('input, textarea, select')) return; this.backFromStudent(); } }; document.addEventListener('keydown', this._esc);   // 2026-12-09 상담 메모·한마디를 쓰던 칸(관리자는 위 찾기 칸)에서 Esc를 누르면 학생 화면을 나가 적던 글이 사라지던 것 → 칸 안 Esc는 무시
   },
   closeStudent(){ const dr = this.G('schl-drawer'), bg = this.G('schl-drawer-bg'); if(dr) dr.hidden = true; if(bg) bg.hidden = true; document.body.classList.remove('schl-noscroll'); if(this._esc) document.removeEventListener('keydown', this._esc); this.sel = null; },
   backFromStudent(){ this.closeStudent(); if(this.d) this.render(); window.scrollTo(0, 0); },
@@ -1707,6 +1707,7 @@ async function openGrowthView(field){
   // 항목별 변화 + 같은 질문 다시 답한 기록
   const ans = await Growth.answersFor(pool.map(h=>h.id));
   if(state.growthField !== field) return;   // 그 사이 분야를 바꿨으면 무시
+  if(ans.err){ const mo = document.getElementById('gr-more'); if(mo) mo.innerHTML = '<div class="gr-sec"><h4>항목별 변화</h4><p class="gr-note">항목별 변화와 같은 질문 기록을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</p></div>'; return; }   // 2026-12-09 못 읽었는데 "2회 이상 쌓이면…"으로 보이던 것
   const order = {}; pool.forEach((h,i)=>{ order[h.id] = i; });
   const perRec = {};
   ans.forEach(a=>{ if(!Growth.answered(a)) return; const ax = Growth.parseAxes(a.feedback); const r = (perRec[a.record_id] = perRec[a.record_id] || {}); Object.entries(ax).forEach(([k,v])=>{ (r[k] = r[k] || []).push(v); }); });
@@ -1983,7 +1984,7 @@ const SchoolTasks = {
     let r; try{ r = await sbAll(()=>sb.from('practice_tasks').select('*').order('due_on', { ascending:false }).order('id', { ascending:false })); }catch(e){ r = { error: e }; }
     this.loading = false;
     if(me !== this.uid()){ this.repaint(); return; }
-    if(!r || (r.error && !(r.data && r.data.length))){ const e = (r && r.error) || {}; if(this.isMissing(e)) this.missing = true; else this.err = String(e.message || e || '알 수 없는 오류'); }
+    if(!r || (r.error && !(r.data && r.data.length))){ const e = (r && r.error) || {}; if(this.isMissing(e)) this.missing = true; else this.err = errText(e) || '알 수 없는 오류'; }   /* 2026-12-09 교직원 화면에 영어 원문이 나오던 것 → 우리말(errText) */
     else { this.list = r.data || []; this.err = ''; this.missing = false; if(r.partial) this.err = '일부 과제만 불러왔어요'; }
     this.repaint();
   },
@@ -1997,7 +1998,7 @@ const SchoolTasks = {
     let r; try{ r = await sbAll(()=>sb.from('interview_records').select('id,user_id,created_at,score,purpose,company_id').gte('created_at', new Date(s).toISOString()).lt('created_at', new Date(e).toISOString()).order('created_at').order('id')); }catch(x){ r = { error: x }; }
     this.recBusy = false;
     if(me !== this.uid()){ this.repaint(); return; }
-    if(!r || r.error){ this.recErr = String((r && r.error && (r.error.message || r.error)) || '알 수 없는 오류'); }
+    if(!r || r.error){ this.recErr = (r && r.error && errText(r.error)) || '알 수 없는 오류'; }   /* 2026-12-09 영어 원문 → 우리말(errText) */
     else { const by = {}; (r.data || []).forEach(x=>{ (by[x.user_id] = by[x.user_id] || []).push(x); }); this.recs = by; this.recKey = key; this.recPartial = !!r.partial; }
     this.repaint();
   },

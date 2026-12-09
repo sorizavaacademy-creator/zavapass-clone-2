@@ -287,7 +287,8 @@ window.addEventListener('resize', ()=>{ if(Tour.on) tourPlace(tourTarget(Tour.st
 window.addEventListener('scroll', ()=>{ if(Tour.on) tourPlace(tourTarget(Tour.steps[Tour.i])); }, { passive:true });
 document.addEventListener('keydown', (e)=>{ if(e.key==='Escape' && document.body.classList.contains('rr-drawer-open')){ RealReport.closeDrawer(); return; } });
 document.addEventListener('keydown', (e)=>{ if(e.key==='Escape'){ const m = document.getElementById('modal-notice'); if(m && m.classList.contains('active')) Notice.close(); } });
-document.addEventListener('keydown', (e)=>{ if(!Tour.on) return; if(e.key==='Escape') endTour(); else if(e.key==='ArrowRight' || e.key==='Enter') tourGo(1); else if(e.key==='ArrowLeft') tourGo(-1); });
+document.addEventListener('keydown', (e)=>{ if(!Tour.on) return; if(e.key==='Enter' && e.target && e.target.closest && e.target.closest('#tour button, #tour a')) return;   // 2026-12-09 '다음'을 마우스로 누른 뒤 Enter를 누르면 단추 누름 + Enter로 두 단계를 건너뛰고, 마지막엔 "준비됐어요"가 두 번 뜨던 것 → 단추에 있으면 Enter는 단추에 맡김
+  if(e.key==='Escape') endTour(); else if(e.key==='ArrowRight' || e.key==='Enter') tourGo(1); else if(e.key==='ArrowLeft') tourGo(-1); });
 /* ---------- 매일 연습 유도 (2026-10-07): 오늘 연습 여부 · 연속 일수 · 최근 7일 ---------- */
 function practiceStreak(history){
   const key = d=>{ const x = new Date(d); return x.getFullYear()+'-'+(x.getMonth()+1)+'-'+x.getDate(); };
@@ -656,6 +657,8 @@ const Growth = {
     const out = {}; if(!fb) return out;
     const m = String(fb).match(/\[리포트 [^\]·]*·([^\]]+)\]/);
     if(m){ Object.keys(Rubric.AXIS_LABELS).forEach(k=>{ if(k === 'delivery') return; const lbl = Rubric.AXIS_LABELS[k].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); const mm = m[1].match(new RegExp('(?:^|·)\\s*' + lbl + '\\s+(\\d{1,3})')); if(mm) out[k] = Number(mm[1]); }); }   // "태도·언어"처럼 이름에 ·가 있어 이름으로 찾음
+    // 2026-12-09 예전 5점 기록("내용 4 · 구조 3")을 100점 기록과 그대로 섞어 "처음 4점 → 최근 78점"으로 보이던 것 → axesFromFeedback처럼 ×20
+    if(Object.keys(out).length && Math.max(...Object.values(out)) <= 5) Object.keys(out).forEach(k=>{ out[k] = out[k]*20; });
     const d = String(fb).match(/\[전달력 (\d{1,3})점\]([^\n]*)/);
     if(d && !/측정하지 않았/.test(d[2]||'')) out.delivery = Number(d[1]);
     return out;
@@ -665,7 +668,7 @@ const Growth = {
     if(!recordIds.length) return [];
     const mk = ()=>{ let q = sb.from('interview_answers').select('record_id,question_text,answer_text,score,feedback,kind,question_index'); if(qTexts && qTexts.length) q = q.in('question_text', qTexts); return q.order('record_id').order('question_index'); };
     const { data, error } = await sbAllIn(mk, 'record_id', recordIds);
-    if(error){ console.warn('[실력 변화] 답변을 읽지 못함', error.message); return []; }
+    if(error){ console.warn('[실력 변화] 답변을 읽지 못함', error.message); const none = []; none.err = true; return none; }   // 2026-12-09 못 읽음 표시(err) — "기록 없음"과 나눔, 빈 결과를 기억해 두지 않게
     return data || [];
   },
   async annotateResult(){
@@ -799,7 +802,10 @@ function closeDebateScreen(){
   document.querySelectorAll('.hm-mode.hm-debate').forEach(b=>b.setAttribute('aria-pressed', 'false'));
   try{ Debate.loadLast(); }catch(_){}
 }
-document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && !document.querySelector('.pk-ov.on')) closeDebateScreen(); });
+document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && !document.querySelector('.pk-ov.on')){
+  // 2026-12-09 ⓘ 말풍선을 닫으려고 누른 Esc, 답·메모를 쓰던 칸에서 누른 Esc까지 토론 창을 통째로 닫아 진행 중인 판과 적은 답이 사라지던 것 → 말풍선만 닫거나 그대로 둠
+  try{ if(typeof PageInfo !== 'undefined' && PageInfo.cur) return; const t = e.target; if(t && t.closest && t.closest('#d3-debate') && t.matches && t.matches('input, textarea') && String(t.value || '').trim()) return; }catch(_){}
+  closeDebateScreen(); } });
 function openGrowthScreen(){
   if(!state.currentUser){ showToast('먼저 로그인해 주세요.'); return; }
   if(state.currentUser.isAdmin){ showToast('나의 기록은 면접자 계정에서 볼 수 있어요.'); return; }
@@ -841,6 +847,7 @@ const GrowthData = { cache:{}, async axesFor(records){
   const need = records.filter(r=>!this.cache[r.id]);
   if(need.length){
     const ans = await Growth.answersFor(need.map(r=>r.id));
+    if(ans.err) return records.map(r=>this.cache[r.id] || { axes:{}, answers:[] });   // 2026-12-09 잠깐 끊겨 못 읽으면 "항목 점수 없음"으로 기억해 새로고침 전까지 계속 비어 보이던 것 → 기억하지 않고 다음에 다시 읽음
     const by = {}; ans.forEach(a=>{ if(a.kind === 'followup') return; const ax = axesFromFeedback(a.feedback); if(!ax) return; (by[a.record_id] = by[a.record_id] || []).push(ax); });
     need.forEach(r=>{ const list = by[r.id] || []; const avg = {}; GW_AXES.forEach(k=>{ const vs = list.map(x=>x[k]).filter(v=>v!=null); if(vs.length) avg[k] = Math.round(vs.reduce((s,v)=>s+v,0)/vs.length); });
       const nv = nvScore(r.nonverbal); if(nv!=null) avg['표정·시선'] = nv;

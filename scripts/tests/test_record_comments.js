@@ -18,7 +18,7 @@ const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
 const { obj, fnSrc } = finders(L);
 const { ok, done } = checker();
-const SRC = [fnSrc('function escapeHtml(s)'), fnSrc('async function sbAll(make, max)'), fnSrc('async function sbAllIn(make, col, ids, max)'), obj('RecordComments'),'this.RecordComments = RecordComments;'].join('\n');
+const SRC = [fnSrc('function escapeHtml(s)'), fnSrc('function friendlyErr(e){'), L.find(l => l.startsWith('function errText(')) /* 2026-12-09 오류는 우리말로(errText) */, fnSrc('async function sbAll(make, max)'), fnSrc('async function sbAllIn(make, col, ids, max)'), obj('RecordComments'),'this.RecordComments = RecordComments;'].join('\n');
 
 /** 아주 작은 가짜 화면 요소: innerHTML을 넣으면 그 안의 버튼·칸을 찾을 수 있게 만듦 */
 function el(tag = 'div') {
@@ -386,7 +386,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
       const School = { d: o.noD ? null : { sMap, recs, at: 1 }, sel: null, view: 'report', render() { out.renders++; }, rpDelta: (a, b, u) => a === b ? '[같음]' : `[${a - b > 0 ? '+' : ''}${a - b}${u}]` };
       const ctx = vm.createContext({ Promise, console: { warn: (...a) => out.warns.push(a.join(' ')), log() {} }, Set, Date, Math, JSON, Object, Array, String, Number, Proxy, setTimeout, School,
         state: { adminView: 'sch-report', currentUser: { id: 'staff1', role: 'staff' } }, sb: fakeSb(handler), formatDateShort: x => x });
-      vm.runInContext([fnSrc('function escapeHtml(s)'), fnSrc('async function sbAll(make, max)'), obj('RecordComments'), 'this.RecordComments = RecordComments;'].join('\n'), ctx);
+      vm.runInContext([fnSrc('function escapeHtml(s)'), fnSrc('function friendlyErr(e){'), L.find(l => l.startsWith('function errText(')), fnSrc('async function sbAll(make, max)'), obj('RecordComments'), 'this.RecordComments = RecordComments;'].join('\n'), ctx);
       return Object.assign(ctx, { out }); };
     const r = mkR(() => ({ data: ROWS, error: null })), R = r.RecordComments;
     const h0 = R.rpSec(P); ok(/교직원 피드백/.test(h0) && /불러오는 중/.test(h0), '처음엔 "불러오는 중" 절');
@@ -411,12 +411,12 @@ const tick = () => new Promise(r => setTimeout(r, 0));
       const School = { d: o.noD ? null : { sMap: { stu1: { dept: '심리학과' } }, recs: [], at: 1 }, sel: null, view: 'report', render() { out.renders++; }, rpDelta: () => '' };
       const ctx = vm.createContext({ Promise, console: { warn: (...a) => out.warns.push(a.join(' ')), log() {} }, Set, Date, Math, JSON, Object, Array, String, Number, Proxy, setTimeout, School,
         state: { adminView: o.view || 'sch-report', currentUser: { id: 'staff1' } }, sb: fakeSb(handler), formatDateShort: x => x });
-      vm.runInContext([fnSrc('function escapeHtml(s)'), fnSrc('async function sbAll(make, max)'), obj('RecordComments'), 'this.RecordComments = RecordComments;'].join('\n'), ctx);
+      vm.runInContext([fnSrc('function escapeHtml(s)'), fnSrc('function friendlyErr(e){'), L.find(l => l.startsWith('function errText(')), fnSrc('async function sbAll(make, max)'), obj('RecordComments'), 'this.RecordComments = RecordComments;'].join('\n'), ctx);
       return Object.assign(ctx, { out }); };
     const load = async x => { x.RecordComments.rpSec(P); await tick(); await tick(); return x.RecordComments.rpSec(P); };
     const m = mkR(() => ({ data: null, error: MISSING })); ok(await load(m) === '' && JSON.stringify(m.RecordComments.csvRows(P)) === '[]', '표 없음(050 전): 절·엑셀 줄 없음 (보고서 예전 그대로)');
     const e = mkR(() => ({ data: null, error: { message: 'Failed to fetch' } })), he = await load(e);
-    ok(/불러오지 못했어요 \(Failed to fetch\)/.test(he) && e.out.renders === 1, '못 읽음: 알림 · 다시 그리기 되풀이 없음');
+    ok(/불러오지 못했어요 \([^)]*인터넷 연결/.test(he) && !/Failed to fetch/.test(he) && e.out.renders === 1, '못 읽음: 알림(우리말, 2026-12-09 errText) · 다시 그리기 되풀이 없음');
     e.RecordComments.rpSec(P); e.RecordComments.rpSec(P); ok(e.sb.calls.length === 1, '못 읽은 뒤 바로는 다시 부르지 않음');
     e.RecordComments._rp.at = Date.now() - 31000; ok(/다시 불러오는 중/.test(e.RecordComments.rpSec(P)) && e.sb.calls.length === 2, '30초 지나 보고서를 다시 열면 다시 읽음');
     const th = mkR(() => { throw new Error('x'); }); let threw = false; try { await load(th); } catch (_) { threw = true; } ok(!threw && /불러오지 못했어요/.test(th.RecordComments.rpSec(P)), '던져도 멈추지 않음');

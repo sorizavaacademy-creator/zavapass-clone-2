@@ -93,6 +93,7 @@ const ZpBack = {
     // 열린 작은 메뉴부터 닫기
     const menus = [['#d3-user-menu', m=>m.style.display !== 'none', ()=>closeUserMenu()], ['#fl-my-menu', m=>!m.hidden, ()=>StartFlow.myMenu(false)], ['#r3-my-menu', m=>m.style.display !== 'none', ()=>toggleResultMenu()], ['#nt-panel', m=>!m.hidden, ()=>Notice.closePanel()]];
     for(const [sel, isOpen, close] of menus){ const m = document.querySelector(sel); if(m && this.vis(m) && isOpen(m)){ try{ close(); }catch(_){} return true; } }
+    if(document.getElementById('sv-ov') && !document.querySelector('.zc-ov, .modal-overlay.active')){ try{ StudyHost.end(); }catch(_){} return true; }   // 2026-12-09 친구와 함께 영상에서 뒤로: '끝내기' 단추라 못 찾아 "한 번 더 누르면 나가요"만 뜨고 카메라는 켜진 채 → 통화를 끝냄
     if([...document.querySelectorAll('.zp-my-menu')].some(m=>!m.hidden)){ ZpMy.close(); return true; }
     // 화면 가운데에 보이는 층(맨 앞 창)을 찾아 그 안의 [이전으로] → [취소] → [닫기·✕] 순서로
     let el = document.elementFromPoint(innerWidth / 2, innerHeight / 2), root = null;

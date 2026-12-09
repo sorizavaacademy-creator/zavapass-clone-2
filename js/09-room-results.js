@@ -1374,7 +1374,7 @@ const ResultView = {
     set('result-title', title); set('rs-time', rec.duration_label ? durText(rec.duration_label) : ''); set('rs-grade', state.answerFeedback.some(a=>a.ae) ? AeReport.grade(rec.score || 0) : Rubric.grade(rec.score || 0)); set('rs-content', (rec.score || 0) + '점');
     this.histDate = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
     const sc = this.scr(); if(sc) sc.dataset.hist = '1';
-    this.rts = {}; this.rtDraft = {}; this.drafts = {};
+    this.rts = {}; this.rtDraft = {}; this.drafts = {}; this._rwP = {};
     showScreen('screen-result'); this.show('sum');
     try{ Activity.log('record_view_new', { id: rec.id }); }catch(_){}
     return true; },
@@ -1616,12 +1616,15 @@ const ResultView = {
       <div class="rv-diff" id="rv-rw-dv" hidden></div><div id="rv-rw-pts"></div>`;
     const ta = document.getElementById('rv-rw-ta'), st = document.getElementById('rv-rw-st');
     const paintPts = r=>{ const b = document.getElementById('rv-rw-pts'); if(b) b.innerHTML = r && r.points && r.points.length ? `<div class="rv-box"><b>AI가 이렇게 고쳤어요</b><ol>${r.points.map(x=>`<li>${escapeHtml(x)}</li>`).join('')}</ol></div>` : ''; };
+    const rwTk = this._rwTk = (this._rwTk || 0) + 1;
     if(ans.length >= 5 && !d){
-      let r = null, err = '';
-      try{ r = await PracticeKit.rewriteData(PracticeKit.resultItem(i)); }catch(e){ err = e.message || String(e); }
-      if(this.mode !== 'rw' || this.qi !== i) return;
-      const base = r && r.rewrite ? r.rewrite : ans;
-      this.drafts[dkey] = { start: base, cur: base, src: r ? 'ai' : 'mine', ai: r };
+      // 2026-12-09 AI 답을 기다리는 사이 다른 질문에 갔다 돌아오면 AI를 한 번 더 불러 하루 횟수가 2번 빠지고, 첫 답은 사라진 칸에 들어가 "불러오는 중"이 계속되던 것
+      //   → 질문마다 기다리는 요청은 하나만(_rwP), 받은 답은 그 자리에서 수정안으로 담아 두고, 지금 그린 화면(rwTk)에만 그림. 실패 글은 우리말(errText)
+      const P = this._rwP = this._rwP || {};
+      if(!P[dkey]) P[dkey] = PracticeKit.rewriteData(PracticeKit.resultItem(i)).then(r=>({ r: r || null, err: '' }), e=>({ r: null, err: errText(e) })).then(x=>{ delete P[dkey]; if(!this.drafts[dkey]){ const b = x.r && x.r.rewrite ? x.r.rewrite : ans; this.drafts[dkey] = { start: b, cur: b, src: x.r ? 'ai' : 'mine', ai: x.r }; } return x; });
+      const { r, err } = await P[dkey];
+      if(this.mode !== 'rw' || this.qi !== i || rwTk !== this._rwTk) return;
+      const dd = this.drafts[dkey] || {}, base = dd.cur != null ? dd.cur : ans;
       if(ta){ ta.value = base; }
       if(st) st.textContent = r ? 'AI가 고친 답을 바탕으로 한 수정안이에요. 내 말로 고쳐 보세요.' : `AI 수정안을 받지 못했어요${err ? ' (' + err + ')' : ''}. 내 원본을 복사해 두었으니 직접 고쳐 보세요.`;
       paintPts(r);

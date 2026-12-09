@@ -387,6 +387,12 @@ function userScopeReset(nextUid){
   try{ const ms = document.getElementById('modal-setup'); if(state.flEmbed || (ms && ms.classList.contains('active'))){ clearTimeout(StartFlow._devT); closeSetup(); } }catch(_){}   // 2026-12-09 장치 점검 중 다른 기기 로그인·기간 만료로 로그아웃되면 카메라 불·마이크 막대가 켜진 채 남던 것
   try{ document.getElementById('modal-flow').classList.remove('active'); }catch(_){}
   try{ if(typeof School !== 'undefined'){ School.closeStudent(); School.d = null; School.sel = null; } }catch(_){}   // 2026-12-09 공용 PC: 교직원이 학생 상세를 연 채 로그아웃하면 Esc 듣기가 남아 다음 사람이 Esc를 누를 때 앞 학교 자료를 다시 그리고, 학교 명단·점수가 메모리에 남던 것
+  // 2026-12-09 메뉴를 거치지 않은 로그아웃('다시 로그인'·기간 만료·다른 계정)은 연습 도구·토론·친구와 함께 영상 창을 닫지 않아, 로그인 화면 위에 앞 사람 화면이 남고
+  //   토론 준비 시간이 끝나면 로그인 화면에서 마이크가 켜지고, 영상 통화는 카메라·마이크가 켜진 채 남던 것 → 닫음 (closeDebateScreen은 DB를 읽어 끊긴 뒤 401이 나므로 직접 닫음)
+  try{ PracticeKit.close(); }catch(_){}
+  try{ HomeTabs.close(); HomeSimple.toggle(false, true); }catch(_){}
+  try{ Debate.stopTimer(); Debate.s = null; const db = document.getElementById('d3-debate'); if(db){ db.hidden = true; const b = db.querySelector('#dbt-b'); if(b) b.innerHTML = ''; } document.documentElement.classList.remove('dbm-open'); }catch(_){}
+  try{ StudyHost._oTk = (StudyHost._oTk || 0) + 1; if(StudyHost.call) StudyHost.call.close(); StudyHost.call = null; const ov = document.getElementById('sv-ov'); if(ov){ ov.querySelectorAll('video').forEach(v=>{ try{ const s = v.srcObject; if(s && s.getTracks) s.getTracks().forEach(t=>t.stop()); v.srcObject = null; }catch(_){} }); ov.remove(); } document.documentElement.classList.remove('sv-open'); }catch(_){}
 }
 async function handleLogout(opt){   // 2026-12-07 opt.quiet: 뒤에서 따로 안내를 띄우는 곳(로그인 끊김·기간 만료)은 '로그아웃했어요'를 띄우지 않음 — 알림이 두 개 겹치던 것
   // 2026-12-07 opt.gone: 로그인이 이미 끊긴 뒤('다시 로그인')에는 서버에 쓰지 않음 — 준비 저장·로그아웃 기록·접속 꺼짐이 401로 3건씩 서버 기록에 남던 것. 준비 내용은 이 기기에 남아 다음 로그인 때 합쳐짐(PrepSync.pull)
@@ -642,7 +648,8 @@ const RealReport = {
     const kind = this.nudgeKind(); if(!kind) return;
     try{ if(localStorage.getItem(this.nudgeKey()) === formatYmd(new Date())) return; }catch(_){}   // '오늘 하루 보지 않기'를 누른 날만 안 뜸
     if(!this.nudgeDue(kind)) return;   // 2026-10-26c 일주일에 한 번 (면접 당일 'today'는 그날 한 번)
-    const busy = document.querySelector('.modal-overlay.active') || (typeof Tour !== 'undefined' && Tour.on) || document.body.classList.contains('hs-open') || document.body.classList.contains('rr-drawer-open') || document.body.classList.contains('nt-panel-open') || (typeof Notice !== 'undefined' && Notice.pending);
+    const busy = document.querySelector('.modal-overlay.active') || (typeof Tour !== 'undefined' && Tour.on) || document.body.classList.contains('hs-open') || document.body.classList.contains('rr-drawer-open') || document.body.classList.contains('nt-panel-open') || (typeof Notice !== 'undefined' && Notice.pending)
+      || document.querySelector('.pk-ov.on') || /\b(dbm|hm|sv)-open\b/.test(document.documentElement.className);   // 2026-12-09 연습 도구·토론·도구 모음·친구와 함께 영상 위에서는 띄우지 않음 — 그 뒤에 숨어 열리고 화면 스크롤만 막다가 닫으면 갑자기 나타나던 것
     if(busy){ if(tries < 60) clearTimeout(this._nt), this._nt = setTimeout(()=>this.maybeNudge(tries+1), 3000); return; }
     this.showNudge(kind);
   },
@@ -964,7 +971,7 @@ const Approval = {
     if(!okType){ showToast('사진(캡처)이나 PDF만 올릴 수 있어요', 'warn'); input.value = ''; name.textContent = '파일 고르기'; return; }
     if(f.size > 20*1024*1024){ showToast('파일이 너무 커요 (20MB 넘음). 캡처로 다시 찍어 주세요', 'warn'); input.value = ''; name.textContent = '파일 고르기'; return; }
     this.file = f; name.textContent = f.name.length > 28 ? f.name.slice(0,25)+'…' : f.name;
-    if(/^image\/(jpeg|png|webp|gif)$/.test(f.type)){ const u = URL.createObjectURL(f); prev.innerHTML = `<img src="${u}" alt="올릴 캡처 미리보기">`; prev.hidden = false; }
+    if(/^image\/(jpeg|png|webp|gif)$/.test(f.type)){ const u = URL.createObjectURL(f); try{ if(prev._u) URL.revokeObjectURL(prev._u); }catch(_){} prev._u = u; prev.innerHTML = `<img src="${u}" alt="올릴 캡처 미리보기">`; prev.hidden = false; }   /* 2026-12-09 고를 때마다 앞 미리보기를 메모리에 남기던 것 → 놓음 */
   },
   /** 큰 사진은 줄여서 올림 (긴 변 2000px, JPEG) — HEIC·PDF는 그대로 */
   async shrink(f){
@@ -1065,7 +1072,7 @@ const Rejoin = {
     if(!okType){ showToast('사진(캡처)이나 PDF만 올릴 수 있어요', 'warn'); input.value = ''; name.textContent = '파일 고르기'; fn.textContent = '아직 고르지 않았어요'; return; }
     if(f.size > 20*1024*1024){ showToast('파일이 너무 커요 (20MB 넘음). 캡처로 다시 찍어 주세요', 'warn'); input.value = ''; name.textContent = '파일 고르기'; fn.textContent = '아직 고르지 않았어요'; return; }
     this.file = f; name.textContent = '다른 파일 고르기'; fn.textContent = f.name.length > 28 ? f.name.slice(0,25)+'…' : f.name;
-    if(/^image\/(jpeg|png|webp|gif)$/.test(f.type)){ const u = URL.createObjectURL(f); prev.innerHTML = `<img src="${u}" alt="올릴 캡처 미리보기">`; prev.hidden = false; }
+    if(/^image\/(jpeg|png|webp|gif)$/.test(f.type)){ const u = URL.createObjectURL(f); try{ if(prev._u) URL.revokeObjectURL(prev._u); }catch(_){} prev._u = u; prev.innerHTML = `<img src="${u}" alt="올릴 캡처 미리보기">`; prev.hidden = false; }   /* 2026-12-09 고를 때마다 앞 미리보기를 메모리에 남기던 것 → 놓음 */
   },
   async submit(){
     const $ = id=>document.getElementById(id);
@@ -1495,7 +1502,8 @@ const UsageReview = {
     if(typeof RealReport !== 'undefined' && RealReport.shownThisLoad) return no();   // 이번 로그인에 다른 안내 창이 이미 떴음
     this.pending = true;
     if(await this.already()) return no();
-    const busy = document.querySelector('.modal-overlay.active') || (typeof Tour !== 'undefined' && Tour.on) || document.body.classList.contains('hs-open') || document.body.classList.contains('rr-drawer-open') || document.body.classList.contains('nt-panel-open') || (typeof Notice !== 'undefined' && Notice.pending);
+    const busy = document.querySelector('.modal-overlay.active') || (typeof Tour !== 'undefined' && Tour.on) || document.body.classList.contains('hs-open') || document.body.classList.contains('rr-drawer-open') || document.body.classList.contains('nt-panel-open') || (typeof Notice !== 'undefined' && Notice.pending)
+      || document.querySelector('.pk-ov.on') || /\b(dbm|hm|sv)-open\b/.test(document.documentElement.className);   // 2026-12-09 연습 도구·토론·도구 모음·친구와 함께 영상 위에서는 띄우지 않음 — 그 뒤에 숨어 열리고 화면 스크롤만 막다가 닫으면 갑자기 나타나던 것
     if(busy){ if(tries < 60){ clearTimeout(this._t); this._t = setTimeout(()=>this.maybe(tries+1), 3000); return true; } return no(); }
     this.pending = false;
     this.open(a); return true;

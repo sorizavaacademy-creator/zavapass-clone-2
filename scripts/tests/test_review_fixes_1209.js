@@ -7,6 +7,7 @@
 //  [15]~[18] 두 번째 훑어보기 (같은 문서 6절): 엑셀 수식 글자, 오류 안내(기능 없음·로그인 끊김·서버 함수), 대화 기록 복사 거절, 화면 높이 dvh 대비
 //  [26]~[35] 네 번째 훑어보기 A~K (같은 문서 10절, 사용자 "a~k 다고쳐"): 요청 시간 제한·로그인 끊긴 창 저장·두 창·다른 계정·복습 뒤 설정·지난 기록·이어하기 설정·날짜 바뀜·연습 준비 합치기
 //  [36]~[44] 다섯째 훑어보기 (같은 문서 11절): 저장 공간 가득·막힘, 글자 단위 자르기, 늦게 온 결과, 두 번 눌림, 켜진 채 남는 카메라·마이크, 공용 PC 학교 자료
+//  [50]~[55] 여섯째 훑어보기 (같은 문서 12절): 실력 변화 예전 5점·못 읽음 기억, 교직원 오류 우리말, 메뉴 없이 로그아웃할 때 도구 창, 토론·학생 화면 Esc, 요청 창, 영상 뒤로, 캡처 미리보기
 //  [45]~[49] 11-2절 L~P (사용자 "l~~p 다 고쳐"): 몰입형 내 화면 보기, 카메라 켜기 겹침, 기록 저장 깨진 글자, 입장 두 번, 면접 준비 한글 Enter
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
@@ -679,5 +680,87 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
   }
   console.log('[49] P 면접 준비: 한글 조합 중 Enter는 거름');
   ok((APP.match(/e\.isComposing \|\| e\.keyCode === 229\) return;/g) || []).length >= 4 && APP.includes("et.addEventListener('keydown', e=>{ if(e.isComposing || e.keyCode === 229) return; if(e.key === 'Enter'){ e.preventDefault(); this.pageAct('save'); }") && APP.includes("inp.addEventListener('keydown', e=>{ if(e.isComposing || e.keyCode === 229) return; if(ul.hidden || !hits.length) return;"), '경험 칸 두 곳·기관 고르기·마이페이지 칸');
+  console.log('[50] 실력 변화: 예전 5점 기록도 100점으로 맞춰 읽음 (Growth.parseAxes)');
+  { const c = vm.createContext({ Rubric: { AXIS_LABELS: { content: '내용', structure: '구조', detail: '구체성', length: '분량', attitude: '태도·언어', delivery: '전달력' } } });
+    vm.runInContext(obj('Growth') + '\nthis.G = Growth;', c);
+    const o = c.G.parseAxes('좋아요\n[리포트 B · 내용 4 · 구조 3 · 구체성 2 · 분량 3 · 태도·언어 4]\n[전달력 70점]');
+    ok(o.content === 80 && o.structure === 60 && o.attitude === 80 && o.delivery === 70, '예전 5점 기록은 ×20, 전달력은 그대로 (예전엔 "처음 4점 → 최근 78점")');
+    const n = c.G.parseAxes('[리포트 A · 내용 78 · 구조 64 · 구체성 70 · 분량 80 · 태도·언어 90]'); ok(n.content === 78 && n.attitude === 90, '100점 기록은 그대로');
+  }
+  console.log('[51] 실력 변화: 답변을 못 읽은 것을 "항목 점수 없음"으로 기억하지 않음 (GrowthData.axesFor)');
+  { let fail = true, calls = 0; const c = vm.createContext({ console: { warn() {} }, Math, Object, Array, Number, String,
+      sb: { from: () => ({ select: () => ({ in() { return this; }, order() { return this; } }) }) },
+      sbAllIn: async () => { calls++; return fail ? { data: null, error: { message: 'Failed to fetch' } } : { data: [{ record_id: 'r1', kind: 'main', feedback: '[리포트 A · 내용 80 · 구조 60]' }], error: null }; },
+      nvScore: () => null, Rubric: { AXIS_LABELS: {} } });
+    vm.runInContext(obj('Growth') + '\n' + fnSrc('function axesFromFeedback(fb){') + '\nconst GW_AXES = ["내용","구조","구체성","분량","태도·언어","전달력","표정·시선"];\n' + obj('GrowthData') + '\nthis.D = GrowthData;', c);
+    const a = await c.D.axesFor([{ id: 'r1' }]); ok(!Object.keys(a[0].axes).length && !c.D.cache.r1, '못 읽으면 빈 결과를 돌려주되 기억하지 않음');
+    fail = false; const b = await c.D.axesFor([{ id: 'r1' }]); ok(calls === 2 && b[0].axes['내용'] === 80 && c.D.cache.r1, '다음에 다시 읽어 항목 점수가 보임 (예전엔 새로고침 전까지 계속 비어 보임)');
+    ok(fnSrc('async function openGrowthView(').includes('if(ans.err){') || APP.includes("if(ans.err){ const mo = document.getElementById('gr-more');"), '실력 변화 창은 못 읽었으면 "2회 이상 쌓이면…" 대신 못 불러왔다고 알림');
+  }
+  console.log('[52] 교직원 화면 오류 글 우리말 (연습 과제·한마디·보고서)');
+  ok(!/this\.err = String\(e\.message \|\| e \|\| '알 수 없는 오류'\)/.test(APP) && !/me\.err = String\(e\.message/.test(APP) && !APP.includes('this.recErr = String((r && r.error && (r.error.message'), '연습 과제·과제 기록·보고서 한마디 오류에 영어 원문을 그대로 넣지 않음');
+  ok(APP.includes('`남기지 못했어요 (${errText(e)') && APP.includes('`지우지 못했어요 (${errText(r.error)'), '한마디 남기기·지우기 실패도 errText');
+  console.log('[53] 메뉴를 거치지 않은 로그아웃도 연습 도구·토론·영상 창을 닫음 (userScopeReset)');
+  { const log = []; const node = (id) => ({ id, hidden: false, innerHTML: 'x', classList: { remove() {}, contains: () => false }, querySelector: (s) => (s === '#dbt-b' ? node('dbt-b') : null), querySelectorAll: () => [{ srcObject: { getTracks: () => [{ stop: () => log.push('track') }] } }], remove() { log.push('remove ' + id); } });
+    const els = { 'd3-debate': node('d3-debate'), 'sv-ov': node('sv-ov') };
+    const c = vm.createContext({ state: {}, document: { getElementById: id => els[id] || null, documentElement: { classList: { remove: (...k) => log.push('html-' + k.join()) } } },
+      PracticeKit: { close: () => log.push('pk') }, HomeTabs: { close: () => log.push('tabs') }, HomeSimple: { toggle: () => log.push('sheet') },
+      Debate: { s: { tid: 'x' }, stopTimer: () => log.push('timer') }, StudyHost: { _oTk: 3, call: { close: () => log.push('call') } } });
+    vm.runInContext(fnSrc('function userScopeReset(nextUid){') + '\nthis.f = userScopeReset;', c); c.f(null);
+    ok(['pk', 'tabs', 'sheet', 'timer', 'call', 'track', 'remove sv-ov'].every(k => log.includes(k)) && c.Debate.s === null && els['d3-debate'].hidden && c.StudyHost.call === null && c.StudyHost._oTk === 4, '연습 도구·도구 모음·토론(타이머·내용)·영상 통화(카메라)를 닫음 (예전엔 메뉴 로그아웃만)');
+    ok(!fnSrc('function userScopeReset(nextUid){').includes('closeDebateScreen()'), '토론 닫기에서 DB를 읽지 않음 (끊긴 뒤 401)');
+  }
+  console.log('[54] 토론 창: ⓘ 말풍선·쓰던 칸의 Esc로 토론을 닫지 않음');
+  { const i = L.findIndex(l => l.startsWith("document.addEventListener('keydown', e=>{ if(e.key === 'Escape' && !document.querySelector('.pk-ov.on')){")); let h = null, closed = 0;
+    const c = vm.createContext({ PageInfo: { cur: null }, closeDebateScreen: () => closed++, document: { querySelector: () => null, addEventListener: (k, f) => { h = f; } } });
+    vm.runInContext(L.slice(i, i + 4).join('\n'), c);
+    const box = { value: '' }; const t = (v) => ({ value: v, closest: s => (s === '#d3-debate' ? box : null), matches: () => true });
+    c.PageInfo.cur = {}; h({ key: 'Escape', target: t('') }); ok(closed === 0, '말풍선이 열려 있으면 토론은 그대로 (말풍선만 닫힘)');
+    c.PageInfo.cur = null; h({ key: 'Escape', target: t('제 주장은…') }); ok(closed === 0, '답을 쓰던 칸의 Esc는 무시');
+    h({ key: 'Escape', target: t('') }); ok(closed === 1, '그 밖의 Esc는 예전처럼 토론을 닫음');
+  }
+  console.log('[55] 학교 관리 학생 화면: 칸 안 Esc로 나가지 않음 · 요청 창은 도구 창 뒤에서 열리지 않음 · 영상 뒤로 · 캡처 미리보기');
+  ok(APP.includes("this._esc = e=>{ if(e.key === 'Escape'){ if(e.target && e.target.closest && e.target.closest('input, textarea, select')) return; this.backFromStudent(); } };"), '상담 메모·한마디 칸의 Esc는 무시');
+  ok((APP.match(/document\.querySelector\('\.pk-ov\.on'\) \|\| \/\\b\(dbm\|hm\|sv\)-open\\b\/\.test\(document\.documentElement\.className\);/g) || []).length === 2, '합격 후기 요청·사용 후기 창은 연습 도구·토론·영상 위에서 기다림');
+  { const r = obj('ZpBack'); ok(/if\(document\.getElementById\('sv-ov'\) && [^\n]*StudyHost\.end\(\)/.test(r), '친구와 함께 영상에서 뒤로 누르면 통화를 끝냄 (예전엔 "한 번 더 누르면 나가요"만)'); }
+  ok((APP.match(/if\(prev\._u\) URL\.revokeObjectURL\(prev\._u\); \}catch\(_\)\{\} prev\._u = u;/g) || []).length === 2, '캡처 미리보기는 앞 사진을 놓음');
+  console.log('[56] Q 결과 화면 다듬기: 기다리는 사이 다른 질문에 갔다 와도 AI는 한 번 (ResultView.renderRw)');
+  { const s0 = L.findIndex(l => l.startsWith('  async renderRw(i){')), s1 = L.findIndex((l, k) => k > s0 && l.startsWith('  dvStop(){'));
+    const mk = (rw) => { let els = {}; const mkEl = (id) => ({ id, value: '', textContent: '', innerHTML: '', hidden: false, onclick: null, addEventListener() {}, setAttribute() {} });
+      const box = { set innerHTML(v) { els = {}; this._h = v; }, get innerHTML() { return this._h; } };
+      const c = vm.createContext({ state: { currentQ: 2, startTime: 5, interviewQuestions: [{ q: '질문1' }, { q: '질문2' }], answerTexts: ['제 답변은 이렇습니다 하나', '제 답변은 이렇습니다 둘'] }, escapeHtml: s => String(s), showToast() {}, console: { warn() {} },
+        AnswerNote: { catOf: () => null, CATS: [] }, PracticeKit: { uid: () => 'u', resultItem: i => ({ i }), rewriteData: rw, diff: () => ['', ''] },
+        document: { getElementById: id => (id === 'rv-rw' ? box : (els[id] = els[id] || mkEl(id))) } });
+      vm.runInContext(fnSrc('function friendlyErr(e){') + '\n' + L.find(l => l.startsWith('function errText(')) + '\nconst RV = { drafts: {}, mode: "rw", qi: 0, headRow: () => "", qSel: () => "",\n' + L.slice(s0, s1).join('\n') + '\n}; this.RV = RV;', c);
+      return { c, ta: () => els['rv-rw-ta'], st: () => els['rv-rw-st'] }; };
+    { const pend = []; const calls = []; const t = mk((o) => { calls.push(o.i); const d = deferred(); pend.push(d); return d.p; }); const RV = t.c.RV;
+      const p1 = RV.renderRw(0); const ta1 = t.ta(); RV.renderRw(1); const p3 = RV.renderRw(0); const ta3 = t.ta();
+      ok(calls.filter(x => x === 0).length === 1, '1번 → 2번 → 1번으로 와도 1번 질문 AI는 한 번만 부름 (예전엔 두 번, 하루 횟수 2번)');
+      pend[0].res({ rewrite: 'AI가 고친 답', points: [] }); await p1; await p3; await ticks();
+      ok(ta3.value === 'AI가 고친 답' && ta1 !== ta3 && RV.drafts['5:0'] && RV.drafts['5:0'].src === 'ai', '첫 답이 지금 보이는 칸에 들어감 (예전엔 사라진 칸에, 화면은 "불러오는 중")');
+    }
+    { const t = mk(() => Promise.reject(new Error('Failed to fetch'))); await t.c.RV.renderRw(0); await ticks();
+      ok(!/Failed to fetch/.test(t.st().textContent) && /받지 못했어요 \(/.test(t.st().textContent) && t.ta().value === '제 답변은 이렇습니다 하나', '실패 글은 우리말, 수정안은 내 원본으로');
+    }
+    { const pend = []; const t = mk(() => { const d = deferred(); pend.push(d); return d.p; }); const RV = t.c.RV;
+      RV.renderRw(0); RV.mode = 'ae'; pend[0].res({ rewrite: 'AI 답', points: [] }); await ticks();
+      ok(RV.drafts['5:0'] && RV.drafts['5:0'].cur === 'AI 답', '기다리다 다른 칸으로 가도 받은 답은 담아 둠 (돌아오면 바로 보임)');
+    }
+  }
+  console.log('[57] R 첫 로그인 안내: 단추에서 누른 Enter는 한 번만');
+  { const i = L.findIndex(l => l.startsWith("document.addEventListener('keydown', (e)=>{ if(!Tour.on) return;")); let h = null; const log = [];
+    const c = vm.createContext({ Tour: { on: true }, tourGo: d => log.push(d), endTour: () => log.push('end'), document: { addEventListener: (k, f) => { h = f; } } });
+    vm.runInContext(L.slice(i, i + 2).join('\n'), c);
+    h({ key: 'Enter', target: { closest: s => (s.includes('#tour button') ? {} : null) } }); ok(log.length === 0, "'다음'에 커서가 있으면 Enter는 단추가 처리 (예전엔 단추 + Enter로 두 단계)");
+    h({ key: 'Enter', target: { closest: () => null } }); h({ key: 'ArrowLeft', target: { closest: () => ({}) } }); ok(log.join() === '1,-1', '그 밖의 Enter·화살표는 예전 그대로');
+  }
+  console.log('[58] S 면접관 목소리가 끊기면 받아 둔 문장 소리 파일을 놓음');
+  { const rv = []; const c = vm.createContext({ state: { interviewMode: 'dialog' }, URL: { revokeObjectURL: u => rv.push(u) }, isFinite, window: {} });
+    vm.runInContext(obj('StenoVoice') + '\n' + fnSrc('function stopSpeaking(){') + '\nthis.V = StenoVoice; this.stopSpeaking = stopSpeaking;', c);
+    const au = (u) => ({ paused: false, ended: false, currentTime: 0, duration: NaN, pause() { this.paused = true; }, _zvUrl: u });
+    c.V.audio = au('blob:a'); c.V.stop(); ok(rv.join() === 'blob:a' && c.V.audio === null, 'stop()으로 끊으면 소리 파일을 놓음 (예전엔 끝남 알림이 안 와 남음)');
+    c.V.audio = au('blob:b'); c.stopSpeaking(); ok(rv.join() === 'blob:a,blob:b', '다른 곳에서 끊어도(stopSpeaking) 놓음');
+    const sp = obj('StenoVoice'); ok(sp.includes('this.audio = a; a._zvUrl = objUrl;') && sp.includes('this.audio = a; a._zvUrl = url;'), '녹음 파일·서버 목소리 두 길 모두 표시');
+  }
   done();
 })().catch(e => { console.error(e); process.exit(1); });

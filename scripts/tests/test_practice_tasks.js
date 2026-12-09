@@ -16,7 +16,7 @@ const APP = readApp(process.argv[2] || 'index.html'), L = APP.split('\n');
 const { obj, fnSrc } = finders(L);
 const { ok, done } = checker();
 
-const SRC = [fnSrc('function escapeHtml(s)'), fnSrc('async function sbAll(make, max)'), obj('TaskCalc'), obj('SchoolTasks'), obj('HomeTasks'),
+const SRC = [fnSrc('function escapeHtml(s)'), fnSrc('function friendlyErr(e){'), L.find(l => l.startsWith('function errText(')) /* 2026-12-09 오류는 우리말로(errText) */, fnSrc('async function sbAll(make, max)'), obj('TaskCalc'), obj('SchoolTasks'), obj('HomeTasks'),
   'this.TaskCalc = TaskCalc; this.SchoolTasks = SchoolTasks; this.HomeTasks = HomeTasks;'].join('\n');
 
 const D = 86400000;
@@ -270,8 +270,8 @@ const tick = () => new Promise(r => setTimeout(r, 0));
     ok(c1.out.renders > r0, '다 읽으면 보고서를 다시 그림 (보고서 화면일 때)');
     ok(/이 기간에 진행한 연습 과제가 없어요/.test(S1.rpSec(P)) && c1.SchoolTasks.csvRows(P).some(r => /진행한 연습 과제가 없어요/.test(r[0] || '')), '과제가 없으면 "없어요" (엑셀도)');
     c1.state.adminView = 'sch-overview'; c1.School.view = 'overview'; const r1 = c1.out.renders; S1.repaint(); ok(c1.out.renders === r1, '다른 화면을 보고 있으면 다시 그리지 않음');
-    const c2 = mk({ sb: () => ({ data: null, error: { message: '<b>timeout</b>' } }) }); c2.SchoolTasks.dAt = 1; await c2.SchoolTasks.load();
-    const h2 = c2.SchoolTasks.rpSec(P); ok(/불러오지 못했어요/.test(h2) && !/<b>timeout/.test(h2) && /&lt;b&gt;timeout/.test(h2), '과제를 못 읽으면 알림 (오류 글은 글자로만)');
+    const c2 = mk({ sb: () => ({ data: null, error: { message: '<b>시간 초과</b>' } }) }); c2.SchoolTasks.dAt = 1; await c2.SchoolTasks.load();   // 2026-12-09 영어 원문은 errText가 우리말로 바꾸므로 우리말 오류로 글자 처리를 봄
+    const h2 = c2.SchoolTasks.rpSec(P); ok(/불러오지 못했어요/.test(h2) && !/<b>시간 초과/.test(h2) && /&lt;b&gt;시간 초과/.test(h2), '과제를 못 읽으면 알림 (오류 글은 글자로만)');
     ok(c2.SchoolTasks.csvRows(P).some(r => /불러오지 못했어요/.test(r[1] || '')), '엑셀에도 못 읽었다고 적음');
 
     const T = [task({ id: 1, title: '<i>안</i>', starts_on: ymd(dayOff(-5)), due_on: ymd(dayOff(-2)), need: 1 }),
