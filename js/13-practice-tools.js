@@ -617,6 +617,7 @@ const AnswerNote = {
       best[k] = L.slice().sort((a, b)=>((b.score == null ? 55 : b.score) - (a.score == null ? 55 : a.score)) || (new Date(b.at) - new Date(a.at)))[0] || null;   // 점수 없는 직접 쓴 답은 55점으로 보고 비교
       const R = RW.filter(r=>r.cat === k); rew[k] = (best[k] && R.find(r=>r.q === best[k].q)) || R[0] || null;
     });
+    if(PracticeKit.uid() !== uid) return null;   // 2026-12-09 읽는 사이 다른 학생으로 바뀌면 앞 학생 노트를 넣지 않음 (공용 PC)
     this.data = { best, rew, cnt, saved: Object.fromEntries(saved.map(s=>[s.cat, s])) };
     return this.data;
   },

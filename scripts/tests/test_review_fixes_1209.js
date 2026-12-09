@@ -9,6 +9,8 @@
 //  [36]~[44] 다섯째 훑어보기 (같은 문서 11절): 저장 공간 가득·막힘, 글자 단위 자르기, 늦게 온 결과, 두 번 눌림, 켜진 채 남는 카메라·마이크, 공용 PC 학교 자료
 //  [50]~[55] 여섯째 훑어보기 (같은 문서 12절): 실력 변화 예전 5점·못 읽음 기억, 교직원 오류 우리말, 메뉴 없이 로그아웃할 때 도구 창, 토론·학생 화면 Esc, 요청 창, 영상 뒤로, 캡처 미리보기
 //  [45]~[49] 11-2절 L~P (사용자 "l~~p 다 고쳐"): 몰입형 내 화면 보기, 카메라 켜기 겹침, 기록 저장 깨진 글자, 입장 두 번, 면접 준비 한글 Enter
+//  [56]~[58] 12-2절 Q~S (사용자 "q~S 다고쳐"): 결과 화면 다듬기 AI 두 번, 첫 로그인 안내 Enter, 끊긴 면접관 문장 메모리
+//  [59]~[63] 일곱째 훑어보기 (같은 문서 13절): 이용 보고서 토론 절·한마디 다시 읽기·인쇄, 공용 PC 조건·답변 노트, 엑셀 시간, 관리자 서버 함수 시간 제한
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'); const L = APP.split('\n');
@@ -182,12 +184,13 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     const c = vm.createContext({ console, Date, setTimeout: () => 0, clearInterval() {}, pauseTimerIv: null,
       state: { interviewMode: 'dialog', startTime: 5 }, document: { getElementById: id => els[id] || (els[id] = { textContent: '', classList: { add() {}, remove() {} } }) },
       stopRecognition() {}, updateListeningUI() {}, stopWaveAnim() {}, dialogPhase() {}, endInterview: () => log.push('end'),
+      StenoVoice: { stop() {} }, showToast() {}, Activity: { log() {} }, stopCamera() {}, goDashboard: () => log.push('home'),
       StenoLoop: { running: false, pause() {} }, Imv: { active: true, end() { this.active = false; log.push('imv-end'); } } });
     vm.runInContext(fnSrc('function openConfirmEnd(){') + '\nthis.open = openConfirmEnd;', c);
     c.open(); els['btn-confirm-end'].onclick();
-    ok(log.join(' ') === 'imv-end end' && !c.Imv.active, `준비 중(루프 시작 전) 마치기 → 몰입형 닫고 결과 정리 (${log.join(' ')})`);
-    log.length = 0; c.Imv.active = false; c.open(); els['btn-confirm-end'].onclick(); ok(log.join(' ') === 'end', '몰입형이 아니면 예전 그대로');
-    const rd = fnSrc('async function runDialogInterview(){'), g = rd.indexOf("if(state.endingFor && state.endingFor === (state.startTime || 0))"), fq = rd.indexOf('FirstQWait.start();   // 2026-10-26c'), run = rd.indexOf('await StenoLoop.run(');
+    ok(log.join(' ') === 'imv-end home' && !c.Imv.active, `준비 중(루프 시작 전) 마치기 → 몰입형 닫고 홈 (12-09 U부터 저장 안 함) (${log.join(' ')})`);
+    log.length = 0; c.Imv.active = false; c.state.dialogRunFor = 5; c.open(); els['btn-confirm-end'].onclick(); ok(log.join(' ') === 'end', '질문을 시작한 면접은 예전 그대로');
+    const rd = fnSrc('async function runDialogInterview(){'), g = rd.indexOf("if((state.endingFor && state.endingFor === (state.startTime || 0)) || (state.dialogAbortFor && state.dialogAbortFor === state.startTime))"), fq = rd.indexOf('FirstQWait.start();   // 2026-10-26c'), run = rd.indexOf('await StenoLoop.run(');
     ok(g > 0 && g < fq && fq < run && rd.slice(g, fq).includes('return;'), '질문 시작(StenoLoop.run) 바로 앞에서 이미 마친 면접이면 멈춤 — 준비 중 기다림(최대 몇 초)이 모두 그 앞');
     ok(rd.slice(0, g).split('await ').length - 1 >= 3, '기다리는 곳(인바디·질문은행·기관 자료)이 모두 확인 앞에 있음');
   }
@@ -418,7 +421,7 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     ok(c.a(new Date(2026, 11, 8, 23, 30).toISOString()) === '어제' && c.a(new Date(2026, 11, 7, 20, 0).toISOString()) === '2일 전' && c.a(new Date(2026, 11, 9, 0, 5).toISOString()) === '오늘', "'오늘·어제'를 날짜로 셈 (어제 밤 11시 반이 '오늘', 그제 저녁이 '어제'로 보이던 것)");
   }
   { const rs = APP.slice(APP.indexOf('  rpStats('), APP.indexOf('  rpStats(') + 9000);
-    ok(/local: DB\.filter\(r=>r\.score != null && r\.feedback && r\.feedback\.local\)\.length/.test(APP) && APP.includes("!D.local ? 'AI 피드백 100점 기준' : D.local >= dsc.length ? '기본 점검(AI 아님) 100점 기준'"), '이용 보고서 토론 평균: 기본 점검(AI 아님) 점수를 AI 점수로 부르지 않음');
+    ok(/local: DB\.filter\(r=>r\.score != null && r\.feedback && r\.feedback\.local\)\.length/.test(APP) && APP.includes("!D.local ? 'AI 피드백 100점 기준' : D.local >= D.scN ? '기본 점검(AI 아님) 100점 기준'"), '이용 보고서 토론 평균: 기본 점검(AI 아님) 점수를 AI 점수로 부르지 않음 (실제 그리기는 [59])');
     void rs;
     ok(/let g = null; try\{ g = this\.calc\(School\.d\.students, \{ s: 0, e: Infinity, dept: p\.dept \|\| this\.NONE \}\)/.test(APP), "학생 상세 '학과 평균': 역량 성장 칸에서 고른 기간·분야와 상관없이 그 학생 학과");
     const gp = fnSrc('async function renderGrowthPage(){');
@@ -761,6 +764,112 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     c.V.audio = au('blob:a'); c.V.stop(); ok(rv.join() === 'blob:a' && c.V.audio === null, 'stop()으로 끊으면 소리 파일을 놓음 (예전엔 끝남 알림이 안 와 남음)');
     c.V.audio = au('blob:b'); c.stopSpeaking(); ok(rv.join() === 'blob:a,blob:b', '다른 곳에서 끊어도(stopSpeaking) 놓음');
     const sp = obj('StenoVoice'); ok(sp.includes('this.audio = a; a._zvUrl = objUrl;') && sp.includes('this.audio = a; a._zvUrl = url;'), '녹음 파일·서버 목소리 두 길 모두 표시');
+  }
+  console.log('[59] 이용 보고서: 기본 점검 토론이 있어도 보고서가 그려짐 (School.rpDebate)');
+  { const c = vm.createContext({ console: { warn() {} }, Date, Math, Object, Set, Map, Array, JSON, Number, String, Promise, escapeHtml: s => String(s), state: { currentUser: { id: 'u1' } }, FIELDS: [] });
+    vm.runInContext(obj('School') + '\nthis.S = School;', c); const S = c.S; const now = new Date();
+    S.d = { students: [{ id: 's1', created_at: '2026-01-01T00:00:00Z', dept: 'a' }], sMap: { s1: { id: 's1', dept: 'a' } }, recs: [], dbs: [{ id: 1, user_id: 's1', kind: 'debate', score: 70, feedback: { local: true }, created_at: now.toISOString() }, { id: 2, user_id: 's1', kind: 'debate', score: 80, feedback: { local: true }, created_at: now.toISOString() }] };
+    const P = S.rpPeriod('m0'); const A = S.rpStats(P.s, P.e), B = S.rpStats(P.ps, P.pe); let h = '', err = '';
+    try { h = S.rpDebate(A, B); } catch (e) { err = e.message; }
+    ok(!err && /기본 점검\(AI 아님\) 100점 기준/.test(h), '모두 기본 점검이면 "기본 점검(AI 아님)" (예전엔 dsc is not defined로 보고서 화면이 멈춤) ' + err);
+    S.d.dbs[1].feedback = {}; try { h = S.rpDebate(S.rpStats(P.s, P.e), B); err = ''; } catch (e) { err = e.message; } ok(!err && /기본 점검\(1회\) 섞인/.test(h), 'AI와 섞이면 섞였다고');
+  }
+  console.log('[60] 이용 보고서 최근 30·90일: 한마디 절을 끝없이 다시 읽지 않음 (RecordComments.rpKey)');
+  { const c = vm.createContext({ School: { d: { at: 1 } }, state: { currentUser: { id: 'u1' } } }); vm.runInContext(obj('RecordComments') + '\nthis.R = RecordComments;', c);
+    const P1 = { ps: new Date(2026, 10, 9, 10, 0, 0, 1), e: new Date(2026, 11, 9, 10, 0, 1, 2) }, P2 = { ps: new Date(2026, 10, 9, 10, 0, 3, 7), e: new Date(2026, 11, 9, 10, 0, 4, 9) };
+    ok(c.R.rpKey(P1) === c.R.rpKey(P2), '부를 때마다 몇 초씩 달라지는 끝 시각에도 같은 열쇠 (예전엔 읽기 → 다시 그리기 → 또 읽기)');
+    ok(c.R.rpKey(P1) !== c.R.rpKey({ ps: new Date(2026, 9, 1), e: new Date(2026, 10, 1) }), '다른 기간은 다른 열쇠');
+  }
+  console.log('[61] 공용 PC: 앞 교직원이 고른 학과·조건을 다음 사람에게 남기지 않음 (userScopeReset)');
+  { const c = vm.createContext({ state: {}, document: { getElementById: () => null, documentElement: { classList: { remove() {} } } },
+      School: { closeStudent() {}, d: {}, sel: 's', f: { q: '김', college: '', dept: '경제학과', chip: 'low' }, rf: { days: 90, field: 'f', dept: '경제학과', q: '', shown: 400 }, view: 'records' },
+      SchoolGrowth: { f: { college: '', dept: '경제학과', field: '' }, more: { a: 1 }, ax: { r1: {} }, last: {}, err: 'x', partial: true } });
+    vm.runInContext(fnSrc('function userScopeReset(nextUid){') + '\nthis.f = userScopeReset;', c); c.f('other');
+    ok(c.School.f.dept === '' && c.School.f.q === '' && c.School.rf.dept === '' && c.School.rf.days === 30 && c.School.view === 'overview', '학교 관리 학생·기록 조건을 비움 (예전엔 "학과 전체"로 보이는데 0건)');
+    ok(c.SchoolGrowth.f.dept === '' && !Object.keys(c.SchoolGrowth.ax).length && c.SchoolGrowth.last === null, '역량 성장 조건·앞 학교 점수도 비움');
+    const c2 = vm.createContext({ state: {}, document: { getElementById: () => null, documentElement: { classList: { remove() {} } } }, AnswerNote: { data: { saved: { intro: { text: '앞 학생 답' } } }, check: {}, edit: 'intro' } });
+    vm.runInContext(fnSrc('function userScopeReset(nextUid){') + '\nthis.f = userScopeReset;', c2); c2.f('b');
+    ok(c2.AnswerNote.data === null && c2.AnswerNote.check === null && c2.AnswerNote.edit === null, '앞 학생 답변 노트를 비움 (예전엔 다음 학생 기관 요약·인쇄·10분 마무리에 보임)');
+    ok(/if\(PracticeKit\.uid\(\) !== uid\) return null;\s+\/\/[^\n]*\n\s+this\.data = \{ best, rew, cnt/.test(obj('AnswerNote')), '노트를 읽는 사이 학생이 바뀌면 앞 학생 노트를 넣지 않음');
+  }
+  console.log('[62] 이용 보고서 인쇄: 아직 불러오는 절이 있으면 기다리라고 · 관리자 면접기록 엑셀 시간');
+  { const toasts = []; let opened = 0; const doc = { textContent: '이용 보고서 … 역량 점수를 불러오는 중…', querySelector: () => ({ textContent: '보고서' }), outerHTML: '' };
+    const c = vm.createContext({ showToast: m => toasts.push(m), window: { open: () => { opened++; return null; } }, escapeHtml: s => s, RP_CSS: '' });
+    vm.runInContext('const S = { G: () => this.doc,\n' + fnSrc('  rpPrint(){') + '\n}; this.S = S;', c); c.doc = doc;
+    c.S.rpPrint(); ok(opened === 0 && /불러오는 중인 절/.test(toasts[0] || ''), '"불러오는 중…"이 남아 있으면 인쇄 창을 열지 않고 알림 (예전엔 그대로 인쇄)');
+    doc.textContent = '이용 보고서 · 다 그려짐'; c.S.rpPrint(); ok(opened === 1, '다 그려졌으면 예전처럼 인쇄 창');
+    ok(APP.includes("r.score, r.question_count, r.duration_label ? durText(r.duration_label) : '']);"), '관리자 면접기록 엑셀 시간은 "3분 20초" (예전 "3:20"은 엑셀이 3시간 20분으로)');
+  }
+  console.log('[63] 관리자 서버 함수(미리 듣기·질문 녹음·임시 비밀번호·AI 점검)는 시간 제한 있는 zvFetch로');
+  { const raw = APP.match(/await fetch\(SUPABASE_URL[^\n]*/g) || [];
+    ok(raw.length === 1 && /speak-text/.test(raw[0]), '시간 제한 없이 서버 함수를 부르는 곳은 면접관 목소리(ttsNoReply로 따로 넘어감) 하나만 ' + raw.length);
+    ['typecast-tts', 'generate-audio', 'admin-set-password'].forEach(f => ok(APP.includes("await zvFetch(SUPABASE_URL + '/functions/v1/" + f + "'"), f + ' 는 zvFetch'));
+    ok(/async call\(slug, body\)\{[^\n]*\n\s+const r = await zvFetch\(/.test(APP) && APP.includes('async deployed(slug){ try{ const r = await zvFetch('), 'AI 점검 call·deployed 도 zvFetch');
+    // 대답 없이 끊기면(zvFetch가 AbortError) 버튼이 '만드는 중…'에 멈추지 않고 돌아옴
+    const btn = { disabled: false, textContent: '' }, box = { style: {}, innerHTML: '' };
+    const c = vm.createContext({ state: { editingUserId: 'u1', adminUsers: [{ id: 'u1', name: '가' }] }, confirm: () => true, SUPABASE_URL: 'x', SUPABASE_ANON_KEY: 'k', escapeHtml: s => String(s),
+      document: { getElementById: id => id === 'au-pw-btn' ? btn : box }, sb: { auth: { getSession: async () => ({ data: { session: { access_token: 't' } } }) } },
+      zvFetch: async () => { const e = new Error('요청 시간 초과(timeout)'); e.name = 'AbortError'; throw e; } });
+    vm.runInContext(fnSrc('async function adminResetPassword(){') + '\nthis.f = adminResetPassword;', c); await c.f();
+    ok(!btn.disabled && btn.textContent === '임시 비밀번호 만들기' && /시간 초과/.test(box.innerHTML), '시간 초과면 버튼을 되돌리고 알림');
+  }
+  console.log('[64] T·U 첫 질문 전에 마치면: 저장하지 않고 홈으로 · 이어하기를 비움 (openConfirmEnd)');
+  { const mk = () => { const els = {}; const el = id => els[id] || (els[id] = { id, textContent: '', onclick: null, classList: { add() {}, remove() {} } }); const log = [];
+      const c = vm.createContext({ console: { warn() {} }, log, document: { getElementById: el }, clearInterval() {}, setTimeout() {}, pauseTimerIv: 0, Date,
+        state: { interviewMode: 'dialog', startTime: 5, dialogRunFor: 0, resumeDraft: { asks: [{ answer: '앞 학생 답' }] }, selectedField: { name: '기업' } },
+        stopRecognition() {}, updateListeningUI() {}, stopWaveAnim() {}, dialogPhase() {}, StenoLoop: { running: false, runId: 3, pause() {} }, Imv: { active: true, end() { log.push('imv'); } },
+        StenoVoice: { stop() {} }, showToast: m => log.push('toast:' + m), Activity: { log() {} }, stopCamera: () => log.push('cam'), goDashboard: () => log.push('home'), endInterview: () => log.push('END') });
+      vm.runInContext(fnSrc('function openConfirmEnd(){') + '\nthis.f = openConfirmEnd;', c); return { c, el, log }; };
+    let { c, el, log } = mk(); c.f(); el('btn-confirm-end').onclick();
+    ok(!log.includes('END') && log.includes('home') && log.includes('cam') && log.includes('imv'), '질문 전: 결과·저장 없이 카메라 끄고 홈 (예전엔 0문항 · 0점 기록 저장) ' + log.join(','));
+    ok(c.state.resumeDraft === null && c.state.dialogAbortFor === 5, '이어하기를 비움 (예전엔 다음 새 면접이 앞 면접 질문·답으로 시작)');
+    ({ c, el, log } = mk()); c.state.dialogRunFor = 5; c.state.dialogFinishedRun = 3; c.f(); el('btn-confirm-end').onclick();
+    ok(!log.includes('END') && !log.includes('home'), '면접이 막 끝나 결과를 정리하는 중이면 한 번 더 마무리하지 않음');
+    ({ c, el, log } = mk()); c.state.dialogRunFor = 5; c.state.dialogFinishedRun = 0; c.f(); el('btn-confirm-end').onclick();
+    ok(log.includes('END'), '질문을 시작한 뒤 루프가 없으면 예전 안전장치(결과 정리) 그대로');
+    ok(/state\.dialogRunFor = state\.startTime;/.test(fnSrc('async function runDialogInterview(){')) && fnSrc('async function runDialogInterview(){').indexOf('state.dialogRunFor = state.startTime') > fnSrc('async function runDialogInterview(){').indexOf('state.startTime = resume.startTime'), '질문 시작 표시는 이어하기 시작 시각을 맞춘 뒤');
+    ok(APP.includes('if(ok && state.dialogAbortFor !== st0 && state.startTime === st0) runDialogInterview();'), '면접관 연결 중에 마치고 홈으로 갔으면 연결된 뒤 면접을 시작하지 않음');
+    const c2 = vm.createContext({ state: { resumeDraft: { asks: [] }, dialogRunFor: 9 }, document: { getElementById: () => null, documentElement: { classList: { remove() {} } } } });
+    vm.runInContext(fnSrc('function userScopeReset(nextUid){') + '\nthis.f = userScopeReset;', c2); c2.f('b');
+    ok(c2.state.resumeDraft === null, '계정이 바뀌면 이어하기를 비움 (공용 PC: 앞 학생 답이 다음 학생 기록으로)');
+  }
+  console.log('[65] X 받아 적은 답이 하나도 없으면 저장하지 않고 홈으로 · 지난 기록 요약 줄도 \'–\'와 같게');
+  { const f = fnSrc('async function finishDialogInterview(asks, transcript){'); const a = f.indexOf("if(asks.length && !asks.some(a=>String(a.answer||'').trim()))"), b = f.indexOf('await endInterview();');
+    ok(a > 0 && a < b && /stopCamera\(\); goDashboard\(\); return; \}/.test(f.slice(a, a + 400)), '모두 말 없이 시간 초과면 저장 전에 홈으로');
+    const el = { textContent: '', classList: { add() {}, toggle() {} } };
+    const c = vm.createContext({ document: { getElementById: () => el }, state: { lastAverageScore: 0, lastReport: { count: 0, grade: 'D' }, aeReport: null }, Rubric: { grade: () => 'D' } });
+    vm.runInContext(fnSrc('function renderResultSummary(){') + '\nthis.f = renderResultSummary;', c); c.f();
+    ok(/채점할 답변이 없어요/.test(el.textContent) && !/종합 D/.test(el.textContent), '채점한 답이 없으면 "채점할 답변이 없어요" (예전 "종합 D (0점)")');
+    c.state.lastReport = { count: 3, grade: 'B' }; c.state.lastAverageScore = 64; c.f(); ok(/종합 B \(64점\)/.test(el.textContent), '답이 있으면 예전 그대로');
+  }
+  console.log('[66] V 레이더 아래 옆 글은 화면 종합 점수 · W 글로 쓴 답은 시간 표시에서 뺌');
+  { const rr = fnSrc('function renderResultReport(){'); ok(rr.includes("${sum.count ? `종합 ${state.lastAverageScore || 0}점` : '채점한 답변 없음'}") && !rr.includes('종합 ${sum.total}점'), '옆 글 = 화면 종합 점수 (예전 답한 문항 평균이라 "C · 종합 72점")');
+    const f = fnSrc('async function finishDialogInterview(asks, transcript){'); const s = f.indexOf('state.answerTimeLimit = asks.map('), e = f.indexOf('  });', s);
+    const c = vm.createContext({ Math, Date, String }); vm.runInContext('this.g = asks => ' + f.slice(s + 'state.answerTimeLimit = '.length, e + 4).trim().replace(/;$/, '').replace(/^asks\.map/, 'asks.map') + ';', c);
+    const r = c.g([{ limitMs: 90000, endReason: 'typed', answer: '글로 쓴 답입니다', timing: null }, { limitMs: 90000, endReason: 'silence', answer: '', timing: null }, { limitMs: 90000, endReason: 'stop', answer: '말한 답', timing: { listenStart: 1000, lastSpeech: 31000 } }]);
+    ok(r[0] === null, '글로 쓴 답은 시간 표시 없음 (예전 "0초 · 너무 짧아요")');
+    ok(r[1] && r[1].none === true, '말 없이 시간 초과는 그대로 "답변 없음"');
+    ok(r[2] && r[2].usedMs === 30000, '말한 답은 예전처럼 30초');
+  }
+  console.log('[67] Y 복습 뒤 \'다시 연습하기\'는 그 복습 질문으로 (openSetupFromResult)');
+  { const mk = st => { let got = null; const c = vm.createContext({ state: st, showScreen() {}, renderDashboard() {}, univFlowGate: () => false, openReviewFlow: () => { got = { list: c.state.reviewOverride, label: c.state.reviewLabel }; }, openSetup() {}, openPractice() {} });
+      vm.runInContext(fnSrc('function openSetupFromResult(){') + '\nthis.f = openSetupFromResult;', c); c.f(); return got; };
+    let g = mk({ selectedField: { id: 'review' }, histView: null, reviewQuestions: [{ q: '선생님이 한마디 남긴 질문', ref: null, review: true }], reviewLabel: '선생님이 한마디를 남긴 질문' });
+    ok(g && g.list && g.list.length === 1 && g.list[0].q === '선생님이 한마디 남긴 질문' && g.label === '선생님이 한마디를 남긴 질문', '방금 한 복습 질문을 다시 (예전엔 "복습할 질문이 아직 없어요"로 홈)');
+    g = mk({ selectedField: { id: 'review' }, histView: { id: 7 }, reviewQuestions: [{ q: '다른 복습' }], interviewQuestions: [{ q: '지난 질문 1' }, { q: '꼬리', followup: true }, { q: '지난 질문 2' }] });
+    ok(g && g.list.map(x => x.q).join('|') === '지난 질문 1|지난 질문 2' && g.label === '지난 복습 면접 질문', '지난 복습 기록을 다시 열었으면 그 기록의 질문(꼬리질문 빼고)');
+    g = mk({ selectedField: { id: 'review' }, histView: null, reviewQuestions: null }); ok(g && g.list == null, '질문을 모르면 예전처럼 홈 복습 후보');
+  }
+  console.log('[68] Z \'분석 다시 시도\': 결과 위쪽·저장을 기다리지 않고 바로 결과로');
+  { const never = new Promise(() => {}); const shown = []; const saved = [];
+    const c = vm.createContext({ console: { warn() {} }, Promise, Object, String, state: { startTime: 1, interviewQuestions: [{ q: 'q1', ref: null }], answerTexts: ['답'], answerFeedback: [{}], answerScores: [], selectedField: { name: 'x' } },
+      gradeAnswerWithAI: async () => ({ score: 80, feedback: '' }), analyzeAnswer: () => ({}), AeReport: { qtypeAt: () => '' }, renderResultBars() {}, renderResultSummary() {}, renderResultFocus() {}, CoResult: { render() {} }, Inbody: { renderResult() {} }, ResultFold: { apply() {} },
+      renderResultTop: () => never, renderResultDelivery() {}, PracticeKit: { renderNext() {}, saveFix: i => { saved.push(i); return never; } }, Activity: { log() {} }, showToast() {} });
+    vm.runInContext('const RV = { busy:false, mode:"", _f:[0], failed(){ const r = this._f; this._f = []; return r; }, scr(){ return { dataset:{} }; }, paintProc(){}, show(m){ this.mode = m; shown.push(m); }, procFail(){}, renderSum(){},\n' + fnSrc('  async retry(){') + '\n}; this.RV = RV;', Object.assign(c, { shown }));
+    const t = await Promise.race([c.RV.retry().then(() => 'done'), new Promise(r => setTimeout(() => r('stuck'), 300))]);
+    ok(t === 'done' && !c.RV.busy && shown.includes('sum'), '결과 위쪽·저장이 끝나지 않아도 결과 화면으로 (예전엔 버튼 없는 분석 중 화면에 갇힘) ' + t);
+    ok(saved.join() === '0', '고친 문항 저장은 뒤에서 그대로 함');
+    const r2 = fnSrc('  async retry(){'); ok(r2.includes('if(state.startTime !== st0) break;'), '그사이 새 면접을 시작했으면 앞 면접 저장을 멈춤');
   }
   done();
 })().catch(e => { console.error(e); process.exit(1); });

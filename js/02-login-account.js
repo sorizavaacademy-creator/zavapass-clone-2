@@ -386,7 +386,12 @@ function userScopeReset(nextUid){
   try{ if(typeof Imv !== 'undefined' && Imv.rec){ const u = Imv.rec.url; Imv.rec = null; if(u) URL.revokeObjectURL(u); } const b = document.getElementById('imv-review'); if(b) b.remove(); }catch(_){}   // 2026-12-09 앞 사람의 몰입형 녹화를 다음 사람에게 남기지 않음 (메모리도 비움)
   try{ const ms = document.getElementById('modal-setup'); if(state.flEmbed || (ms && ms.classList.contains('active'))){ clearTimeout(StartFlow._devT); closeSetup(); } }catch(_){}   // 2026-12-09 장치 점검 중 다른 기기 로그인·기간 만료로 로그아웃되면 카메라 불·마이크 막대가 켜진 채 남던 것
   try{ document.getElementById('modal-flow').classList.remove('active'); }catch(_){}
-  try{ if(typeof School !== 'undefined'){ School.closeStudent(); School.d = null; School.sel = null; } }catch(_){}   // 2026-12-09 공용 PC: 교직원이 학생 상세를 연 채 로그아웃하면 Esc 듣기가 남아 다음 사람이 Esc를 누를 때 앞 학교 자료를 다시 그리고, 학교 명단·점수가 메모리에 남던 것
+  try{ if(typeof School !== 'undefined'){ School.closeStudent(); School.d = null; School.sel = null; } }catch(_){}
+  // 2026-12-09 공용 PC: 앞 교직원이 고른 학과·찾기 조건이 남아, 다른 학과를 맡은 사람이 들어오면 목록은 '학과 전체'로 보이는데 0건·학생 0명으로 나오던 것 → 조건도 비움 (역량 성장의 앞 학교 점수도)
+  try{ if(typeof School !== 'undefined'){ School.f = { q:'', college:'', dept:'', chip:'' }; School.rf = { days:30, field:'', dept:'', q:'', shown:200 }; School.view = 'overview'; } }catch(_){}
+  try{ if(typeof AnswerNote !== 'undefined'){ AnswerNote.data = null; AnswerNote.check = null; AnswerNote.edit = null; } }catch(_){}   // 2026-12-09 공용 PC: 앞 학생 답변 노트가 메모리에 남아 다음 학생의 기관 한 장 요약('내 답 핵심'·인쇄)·10분 마무리에 앞 학생 답이 보이던 것
+  try{ state.resumeDraft = null; state.dialogRunFor = 0; }catch(_){}   // 2026-12-09 T 공용 PC: 앞 학생이 고른 이어하기가 남아 다음 학생의 새 면접이 앞 학생 질문·답으로 시작되고 지금 학생 기록으로 저장되던 것
+  try{ if(typeof SchoolGrowth !== 'undefined'){ SchoolGrowth.f = { college:'', dept:'', field:'' }; SchoolGrowth.more = {}; SchoolGrowth.ax = {}; SchoolGrowth.last = null; SchoolGrowth.err = ''; SchoolGrowth.partial = false; } }catch(_){}   // 2026-12-09 공용 PC: 교직원이 학생 상세를 연 채 로그아웃하면 Esc 듣기가 남아 다음 사람이 Esc를 누를 때 앞 학교 자료를 다시 그리고, 학교 명단·점수가 메모리에 남던 것
   // 2026-12-09 메뉴를 거치지 않은 로그아웃('다시 로그인'·기간 만료·다른 계정)은 연습 도구·토론·친구와 함께 영상 창을 닫지 않아, 로그인 화면 위에 앞 사람 화면이 남고
   //   토론 준비 시간이 끝나면 로그인 화면에서 마이크가 켜지고, 영상 통화는 카메라·마이크가 켜진 채 남던 것 → 닫음 (closeDebateScreen은 DB를 읽어 끊긴 뒤 401이 나므로 직접 닫음)
   try{ PracticeKit.close(); }catch(_){}

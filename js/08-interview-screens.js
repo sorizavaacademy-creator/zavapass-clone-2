@@ -206,7 +206,7 @@ function confirmReady(){
   MobileAudio.unlock();
   { const ck = document.getElementById('ready-skip-ck'), row = document.getElementById('ready-skip-row'); if(ck && row && !row.hidden && ck.checked){ ReadySkip.set(true); try{ Activity.log('ready_skip_on'); }catch(_){} } }
   document.getElementById('modal-ready').classList.remove('active');
-  if(state.interviewMode === 'dialog'){ if(typeof Imv !== 'undefined' && Imv.active){ runDialogInterview(); return; } connectInterviewer().then(ok=>{ if(ok) runDialogInterview(); }); return; }
+  if(state.interviewMode === 'dialog'){ if(typeof Imv !== 'undefined' && Imv.active){ runDialogInterview(); return; } const st0 = state.startTime; connectInterviewer().then(ok=>{ if(ok && state.dialogAbortFor !== st0 && state.startTime === st0) runDialogInterview(); }); return; }   // 2026-12-09 연결 중에 마치고 홈으로 갔으면 연결된 뒤 면접을 시작하지 않음
   presentCurrentQuestion();
 }
 function showRehearsalComplete(){
@@ -950,7 +950,7 @@ function startDialogInterview(){
   state.interviewMode = 'dialog';
   try{ Imv.begin(); }catch(e){ console.warn('[실전 모드 화면]', e); }
   state.currentQ = 0; state.answered = false; state.micOn = true; state.camOn = state.camPref !== false;
-  state.startTime = Date.now();
+  state.startTime = Date.now(); state.dialogAbortFor = 0;   // 2026-12-09 앞에서 질문 전에 마친 표시는 새로 시작할 때 비움 (같은 이어하기를 다시 골라도 시작되게)
   state.answerScores=[]; state.answerFeedback=[]; state.answerTexts=[]; state.answerDelivery=[]; state.pendingGrades=[]; state.followupInserted=true;
   state.interviewQuestions = []; state.dialogTranscript = [];
   state.savedRecordId = null; state.saveDone = false; state.lastSaveArgs = null; state.savePayload = null; setSaveBanner(null); state.quietHintShown = false;
@@ -1240,7 +1240,8 @@ async function runDialogInterview(){
     ['extraQuestions', 'replaceN', 'fuIbOnly', 'fuShort', 'fuDynamic', 'docQuestion', 'setDurationMs'].forEach(k=>{ delete opt[k]; });
     opt.questions = ScriptDemo.questions(); opt.count = 2; opt.realSet = false; opt.script = true; opt.pressure = 'normal'; state.qbPick = null;
   }
-  if(state.endingFor && state.endingFor === (state.startTime || 0)){ try{ FirstQWait.stop(); }catch(_){} try{ if(typeof Imv !== 'undefined' && Imv.active) Imv.end(); }catch(_){} return; }   // 2026-12-09 준비하는 몇 초 사이 '면접 마치기'·뒤로를 눌렀으면 질문을 시작하지 않음
+  if((state.endingFor && state.endingFor === (state.startTime || 0)) || (state.dialogAbortFor && state.dialogAbortFor === state.startTime)){ try{ FirstQWait.stop(); }catch(_){} try{ if(typeof Imv !== 'undefined' && Imv.active) Imv.end(); }catch(_){} return; }   // 2026-12-09 준비하는 몇 초 사이 '면접 마치기'·뒤로를 눌렀으면 질문을 시작하지 않음
+  state.dialogRunFor = state.startTime;   // 2026-12-09 T·U 질문을 시작한 면접 표시 — 그 전(카운트다운·준비·연결 중)에 마치면 저장하지 않고 홈으로 (js/09 openConfirmEnd), 위 줄은 준비 중에 그렇게 마친 면접이면 멈춤(dialogAbortFor)
   FirstQWait.start();   // 2026-10-26c 첫 질문이 나올 때까지 몇 초째인지 보여 줌
   const saveDraft = ()=>{ try{ InterviewDraft.save({ asks, questions: planned, doneQ, setLeftMs: (StenoLoop.setEndsAt != null && typeof StenoLoop.setLeftMs === 'function') ? StenoLoop.setLeftMs() : null }); }catch(_){} };
   await StenoLoop.run(opt, (type, d)=>{
@@ -1377,6 +1378,7 @@ async function finishDialogInterview(asks, transcript){
   state.answerScores = []; state.answerFeedback = []; state.answerDelivery = [];
   state.answerTimeLimit = asks.map(a=>{
     if(!a.limitMs) return null;
+    if(a.endReason === 'typed' || (!(a.timing && a.timing.listenStart) && a.endReason !== 'silence')) return null;   // 2026-12-09 W 실전형에서 글로 답하면(말한 시간이 없음) 모든 답이 "0초 · 너무 짧아요"로 보이던 것 → 시간 표시에서 뺌 (말 없이 시간 초과는 그대로 '답변 없음')
     const t = a.timing; const used = t && t.listenStart ? Math.max(0, ((t.lastSpeech || t.endAt || Date.now()) - t.listenStart)) : 0;
     // 2026-11-05k '답변 없음'은 말이 멈춰 넘어갔고 받아쓴 답도 없을 때만 (말을 마친 뒤 멈춰서 넘어간 답은 시간 안에 마친 답)
     return { limitMs: a.limitMs, usedMs: Math.min(used, a.limitMs), reason: a.endReason || '', none: a.endReason === 'silence' && String(a.answer || '').replace(/\s/g, '').length < 5 };
@@ -1408,6 +1410,8 @@ async function finishDialogInterview(asks, transcript){
       state.pendingGrades.push(p);
     });
   }
+  // 2026-12-09 X 실전형에서 모든 질문이 말 없이 시간 초과되면(받아쓴 답이 하나도 없음) 예전엔 '0점 · D' 기록이 저장돼 연습 1회·과제로 셌음 → 연습형에서 모두 건너뛴 것처럼 저장하지 않고 홈으로
+  if(asks.length && !asks.some(a=>String(a.answer||'').trim())){ showToast('받아 적은 답변이 없어 결과 없이 대시보드로 돌아가요. 마이크가 켜져 있는지 확인해 주세요.', 'warn'); try{ Activity.log('interview_abort', { field: state.selectedField.name, stage:'답변 없음' }); }catch(_){} stopCamera(); goDashboard(); return; }
   if(!asks.length){ showToast('기록된 답변이 없어 결과 없이 대시보드로 돌아갑니다.'); Activity.log('interview_abort', { field: state.selectedField.name, stage:'답변 전 종료' }); stopCamera(); goDashboard(); try{ QuitAsk.maybe(); }catch(_){} return; }
   await endInterview();
 }

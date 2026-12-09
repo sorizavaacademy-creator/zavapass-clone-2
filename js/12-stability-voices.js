@@ -514,9 +514,10 @@ function ttsSave(){
    타입캐스트 목록·미리 듣기는 typecast-tts 함수(관리자 전용), 실제 면접과 같은 소리는 speak-text 함수로 들음.
    한 번 만든 소리는 이 화면에 기억해 두고 다시 누르면 그대로 재생 → 같은 문장·설정은 크레딧이 더 들지 않음. */
 async function tcFetch(body){
+  // 2026-12-09 서버가 대답하지 않으면 미리 듣기가 "만드는 중…"에 멈춰 있던 것: 시간 제한 있는 zvFetch로
   const { data: sess } = await sb.auth.getSession();
   const token = (sess && sess.session && sess.session.access_token) || SUPABASE_ANON_KEY;
-  const res = await fetch(SUPABASE_URL + '/functions/v1/typecast-tts', {
+  const res = await zvFetch(SUPABASE_URL + '/functions/v1/typecast-tts', {
     method:'POST', headers:{ 'Authorization':'Bearer ' + token, 'apikey':SUPABASE_ANON_KEY, 'Content-Type':'application/json' }, body: JSON.stringify(body),
   });
   if(!res.ok){
@@ -622,9 +623,10 @@ const AiCheck = {
        ['openai-costs','OpenAI 비용 보기','OpenAI 관리 키'],['admin-set-password','임시 비밀번호','—']],
   res:{}, at:null, busy:false,
   async token(){ const { data } = await sb.auth.getSession(); return (data && data.session && data.session.access_token) || SUPABASE_ANON_KEY; },
-  async call(slug, body){ const r = await fetch(SUPABASE_URL + '/functions/v1/' + slug, { method:'POST', headers:{ 'Authorization':'Bearer ' + await this.token(), 'apikey':SUPABASE_ANON_KEY, 'Content-Type':'application/json' }, body: JSON.stringify(body) });
+  async call(slug, body){ // 2026-12-09 시간 제한(zvFetch) — 대답 없는 함수에 "확인 중…"이 멈춰 있던 것
+    const r = await zvFetch(SUPABASE_URL + '/functions/v1/' + slug, { method:'POST', headers:{ 'Authorization':'Bearer ' + await this.token(), 'apikey':SUPABASE_ANON_KEY, 'Content-Type':'application/json' }, body: JSON.stringify(body) });
     let t = ''; try{ t = (r.headers.get('content-type') || '').includes('json') ? JSON.stringify(await r.json()) : (r.headers.get('content-type') || ''); }catch(_){} return { status: r.status, text: t.slice(0, 160) }; },
-  async deployed(slug){ try{ const r = await fetch(SUPABASE_URL + '/functions/v1/' + slug, { method:'OPTIONS' }); return r.status !== 404; }catch(_){ return false; } },
+  async deployed(slug){ try{ const r = await zvFetch(SUPABASE_URL + '/functions/v1/' + slug, { method:'OPTIONS' }); return r.status !== 404; }catch(_){ return false; } },
   async run(live){
     if(this.busy) return; this.busy = true; this.res = {}; IvVoice.render();
     for(const [slug] of this.FN){ this.res[slug] = { dep: await this.deployed(slug) }; IvVoice.render(); }

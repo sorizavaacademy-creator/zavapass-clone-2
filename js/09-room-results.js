@@ -296,6 +296,9 @@ function openConfirmEnd(){
           finishDialogInterview(state.dialogAsks || [], StenoLoop.transcript);
         }, 4000);
       }
+      // 2026-12-09 T·U 첫 질문 전(몰입형 카운트다운·준비 중, 면접관 연결 중)에 마치면: 예전엔 결과로 넘어가 '0문항 · 0점' 기록이 저장돼 연습 1회로 셌고(과제·실력 변화), 이어하기를 골랐다면 그 이어하기가 남아 다음 새 면접(다른 계정도)이 앞 면접 질문·답으로 시작됨 → 저장하지 않고 홈으로(답 없이 끝나는 다른 길과 같게), 이어하기는 비움(기기 보관본은 그대로라 다음에 다시 이어 할 수 있음)
+      else if(state.dialogRunFor !== state.startTime){ state.resumeDraft = null; state.dialogAbortFor = state.startTime; try{ if(typeof Imv !== 'undefined' && Imv.active) Imv.end(); }catch(_){} try{ StenoVoice.stop(); }catch(_){} showToast('질문을 시작하기 전에 마쳐서 기록을 남기지 않았어요.'); try{ Activity.log('interview_abort', { field: state.selectedField ? state.selectedField.name : '', stage:'질문 전 종료' }); }catch(_){} stopCamera(); goDashboard(); }
+      else if(state.dialogFinishedRun && state.dialogFinishedRun === StenoLoop.runId){}   // 2026-12-09 면접이 막 끝나 결과를 정리하는 중 — 한 번 더 마무리하지 않음 (예전엔 결과 정리를 두 번 해 꼬리질문이 잘릴 수 있었음)
       else { try{ if(typeof Imv !== 'undefined' && Imv.active) Imv.end(); }catch(_){} endInterview(); }   // 루프가 이미 끝난 경우의 안전장치 · 2026-12-09 몰입형 카운트다운·준비 중에 마치면 몰입형 화면도 닫음 (예전엔 결과로 넘어간 뒤에도 면접관이 질문을 시작함)
     };
     document.getElementById('modal-confirm').classList.add('active');
@@ -961,11 +964,12 @@ function renderResultReport(){
   }catch(e){ reco = []; }
   state.recoQuestions = reco.map(q=>({ q:q.q, ref:q.ref, hint:q.hint, diff:q.diff }));
   const recoHtml = reco.length ? `<ol class="rp-reco-list">${reco.map(q=>`<li>${escapeHtml(q.q)}</li>`).join('')}</ol><button class="btn btn-solid btn-sm" onclick="startRecommendedReview()">이 질문들로 바로 연습</button>` : '<p class="muted">추천할 문항이 없어요.</p>';
+  // 2026-12-09 V 레이더 아래 옆 글: 등급은 화면 종합 점수로 매기는데 옆 글은 답한 문항 평균이라 'C · 종합 72점'처럼 맞지 않아 보이던 것(PDF도) → 화면 종합 점수로, 채점한 답이 없으면 점수 대신 '채점한 답변 없음'
   box.innerHTML = `
     <div class="rp-head">
       <div class="rp-radar-tile">
         ${radarSvg(sum.avg)}
-        <div class="rp-radar-cap"><b class="rp-grade ${sum.grade.replace('+','p')}">${sum.count ? sum.grade : '–'}</b><span>종합 ${sum.total}점 · ${sum.count}개 답변</span></div>
+        <div class="rp-radar-cap"><b class="rp-grade ${sum.grade.replace('+','p')}">${sum.count ? sum.grade : '–'}</b><span>${sum.count ? `종합 ${state.lastAverageScore || 0}점` : '채점한 답변 없음'} · ${sum.count}개 답변</span></div>
       </div>
       <div class="rp-bars-wrap">
         <div class="rp-bars">${bars}</div>
@@ -1233,6 +1237,7 @@ function renderResultSummary(){
   let text, low=false;
   // 2026-11-10 A~E 채점이면 문장도 등급(우수·양호·보완 필요·재연습)과 같은 기준으로 고름 (예전에는 50점 기준이라 54점이 '재연습'인데 '보완 필요' 문장이 나왔음)
   const band = state.aeReport ? ({ '우수':85, '양호':70, '보완 필요':50 }[grade] ?? 0) : avg;
+  if(!state.aeReport && rp && !rp.count){ el.textContent = '채점할 답변이 없어요 — 받아 적은 답변이 없어 점수를 매기지 않았어요. 마이크를 확인하고 다시 연습해 보세요.'; el.classList.add('low'); return; }   // 2026-12-09 X 위 등급은 '–'인데 이 줄만 "종합 D (0점)"이던 것 (지난 기록을 다시 열어도 같게)
   if(band >= 85){ text = `종합 ${grade} (${avg}점) — 내용과 구조가 모두 안정적이에요. 이 정도면 실전에서도 자신 있게 답하실 수 있겠어요.`; }
   else if(band >= 70){ text = `종합 ${grade} (${avg}점) — 전반적으로 잘 정리된 답변이에요. 아래 "보완할 점"의 한두 가지만 챙기면 더 좋아질 거예요.`; }
   else if(band >= 50){ text = `종합 ${grade} (${avg}점) — 답변 방향은 맞지만 빠진 요소가 있어요. ` + (state.aeReport ? '아래 종합 리포트의 가장 약한 항목과 문항별 "고칠 점"을 확인해 보세요.' : '문항별 "빠진 내용"과 체크리스트를 확인해 보세요.'); low = true; }
@@ -1293,8 +1298,9 @@ const ResultView = {
           state.answerScores[i] = ai.score; state.answerFeedback[i] = analysis; ok.push(i); }
       }catch(e){ console.warn('[분석 다시 시도]', e); }
       finally{ done++; this.paintProc(done, L.length); } }));
-    if(ok.length){ try{ renderResultBars(); renderResultSummary(); renderResultFocus(); CoResult.render(); Inbody.renderResult(); ResultFold.apply(); await renderResultTop(); renderResultDelivery(); PracticeKit.renderNext(); }catch(e){ console.warn(e); }
-      for(const i of ok){ try{ await PracticeKit.saveFix(i); }catch(e){ console.warn('[다시 분석 저장]', e); } }
+    // 2026-12-09 Z 결과 위쪽(실력 변화 읽기)과 고친 문항 저장을 문항마다 차례로 기다려, 버튼 없는 '분석 중' 화면에 오래(앞 저장 중이면 문항마다 최대 30초 + 서버 30초) 갇히던 것 → 처음 결과 화면처럼 기다리지 않고 바로 결과로, 저장은 뒤에서 차례로 (그사이 새 면접을 시작했으면 멈춤)
+    if(ok.length){ try{ renderResultBars(); renderResultSummary(); renderResultFocus(); CoResult.render(); Inbody.renderResult(); ResultFold.apply(); Promise.resolve(renderResultTop()).then(()=>{ try{ if(ResultView.mode === 'sum') ResultView.renderSum(); }catch(_){} }); renderResultDelivery(); PracticeKit.renderNext(); }catch(e){ console.warn(e); }
+      const st0 = state.startTime; (async ()=>{ for(const i of ok){ if(state.startTime !== st0) break; try{ await PracticeKit.saveFix(i); }catch(e){ console.warn('[다시 분석 저장]', e); } } })();
       try{ Activity.log('result_regrade', { n: ok.length, of: L.length }); }catch(_){} }
     this.busy = false;
     if(this.failed().length) this.procFail(); else { this.show('sum'); showToast('분석을 마쳤어요.', 'ok'); } },
@@ -1725,7 +1731,11 @@ function retryPractice(){ openSetupFromResult(); }
 function openSetupFromResult(){
   showScreen('screen-dashboard');
   renderDashboard();
-  if(state.selectedField && state.selectedField.id === 'review'){ openReviewFlow(); return; }
+  if(state.selectedField && state.selectedField.id === 'review'){
+    // 2026-12-09 Y 복습 면접 뒤 '다시 연습하기'·'다음 연습'이 그 복습을 다시 하지 않던 것(홈 복습 후보로 다른 질문이 열리거나, 한마디·서류 질문 복습 뒤엔 "복습할 질문이 아직 없어요") → 방금 복습한 질문(지난 기록을 다시 열었으면 그 기록의 질문)을 넘김
+    try{ const L = state.histView ? (state.interviewQuestions || []).filter(x=>x && x.q && !x.followup).map(x=>({ q: x.q, ref: x.ref || null, review: true })) : (state.reviewQuestions || []).map(x=>Object.assign({}, x));
+      if(L.length){ state.reviewOverride = L.slice(0, 10); state.reviewLabel = state.histView ? '지난 복습 면접 질문' : (state.reviewLabel || '방금 복습한 질문'); } }catch(_){}
+    openReviewFlow(); return; }
   if(univFlowGate(true)) return;   // 2026-11-02v 대학: 다시 연습도 준비 흐름으로
   if(state.interviewMode === 'dialog'){ openSetup(state.selectedField.id); return; }
   openPractice(state.selectedField.id);

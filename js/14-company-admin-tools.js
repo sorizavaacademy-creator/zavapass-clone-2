@@ -317,9 +317,10 @@ document.addEventListener('input', (e)=>{ const p = e.target && e.target.closest
 /* ---------------- 관리자: 질문 음성 녹음 (generate-audio 함수를 20개씩 반복 호출) ---------------- */
 const Rec = { running:false, stopFlag:false, status:null };
 async function callGenerateAudio(body){
+  // 2026-12-09 서버가 대답하지 않으면 "녹음 중…"이 끝나지 않던 것: 시간 제한 있는 zvFetch로
   const { data: sess } = await sb.auth.getSession();
   const token = (sess && sess.session && sess.session.access_token) || SUPABASE_ANON_KEY;
-  const res = await fetch(SUPABASE_URL + '/functions/v1/generate-audio', {
+  const res = await zvFetch(SUPABASE_URL + '/functions/v1/generate-audio', {
     method:'POST', headers:{ 'Authorization':'Bearer '+token, 'apikey':SUPABASE_ANON_KEY, 'Content-Type':'application/json' }, body: JSON.stringify(body),
   });
   let data = null; try{ data = await res.json(); }catch(_){}
@@ -1032,7 +1033,7 @@ function exportRecordsCsv(){
   (state.adminUsers||[]).forEach(u=>{ nameOf[u.id] = u.name || ''; phoneOf[u.id] = u.phone || ''; });
   const rows = [['일시','이름','휴대폰 번호','분야','점수','문항 수','소요 시간']];
   recs.forEach(r=>{
-    rows.push([formatDateFull(r.created_at), nameOf[r.user_id] || '(삭제된 계정)', phoneOf[r.user_id] || '', r.field_name||'', r.score, r.question_count, r.duration_label||'']);
+    rows.push([formatDateFull(r.created_at), nameOf[r.user_id] || '(삭제된 계정)', phoneOf[r.user_id] || '', r.field_name||'', r.score, r.question_count, r.duration_label ? durText(r.duration_label) : '']);   // 2026-12-09 "3:20"을 엑셀이 3시간 20분(시각)으로 읽던 것 → "3분 20초" (학교 관리 엑셀과 같게)
   });
   downloadCsv(`ZAVAPASS_면접기록_${todayStamp()}.csv`, rows);
   showToast('면접 기록 CSV를 내려받았어요');
@@ -1056,7 +1057,8 @@ async function adminResetPassword(){
   try{
     const { data: sess } = await sb.auth.getSession(); const token = sess && sess.session && sess.session.access_token;
     if(!token) throw new Error('로그인 정보가 없어요. 다시 로그인해 주세요.');
-    const res = await fetch(SUPABASE_URL + '/functions/v1/admin-set-password', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+token, 'apikey': SUPABASE_ANON_KEY }, body: JSON.stringify({ user_id: userId }) });
+    // 2026-12-09 시간 제한(zvFetch) — 대답 없으면 버튼이 "만드는 중…"에 멈춰 있던 것
+    const res = await zvFetch(SUPABASE_URL + '/functions/v1/admin-set-password', { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+token, 'apikey': SUPABASE_ANON_KEY }, body: JSON.stringify({ user_id: userId }) });
     let data = null; try{ data = await res.json(); }catch(_){}
     if(!res.ok || !data || !data.ok){
       const msg = (data && data.error) || ('오류 ' + res.status);

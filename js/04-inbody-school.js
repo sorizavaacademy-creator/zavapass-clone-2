@@ -777,7 +777,7 @@ const School = {
     DB.forEach(r=>{ const k = r.kind || 'debate', o = dk[k] = dk[k] || { n:0, u:new Set(), sc:[] }; o.n++; o.u.add(r.user_id); if(r.score != null) o.sc.push(r.score);
       if(r.org){ const g = dorg[r.org] = dorg[r.org] || { n:0, u:new Set() }; g.n++; g.u.add(r.user_id); }
       const ax = r.feedback && r.feedback.axes; if(ax) Object.entries(ax).forEach(([a, v])=>{ if(+v) (dax[a] = dax[a] || []).push(+v); }); });
-    const D = { n: DB.length, users: new Set(DB.map(r=>r.user_id)).size, avg: avg(dsc), local: DB.filter(r=>r.score != null && r.feedback && r.feedback.local).length,  kinds: dk, orgs: dorg, axes: Object.fromEntries(Object.entries(dax).map(([a, v])=>[a, Math.round(v.reduce((x, y)=>x + y, 0) / v.length * 10) / 10])) };   // 2026-12-09 local: AI가 없을 때 기기 안 기본 점검으로 매긴 횟수
+    const D = { n: DB.length, users: new Set(DB.map(r=>r.user_id)).size, avg: avg(dsc), local: DB.filter(r=>r.score != null && r.feedback && r.feedback.local).length, scN: dsc.length /* 2026-12-09 rpDebate가 rpStats 안의 dsc를 읽어 기본 점검 토론이 있으면 보고서가 통째로 멈추던 것 → 점수 난 수를 D에 담음 */,  kinds: dk, orgs: dorg, axes: Object.fromEntries(Object.entries(dax).map(([a, v])=>[a, Math.round(v.reduce((x, y)=>x + y, 0) / v.length * 10) / 10])) };   // 2026-12-09 local: AI가 없을 때 기기 안 기본 점검으로 매긴 횟수
     return { R, n: R.length, users: users.size, reg: reg.length, joined: joined.length, avg: avg(sc), scN: sc.length, dept, fld, co, multi: multi.length, first, lastS, up, bands, avgF: avg, D };
   },
   rpDelta(cur, prev, unit){ if(cur == null || prev == null || (!prev && unit !== '점')) return '';   // 비교 기간에 기록이 없으면 늘어난 양을 보이지 않음
@@ -845,7 +845,7 @@ const School = {
         <div class="rp-kpis">
           ${kpi('연습한 학생', `${D.users}명`, this.rpDelta(D.users, B.D.users, '명'), A.reg ? `가입 학생의 ${Math.round(D.users / A.reg * 100)}%` : '')}
           ${kpi('연습 횟수', `${D.n}회`, this.rpDelta(D.n, B.D.n, '회'), D.users ? `1인당 ${(D.n / D.users).toFixed(1)}회` : '')}
-          ${kpi('평균 점수', D.avg != null ? `${D.avg}점` : '–', this.rpDelta(D.avg, B.D.avg, '점'), !D.local ? 'AI 피드백 100점 기준' : D.local >= dsc.length ? '기본 점검(AI 아님) 100점 기준' : `AI 피드백·기본 점검(${D.local}회) 섞인 100점 기준`)}
+          ${kpi('평균 점수', D.avg != null ? `${D.avg}점` : '–', this.rpDelta(D.avg, B.D.avg, '점'), !D.local ? 'AI 피드백 100점 기준' : D.local >= D.scN ? '기본 점검(AI 아님) 100점 기준' : `AI 피드백·기본 점검(${D.local}회) 섞인 100점 기준`)}
           ${kpi('많이 한 방식', esc((this.DK[kinds.slice().sort((a, b)=>D.kinds[b].n - D.kinds[a].n)[0]] || '').replace(/ \(.*\)/, '')), '', '')}
         </div>
         <div class="rp-two">
@@ -865,6 +865,7 @@ const School = {
   },
   rpPrint(){
     const doc = this.G('rp-doc'); if(!doc) return;
+    if(/불러오는 중|세는 중/.test(doc.textContent || '')){ showToast('아직 불러오는 중인 절이 있어요. 보고서가 다 보인 뒤 다시 눌러 주세요.', 'warn'); return; }   // 2026-12-09 바로 누르면 '역량 점수를 불러오는 중…'·'진행을 세는 중…'이 그대로 인쇄되던 것 (엑셀은 이미 막음)
     const w = window.open('', '_blank'); if(!w){ showToast('팝업이 막혀 있어요. 주소창 오른쪽에서 팝업을 허용한 뒤 다시 눌러 주세요.', 'warn'); return; }
     w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${escapeHtml(doc.querySelector('h1').textContent)}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><style>${RP_CSS} body{margin:0;background:#fff;} .rp-doc{box-shadow:none;border:0;margin:0 auto;max-width:none;padding:0;font-size:12px;} @page{size:A4;margin:14mm 12mm;} .rp-doc .rp-top{flex-direction:row !important;} .rp-doc .rp-made{text-align:right !important;} .rp-doc .rp-kpis{grid-template-columns:repeat(4,1fr) !important;} .rp-doc .rp-two{grid-template-columns:1fr 1fr !important;} .rp-doc .rp-sec{overflow:visible !important;} .rp-doc .rp-t{font-size:11px !important;} .rp-doc .rp-t th,.rp-doc .rp-t td{padding:5px 6px !important;} .rp-doc .rp-kpi b{font-size:18px;} .rp-doc .rp-top h1{font-size:19px;}</style><\/head><body>${doc.outerHTML}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script><\/body><\/html>`);
     w.document.close();

@@ -1388,7 +1388,7 @@ const RecordComments = {
   /* 2026-12-08 이용 보고서 '교직원 피드백' 절(사용자 요청 3번, DB 변경 없음): 기간 안에 남긴 한마디 · 받은 학생 · 학생이 읽은 비율(052) · 받은 뒤 다시 연습한 학생.
      School.rpBuild·rpCsv에서 try로 한 줄씩 부름. 표가 없으면(050 전) 절 없음. 학교 관리에 보이는 학생(테스트 계정 빼기·맡은 학과)만 셈.
      한마디는 비교 기간 시작부터 보고서 기간 끝까지 한 번에 읽어 두고(sbAll — 1,000개 넘어도), 다 읽으면 보고서를 다시 그림 */
-  rpKey(P){ return [P.ps.getTime(), P.e.getTime(), (School.d && School.d.at) || '', (state.currentUser && state.currentUser.id) || ''].join('|'); },
+  rpKey(P){ const dk = d=>`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; return [dk(P.ps), dk(P.e), (School.d && School.d.at) || '', (state.currentUser && state.currentUser.id) || ''].join('|'); },   // 2026-12-09 '최근 30·90일'은 끝 시각이 부를 때마다 달라져(지금 + 1초) 읽기 → 다시 그리기 → 또 읽기가 끝없이 돌고 절이 "불러오는 중"에 머물던 것 → 날짜로
   async rpLoad(P, force){
     const key = this.rpKey(P); if(!force && this._rp && this._rp.key === key) return;
     const me = this._rp = { key, loading: true, list: null, err: '', missing: false, partial: false };
