@@ -129,7 +129,8 @@ const route = m => q => (m[q.table] ? m[q.table](q) : { data: [], error: null })
     ok(Math.abs(Date.now() - g - 60 * D) < 5000 && Math.abs(Date.now() - l - 3 * D) < 5000, '최근 60일 중 남긴 지 3일 넘은 것');
     ok(c.H.un.a && c.H.un.a.n === 2 && !c.H.un.zz && !c.H.un.b, '학교 관리에 없는 학생·읽은 것은 빼고 학생별로 셈');
     const ex = c.H.extra(a).find(x => x[1] === 'unread');
-    ok(ex && /^한마디 2개 안 읽음 · (9|10)일째$/.test(ex[0]), `사유 글: "${ex && ex[0]}"`);
+    // 2026-12-09 9일 전 낮 12시에 남긴 것 → 오전에 돌리면 아직 8일 남짓이라 8일째 (시각에 따라 8 또는 9, 예전 기대값은 오후에만 맞았음)
+    ok(ex && /^한마디 2개 안 읽음 · (8|9)일째$/.test(ex[0]), `사유 글: "${ex && ex[0]}"`);
     ok(c.H.chips([['low', 'x']]).some(x => x[0] === 'unread'), '읽은 뒤엔 칩 생김');
     const n = c.sb.calls.length; c.H.kick(); await ticks();
     ok(c.sb.calls.filter(x => x.table === 'record_comments').length === 1 && c.sb.calls.length === n, '한 번 읽으면 다시 그려도 또 읽지 않음');

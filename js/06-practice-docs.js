@@ -571,8 +571,10 @@ async function processResumeFileInner(file){
     statusEl.textContent = `'${file.name}'은 읽을 수 없는 형식이에요. ${DocText.LABEL} 파일로 올려 주세요.`;
     return;
   }
+  const uid0 = state.currentUser && state.currentUser.id;
   try{
     const text = await DocText.extract(file, m=>{ statusEl.textContent = m; });
+    if((state.currentUser && state.currentUser.id) !== uid0) return;   // 2026-12-09 읽는 사이 다른 계정으로 바뀌면 앞 사람 서류를 새 계정에 넣지 않음
     state.resumeName = file.name;
     state.resumeFull = DocQ.clean(text || ''); state.resumeText = state.resumeFull.slice(0, 2000);
     refreshDocQuestions();
@@ -2113,8 +2115,10 @@ async function handleMyPageResumeUpload(event){
     s.className='resume-status warn'; s.textContent=`${DocText.LABEL} 파일만 올릴 수 있어요.`; return;
   }
   s.textContent = '자기소개서를 읽는 중입니다…';
+  const uid0 = state.currentUser && state.currentUser.id;
   try{
     const text = await DocText.extract(file, m=>{ s.textContent = m; });
+    if((state.currentUser && state.currentUser.id) !== uid0) return;   // 2026-12-09 위와 같음
     state.resumeName = file.name;
     const ok = await saveResumeText(file.name, text);
     if(!ok){ s.className='resume-status warn'; s.textContent='저장에 실패했어요. 잠시 후 다시 시도해 주세요.'; return; }
@@ -2170,8 +2174,9 @@ async function saveCvText(fileName, text){
   return true;
 }
 async function processCvFile(file){
-  const st = document.getElementById('cv-status');
+  const st = document.getElementById('cv-status'), uid0 = state.currentUser && state.currentUser.id;
   const text = await readCvPdf(file, st); if(!text) return;
+  if((state.currentUser && state.currentUser.id) !== uid0) return;   // 2026-12-09 위와 같음
   state.cvFull = DocQ.clean(text); state.cvText = state.cvFull.slice(0, 2000); state.cvFileName = file.name;
   refreshDocQuestions();
   const ok = await saveCvText(file.name, text);
@@ -2202,8 +2207,9 @@ async function renderMyPageCv(){
 }
 async function handleMyPageCvUpload(event){
   const f = event.target.files && event.target.files[0]; event.target.value = ''; if(!f) return;
-  const st = document.getElementById('mp-cv-status');
+  const st = document.getElementById('mp-cv-status'), uid0 = state.currentUser && state.currentUser.id;
   const text = await readCvPdf(f, st); if(!text) return;
+  if((state.currentUser && state.currentUser.id) !== uid0) return;   // 2026-12-09 위와 같음
   const ok = await saveCvText(f.name, text);
   if(!ok){ st.className='resume-status warn'; st.textContent='저장에 실패했어요. 잠시 후 다시 시도해 주세요.'; return; }
   state.cvFull = DocQ.clean(text); state.cvText = state.cvFull.slice(0, 2000); state.cvFileName = f.name; refreshDocQuestions();

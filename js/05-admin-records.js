@@ -331,17 +331,19 @@ const AiLogAdmin = {
   async load(reset){
     if(this.tab === 'guard') return this.loadGuard(reset);
     if(reset){ this.page = 0; this.open = {}; } this.loading = true; this.err = ''; this.render();
+    const seq = this._seq = (this._seq || 0) + 1;   // 2026-12-09 필터를 빨리 바꾸면 늦게 온 앞 결과가 지금 목록을 덮던 것: 마지막에 부른 것만 씀
     try{
       const a = this.page * this.PER;
       const [list, sum, cfg] = await Promise.all([
         this.query('id,created_at,user_id,fn,step,model,status,http,ms,tokens_in,tokens_out,tokens_cached,error').order('created_at', { ascending: false }).order('id', { ascending: false }).range(a, a + this.PER),
         sb.rpc('ai_logs_summary', { p_from: this.from() }),
         sb.from('app_settings').select('value').eq('key', 'ai_log').maybeSingle() ]);
+      if(seq !== this._seq) return;
       if(list.error) throw list.error;
       this.more = (list.data || []).length > this.PER; this.rows = (list.data || []).slice(0, this.PER);
       this.sum = sum.error ? null : (sum.data || []);
       if(cfg.data && cfg.data.value) this.cfg = Object.assign({ enabled: true, keep_days: 180 }, cfg.data.value);
-    }catch(e){ console.warn('[AI 기록]', e); this.err = (e && e.message) || '불러오지 못했어요'; }
+    }catch(e){ if(seq !== this._seq) return; console.warn('[AI 기록]', e); this.err = (e && e.message) || '불러오지 못했어요'; }
     this.loading = false; this.render();
   },
   set(k, v){ this.f[k] = v; if(k === 'q'){ clearTimeout(this._t); this._t = setTimeout(()=>this.load(true), 350); } else this.load(true); },
@@ -395,6 +397,7 @@ const AiLogAdmin = {
     const key = G.f.q.trim().toLowerCase().replace(/\s/g, ''); if(key){ const ids = (state.adminUsers || []).filter(u=>String(u.name || '').toLowerCase().replace(/\s/g, '').includes(key) || String(u.email || '').toLowerCase().split('@')[0].includes(key)).map(u=>u.id).slice(0, 200); q = q.in('user_id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']); } return q; },
   async loadGuard(reset){
     const G = this.G; if(reset) G.page = 0; G.loading = true; G.err = ''; this.render();
+    const seq = G._seq = (G._seq || 0) + 1;   // 2026-12-09 위 load와 같음: 마지막에 부른 것만 씀
     try{
       const a = G.page * this.PER, fr = this.gFrom(), base = ()=>{ let q = sb.from('ai_guard_events').select('id', { count: 'exact', head: true }); if(fr) q = q.gte('created_at', fr); return q; };
       const [list, rules, cfg, c1, c2, c3] = await Promise.all([
@@ -402,11 +405,12 @@ const AiLogAdmin = {
         sb.from('ai_guard_rules').select('id,phrase,enabled,created_at').order('id'),
         sb.from('app_settings').select('value').eq('key', 'ai_guard').maybeSingle(),
         base(), base().eq('level', 'high').eq('kind', 'input'), base().neq('kind', 'input') ]);
+      if(seq !== G._seq) return;
       if(list.error) throw list.error;
       G.more = (list.data || []).length > this.PER; G.rows = (list.data || []).slice(0, this.PER); G.rules = rules.data || [];
       G.on = !(cfg.data && cfg.data.value && cfg.data.value.enabled === false);
       G.cnt = { all: c1.count ?? 0, high: c2.count ?? 0, out: c3.count ?? 0 };
-    }catch(e){ console.warn('[지시문 감지 기록]', e); G.err = (e && e.message) || '불러오지 못했어요'; }
+    }catch(e){ if(seq !== G._seq) return; console.warn('[지시문 감지 기록]', e); G.err = (e && e.message) || '불러오지 못했어요'; }
     G.loading = false; this.render();
   },
   gSet(k, v){ const G = this.G; G.f[k] = v; if(k === 'q'){ clearTimeout(G._t); G._t = setTimeout(()=>this.loadGuard(true), 350); } else this.loadGuard(true); },

@@ -1872,8 +1872,8 @@ const SttAdmin = {
     const also = !!(document.getElementById('sf-also-past') || {}).checked;
     const keys = new Set(add.map(p=>p.wrong.replace(/\s/g, '')));
     const pairs = SttDict.pairs.filter(p=>!keys.has(p.wrong.replace(/\s/g, ''))).concat(add);
-    this.sel = new Set();
-    const okd = await this.save(pairs, null); if(!okd) return;
+    const keep = this.sel; this.sel = new Set();
+    const okd = await this.save(pairs, null); if(!okd){ this.sel = keep; this.syncSel(); return; }   // 2026-12-09 저장에 실패하면 버튼이 '넣는 중…'으로 멈추고 고른 것도 풀리던 것: 고른 것·버튼을 되돌림(고친 바른 말 칸도 그대로)
     let msg = `${add.length}개를 목록에 넣었어요. 앞으로 모든 면접자에게 바로 적용돼요.`;
     if(also){ const done = await this.applyPast(true); if(done > 0) msg += ` 지난 답변 ${done}개도 바로잡았어요(점수는 그대로).`; }
     if(bad.length) msg += ` (넣지 못한 말: ${bad.join(', ')})`;

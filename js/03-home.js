@@ -1331,8 +1331,10 @@ const DocBox = {
   async upload(k, file){
     if(this.busy) return;
     this.busy = k; this.msg = ['', `${file.name} 읽는 중…`]; this.mount();
+    const uid0 = state.currentUser && state.currentUser.id;
     try{
       const text = await DocText.extract(file, m=>this.say('', m));
+      if((state.currentUser && state.currentUser.id) !== uid0){ this.busy = ''; this.msg = null; return; }   // 2026-12-09 읽는 사이 다른 계정으로 바뀌면 앞 사람 서류를 새 계정에 넣지 않음
       let saved;
       if(k === 'resume'){
         state.resumeFull = text; state.resumeText = text.slice(0, 2000); state.resumeName = file.name; state.resumeFileSize = file.size;
