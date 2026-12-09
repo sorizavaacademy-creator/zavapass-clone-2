@@ -1236,6 +1236,7 @@ async function runDialogInterview(){
     ['extraQuestions', 'replaceN', 'fuIbOnly', 'fuShort', 'fuDynamic', 'docQuestion', 'setDurationMs'].forEach(k=>{ delete opt[k]; });
     opt.questions = ScriptDemo.questions(); opt.count = 2; opt.realSet = false; opt.script = true; opt.pressure = 'normal'; state.qbPick = null;
   }
+  if(state.endingFor && state.endingFor === (state.startTime || 0)){ try{ FirstQWait.stop(); }catch(_){} try{ if(typeof Imv !== 'undefined' && Imv.active) Imv.end(); }catch(_){} return; }   // 2026-12-09 준비하는 몇 초 사이 '면접 마치기'·뒤로를 눌렀으면 질문을 시작하지 않음
   FirstQWait.start();   // 2026-10-26c 첫 질문이 나올 때까지 몇 초째인지 보여 줌
   const saveDraft = ()=>{ try{ InterviewDraft.save({ asks, questions: planned, doneQ, setLeftMs: (StenoLoop.setEndsAt != null && typeof StenoLoop.setLeftMs === 'function') ? StenoLoop.setLeftMs() : null }); }catch(_){} };
   await StenoLoop.run(opt, (type, d)=>{
@@ -2036,6 +2037,7 @@ function startRecognition(){
   if(!state.speechSupported || !state.recognition) return;
   state.finalTranscript = document.getElementById('steno-input').value.trim();
   state.sttNetworkErrors = 0; state.sttQuickEnds = 0; state.sttTrackFailed = false;
+  if(state.sttWaitOnline && navigator.onLine !== false) state.sttWaitOnline = false;   // 2026-12-09 인터넷이 잠깐 끊긴 채 답을 마치면 이 표시가 남아, 다음 질문부터 듣기가 처음 한 번 끝난 뒤 조용히 멈추던 것
   state.recognitionShouldRun = true;
   // 트랙 시작을 지원하지 않는 휴대폰(아이폰·구형 크롬·삼성 인터넷)은 음성 인식이 마이크를 따로 열어야 하므로 측정용 마이크를 먼저 닫음 (이중 캡처 → 인식 안 됨 방지)
   if(MobileAudio.isMobile && !SR_TRACK_OK){ try{ stopRehearsalMeter(); }catch(_){} try{ MicStream.close(); }catch(_){} const note = document.getElementById('rh-meter-note'); if(note) note.textContent = '듣는 중 · 이 기기는 듣는 동안 음량 표시가 쉬어요'; }

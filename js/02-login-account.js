@@ -370,6 +370,8 @@ function userScopeReset(nextUid){
   try{ StartFlow.s = null; StartFlow.exps = []; }catch(_){}
   try{ Inbody.d = null; Inbody.peers = null; Inbody.loaded = false; Inbody._p = null; }catch(_){}
   try{ DocBox._loaded = false; DocBox.share = null; DocBox.busy = ''; DocBox.msg = null; }catch(_){}   // 2026-12-08 같은 창에서 다른 학생이 들어오면 앞 학생의 '교직원과 서류 함께 보기' 동의가 보이고, 저장된 서류도 다시 읽지 않아 '아직 없어요'로 보이던 것 (공용 PC)
+  try{ if(typeof Imv !== 'undefined' && Imv.rec){ const u = Imv.rec.url; Imv.rec = null; if(u) URL.revokeObjectURL(u); } const b = document.getElementById('imv-review'); if(b) b.remove(); }catch(_){}   // 2026-12-09 앞 사람의 몰입형 녹화를 다음 사람에게 남기지 않음 (메모리도 비움)
+  try{ const ms = document.getElementById('modal-setup'); if(state.flEmbed || (ms && ms.classList.contains('active'))){ clearTimeout(StartFlow._devT); closeSetup(); } }catch(_){}   // 2026-12-09 장치 점검 중 다른 기기 로그인·기간 만료로 로그아웃되면 카메라 불·마이크 막대가 켜진 채 남던 것
   try{ document.getElementById('modal-flow').classList.remove('active'); }catch(_){}
 }
 async function handleLogout(opt){   // 2026-12-07 opt.quiet: 뒤에서 따로 안내를 띄우는 곳(로그인 끊김·기간 만료)은 '로그아웃했어요'를 띄우지 않음 — 알림이 두 개 겹치던 것

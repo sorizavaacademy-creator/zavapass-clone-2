@@ -348,6 +348,10 @@ async function renderDashboard(){
     }
   }
   state.historyRecords = history;
+  // 2026-12-09 최근 50회만 읽으므로 50회면 전체 횟수만 따로 셈 (120회 한 학생도 '50회'로 나오던 것). 읽는 양은 그대로, 2초 안에 못 세면 예전처럼
+  state.historyTotal = null;
+  if(history.length >= 50 && state.currentUser && scope && scope.length){ try{ const c = await Promise.race([sb.from('interview_records').select('id', { count:'exact', head:true }).eq('user_id', state.currentUser.id).in('field_id', scope), new Promise(r=>setTimeout(()=>r(null), 2000))]); if(c && !c.error && c.count > history.length) state.historyTotal = { n: c.count, of: history }; }catch(_){} }
+  const doneN = state.historyTotal ? state.historyTotal.n : history.length;
   try{ HomeApp.pcCard(history.length, isAdmin); }catch(_){}
   try{ HomeSimple.renderMode(); }catch(e){ console.warn('[홈 처음/다시 방문]', e); }
   try{ RecordComments.homeLoad(); }catch(e){ console.warn('[한마디]', e); }   // 2026-12-08 선생님이 남긴 새 한마디 알림 (js/05 끝, 표가 없거나 없으면 안 보임)
@@ -467,7 +471,7 @@ async function renderDashboard(){
           <div class="us-bars">${bars}</div>
         </div>
         <div class="us-chart-cap"><span>${ghost ? '연습하면 점수가 여기 쌓여요' : `최근 ${recent.length}회 점수`} · <i class="us-goal-key"></i>목표 ${GOAL}점</span>${ghost ? '' : `<span>${escapeHtml(last.dateShort||'')} 최근</span>`}</div>`;
-      const head = `<div class="d3-stats-head"><p class="d3-stats-title">나의 기록</p><span class="d3-stats-scope">전체 분야 · 최근 30일</span></div>`;
+      const head = `<div class="d3-stats-head"><p class="d3-stats-title">나의 기록</p><span class="d3-stats-scope">전체 분야</span></div>`;   // 2026-12-09 '최근 30일'은 평균에만 맞아 평균 칸에 적음 (완료 횟수·최고 점수는 전체 기간)
       if(ghost){
         statsEl.innerHTML = head + `<div class="us-top"><div><p class="d3-stat-label">평균 점수</p><div class="d3-stat-big"><span class="num muted">–</span><span class="of">아직 기록 없음</span></div></div></div>
           ${chart}
@@ -479,12 +483,12 @@ async function renderDashboard(){
           ? `<div class="us-diff muted">한 번 더 하면<br>변화가 보여요</div>`
           : `<div class="us-diff ${diff>0?'up':diff<0?'down':''}"><b>${diff>0?'▲ +':diff<0?'▼ ':''}${diff===0?'변화 없음':diff+'점'}</b><span>지난번보다</span></div>`;
         statsEl.innerHTML = head + `<div class="us-top">
-            <div><p class="d3-stat-label">평균 점수</p><div class="d3-stat-big">${avgTxt!=null ? `<span class="num">${avgTxt}</span><span class="unit">점</span><span class="of">/ 100</span>` : `<span class="num muted">–</span><span class="of">최근 30일 기록 없음</span>`}</div>${goalChip}</div>
+            <div><p class="d3-stat-label">평균 점수 · 최근 30일</p><div class="d3-stat-big">${avgTxt!=null ? `<span class="num">${avgTxt}</span><span class="unit">점</span><span class="of">/ 100</span>` : `<span class="num muted">–</span><span class="of">최근 30일 기록 없음</span>`}</div>${goalChip}</div>
             ${diffHtml}
           </div>
           ${chart}
           <div class="as-mini us-mini">
-            <div><p>완료한 연습</p><div><span class="as-k">${history.length}</span><span class="as-u">회</span></div></div>
+            <div><p>완료한 연습</p><div><span class="as-k">${doneN}</span><span class="as-u">회</span></div></div>
             <div><p>최근 7일</p><div><span class="as-k">${weekN}</span><span class="as-u">회</span></div></div>
             <div><p>최고 점수</p><div><span class="as-k">${best}</span><span class="as-u">점</span></div></div>
           </div>
@@ -855,7 +859,7 @@ function renderHomeExtras(history, isAdmin, expired){
     else { const last = history[0], same = history.filter(h=>h.fieldId === last.fieldId && h.score != null); const prev = same[1];
       const avg = Math.round(history.filter(h=>h.score != null).reduce((a,h)=>a+h.score,0) / Math.max(1, history.filter(h=>h.score != null).length));
       const diff = prev && last.score != null ? last.score - prev.score : null;
-      box.innerHTML = `<div class="hm-sum"><div><span>완료한 면접</span><b>${history.length}회</b></div><div><span>평균 점수</span><b>${avg}점</b></div>`
+      box.innerHTML = `<div class="hm-sum"><div><span>완료한 면접</span><b>${state.historyTotal && state.historyTotal.of === history ? state.historyTotal.n : history.length}회</b></div><div><span>평균 점수</span><b>${avg}점</b></div>`
         + `<div><span>최근 점수 변화</span><b>${diff == null ? '–' : (diff > 0 ? '+' : '') + diff + '점'}</b><small>${diff == null ? '같은 분야 기록이 2회 이상이면 비교해요' : escapeHtml(last.fieldName || '') + ' · 지난번과 비교'}</small></div></div>`; } } }
   // 이번 주(월~일) 연습 횟수 · 연속 일수
   const now = new Date(); const dow = (now.getDay()+6)%7; const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate()-dow);

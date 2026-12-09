@@ -741,6 +741,8 @@ const School = {
       else { const y0 = m >= 8 ? y : y - 1; s = new Date(y0, 8, 1); e = new Date(y0 + 1, 2, 1); label = `${y0}학년도 2학기 (9~2월)`; ps = new Date(y0, 2, 1); }
       pe = s; plabel = '지난 학기'; }
     else { const n = k === 'd90' ? 90 : 30; e = new Date(now.getTime() + 1000); s = new Date(e.getTime() - n * D); pe = s; ps = new Date(s.getTime() - n * D); label = `최근 ${n}일`; plabel = `그 전 ${n}일`; }
+    // 2026-12-09 진행 중인 달·학기는 앞 기간의 같은 날 수까지와 비교 — 예전엔 12월 1~9일을 11월 한 달 전체와 비교해 연습 횟수·학과별 대비·한마디 수가 거의 늘 '줄었어요'로 나옴
+    if((k[0] === 'm' || k === 'sem') && s <= now && e > now){ const cut = new Date(ps.getTime() + (now.getTime() - s.getTime())); if(cut < pe){ pe = cut; plabel += ' 같은 기간'; } }
     const fmt = d=>`${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
     const end = new Date(Math.min(e.getTime(), now.getTime()) - 1);
     return { s, e, ps, pe, label, plabel, range: `${fmt(s)} ~ ${fmt(end)}`, prange: `${fmt(ps)} ~ ${fmt(new Date(pe.getTime() - 1))}`, future: s > now };
@@ -1621,18 +1623,21 @@ async function renderGrowthPage(){
   const inField = f ? all.filter(h=>h.fieldId === f.id) : [];
   const base = inField.length >= 2 ? inField : all;
   const pool = since ? base.filter(h=>h.timestamp >= since) : base;
-  const scope = document.getElementById('gw-scope'); if(scope) scope.textContent = `${inField.length >= 2 && f ? f.name : '전체 분야'} · ${all.length ? '첫 연습 ' + (all[0].dateShort||'') + '부터' : '아직 기록 없음'}`;
+  // 2026-12-09 홈은 최근 50회만 읽음 — 그보다 많으면 '첫 연습 …부터'·이정표 날짜가 실제 처음이 아니어서, 전체 횟수(state.historyTotal)로 보완
+  const HT = state.historyTotal, total = HT && HT.of === state.historyRecords && HT.n > all.length ? HT.n : all.length, cut = total > all.length;
+  const scope = document.getElementById('gw-scope'); if(scope) scope.textContent = `${inField.length >= 2 && f ? f.name : '전체 분야'} · ${cut ? `최근 ${all.length}회 (전체 ${total}회)` : all.length ? '첫 연습 ' + (all[0].dateShort||'') + '부터' : '아직 기록 없음'}`;
   const avg = arr => arr.length ? Math.round(arr.reduce((s,h)=>s+(h.score||0),0)/arr.length) : null;
   const a = avg(pool), best = pool.length ? Math.max(...pool.map(h=>h.score||0)) : null;
   const half = Math.floor(pool.length/2); const d = pool.length >= 4 ? (avg(pool.slice(half)) - avg(pool.slice(0,half))) : null;
   const st = practiceStreak(all);
+  // 2026-12-09 '지금 속도면 약 N회 뒤': d는 앞 절반·뒤 절반 평균의 차(두 절반 가운데는 기록 수의 절반만큼 떨어짐)라 1회에 d·2/기록 수씩 오름 — 예전엔 d를 1회당 오름으로 써서 20회·d 10이면 '1회 뒤'라고 함. 50회 넘게 걸리면 횟수 대신 '꾸준히'
   const toGoal = a==null ? null : Math.max(0, 75 - a);
   const kp = document.getElementById('gw-kpis');
   if(kp) kp.innerHTML = [
     ['평균 점수', a==null?'–':a, a==null?'':'점', days?`최근 ${days}일`:'전체 기간', d==null?'':`${d>=0?'▲':'▼'} ${Math.abs(d)}점`, d!=null && d<0],
     ['최고 점수', best==null?'–':best, best==null?'':'점', pool.length?`${pool.length}회 중`:'', '', false],
-    ['완료한 연습', pool.length, '회', st.streak?`${st.streak}일 연속`:(st.doneToday?'오늘 완료':'오늘은 아직'), '', false],
-    ['목표 75점까지', toGoal==null?'–':(toGoal===0?'달성':toGoal), toGoal?'점':'', toGoal==null?'':(toGoal===0?'목표를 넘었어요':(d&&d>0?`지금 속도면 약 ${Math.max(1,Math.ceil(toGoal/Math.max(1,d)))}회 뒤`:'꾸준히 하면 올라가요')), '', false]
+    ['완료한 연습', (cut && !since && base === all) ? total : pool.length, '회', st.streak?`${st.streak}일 연속`:(st.doneToday?'오늘 완료':'오늘은 아직'), '', false],
+    ['목표 75점까지', toGoal==null?'–':(toGoal===0?'달성':toGoal), toGoal?'점':'', toGoal==null?'':(toGoal===0?'목표를 넘었어요':(d&&d>0&&Math.ceil(toGoal*pool.length/(2*d))<=50?`지금 속도면 약 ${Math.ceil(toGoal*pool.length/(2*d))}회 뒤`:'꾸준히 하면 올라가요')), '', false]
   ].map(([l,v,u,n,dd,down])=>`<div class="gw-kpi"><div class="l">${l}</div><div class="v"><b>${v}</b><span>${u}</span>${dd?`<span class="d${down?' down':''}">${dd}</span>`:''}</div><div class="n">${n}</div></div>`).join('');
   const line = document.getElementById('gw-line');
   if(line) line.innerHTML = pool.length >= 2 ? gwLineSvg(pool.slice(-12)) : `<div class="d3-empty"><p class="d3-empty-title">${pool.length===1?'비교할 기록이 더 필요해요':'아직 연습 기록이 없어요'}</p><p class="d3-empty-desc">${days?'기간을 "전체"로 바꾸면 더 많은 기록이 보여요.':'첫 모의면접을 마치면 여기에 점수 흐름이 쌓여요.'}</p></div>`;
@@ -1640,7 +1645,7 @@ async function renderGrowthPage(){
   // 이정표
   const first70 = all.find(h=>h.score>=70), first80 = all.find(h=>h.score>=80), tenth = all[9];
   const setOk = all.find(h=>h.setKind && h.setOvertime === false);
-  const miles = [['첫 70점', first70, first70 ? first70.dateShort : (a!=null && a<70 ? `${70-a}점 남음` : '아직')], ['10회 완료', tenth, tenth ? tenth.dateShort : `${all.length}/10회`], ['7일 연속', st.streak>=7 ? {dateShort:'달성'} : null, st.streak>=7 ? '달성' : `${st.streak}/7일`], ['첫 80점', first80, first80 ? first80.dateShort : (best!=null && best<80 ? `${80-best}점 남음` : '아직')], ['실전 세트 시간 안에', setOk, setOk ? setOk.dateShort : '아직']];
+  const miles = [['첫 70점', first70, first70 ? (cut ? '달성' : first70.dateShort) : (a!=null && a<70 ? `${70-a}점 남음` : '아직')], ['10회 완료', tenth, tenth ? (cut ? '달성' : tenth.dateShort) : `${all.length}/10회`], ['7일 연속', st.streak>=7 ? {dateShort:'달성'} : null, st.streak>=7 ? '달성' : `${st.streak}/7일`], ['첫 80점', first80, first80 ? (cut ? '달성' : first80.dateShort) : (best!=null && best<80 ? `${80-best}점 남음` : '아직')], ['실전 세트 시간 안에', setOk, setOk ? setOk.dateShort : '아직']];
   const mi = document.getElementById('gw-miles'); const got = miles.filter(m=>m[1]).length;
   if(mi){ mi.innerHTML = miles.map(([t,on,dd])=>`<div class="mi${on?'':' off'}"><span class="ic"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg></span><span class="t">${t}</span><span class="d">${escapeHtml(String(dd))}</span></div>`).join(''); const ms = document.getElementById('gw-miles-scope'); if(ms) ms.textContent = `받은 것 ${got} · 남은 것 ${miles.length-got}`; }
   // 항목별 변화 · 문항 종류별 (답변 태그 읽기)
@@ -1649,11 +1654,12 @@ async function renderGrowthPage(){
   const token = (state.growthToken = (state.growthToken||0) + 1);
   const data = await GrowthData.axesFor(pool);
   if(token !== state.growthToken) return;
-  const firstN = data.slice(0, 3), lastN = data.slice(-3);
+  // 2026-12-09 기록이 2~5회면 처음 3회와 최근 3회가 겹쳐(2~3회면 같은 것) 모든 항목이 +0으로 보이던 것: 겹치지 않게 절반씩(최대 3회)
+  const kN = Math.min(3, Math.floor(data.length / 2)), firstN = kN ? data.slice(0, kN) : [], lastN = kN ? data.slice(-kN) : data.slice(-1);
   const mean = (arr,k)=>{ const vs = arr.map(x=>x.axes[k]).filter(v=>v!=null); return vs.length ? Math.round(vs.reduce((s,v)=>s+v,0)/vs.length) : null; };
-  const sc = document.getElementById('gw-axes-scope'); if(sc) sc.textContent = pool.length >= 6 ? '처음 3회 → 최근 3회' : pool.length >= 2 ? `처음 → 최근 (${pool.length}회)` : '이번 1회';
+  const sc = document.getElementById('gw-axes-scope'); if(sc) sc.textContent = kN ? (kN === 1 ? '처음 → 최근' : `처음 ${kN}회 → 최근 ${kN}회`) : '이번 1회';
   if(axesBox){
-    const rows = GW_AXES.map(k=>{ const b = pool.length>=2 ? mean(firstN,k) : null, c = mean(lastN,k); if(c==null && b==null) return ''; const diff = (b!=null && c!=null) ? c-b : null; const flat = diff!=null && Math.abs(diff) < 5;
+    const rows = GW_AXES.map(k=>{ const b = kN ? mean(firstN,k) : null, c = mean(lastN,k); if(c==null && b==null) return ''; const diff = (b!=null && c!=null) ? c-b : null; const flat = diff!=null && Math.abs(diff) < 5;
       return `<div class="ax"><span class="n">${GW_SHORT[k]||k}</span><div class="bar"><i class="${flat?'flat':''}" style="width:${c==null?0:c}%"></i>${b!=null?`<em style="left:${b}%"></em>`:''}</div><span class="v"><b>${c==null?'–':c}</b> <small>${diff==null?(b==null?'새 항목':''):`(${diff>=0?'+':''}${diff})`}</small></span></div>`; }).join('');
     axesBox.innerHTML = rows || '<div class="d3-empty"><p class="d3-empty-desc">항목 점수가 남아 있는 기록이 아직 없어요. 다음 연습부터 쌓여요.</p></div>';
   }
@@ -2133,9 +2139,9 @@ const SchoolTasks = {
     if(!r || r.error || !r.data){ try{ showToast(`바꾸지 못했어요 (${(r && r.error && r.error.message) || '인터넷 연결을 확인해 주세요'}).`, 'warn'); }catch(_){} School.render(); return; }
     Object.assign(t, r.data); try{ showToast(t.active ? '과제를 다시 열었어요.' : '과제를 닫았어요. 학생 홈에서 사라져요.'); }catch(_){} School.render();
   },
-  csv(t){
+  csv(t){   // 2026-12-09 '마지막 연습'을 기기 날짜로 (예전엔 UTC 날짜라 아침 9시 전 연습이 전날로 적힘)
     const P = this.prog(t), rows = [['과제', t.title], ['종류', TaskCalc.whatMs(t)], ['횟수', t.need], ['기간', `${t.starts_on} ~ ${t.due_on}`], ['대상', this.whoTxt(t)], ['대상 학생', P.n], ['다 한 학생', P.done.length], [], ['이름', '학과', '한 횟수', '상태', '마지막 연습', '평균 점수']];
-    P.rows.slice().sort((a, b)=>b.n - a.n || String(a.p.dept || '').localeCompare(String(b.p.dept || ''), 'ko')).forEach(x=>rows.push([x.p.name || '', x.p.dept || '', x.n, x.n >= t.need ? '다 함' : x.n ? '하는 중' : '0회', x.last ? String(x.last.created_at).slice(0, 10) : '', x.sc.length ? Math.round(x.sc.reduce((s, v)=>s + v, 0) / x.sc.length) : '']));
+    P.rows.slice().sort((a, b)=>b.n - a.n || String(a.p.dept || '').localeCompare(String(b.p.dept || ''), 'ko')).forEach(x=>rows.push([x.p.name || '', x.p.dept || '', x.n, x.n >= t.need ? '다 함' : x.n ? '하는 중' : '0회', x.last ? TaskCalc.ymd(new Date(x.last.created_at)) : '', x.sc.length ? Math.round(x.sc.reduce((s, v)=>s + v, 0) / x.sc.length) : '']));
     downloadCsv(`연습과제_${String(t.title).replace(/[^\w가-힣]+/g, '_')}_${TaskCalc.ymd()}.csv`, rows);
   },
   /* ── 2026-12-07 DEV-04 2단계 이용 보고서의 '연습 과제' 절 — 보고서 기간과 하루라도 겹치는 과제, 다 했는지는 과제 기간 기준 (DB 변경 없음) ── */

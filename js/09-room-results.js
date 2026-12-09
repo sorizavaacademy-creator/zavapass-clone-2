@@ -294,7 +294,7 @@ function openConfirmEnd(){
           finishDialogInterview(state.dialogAsks || [], StenoLoop.transcript);
         }, 4000);
       }
-      else endInterview();                       // 루프가 이미 끝난 경우의 안전장치
+      else { try{ if(typeof Imv !== 'undefined' && Imv.active) Imv.end(); }catch(_){} endInterview(); }   // 루프가 이미 끝난 경우의 안전장치 · 2026-12-09 몰입형 카운트다운·준비 중에 마치면 몰입형 화면도 닫음 (예전엔 결과로 넘어간 뒤에도 면접관이 질문을 시작함)
     };
     document.getElementById('modal-confirm').classList.add('active');
     return;
@@ -918,6 +918,7 @@ function renderResultReport(){
   const box = document.getElementById('result-report'); if(!box) return;
   const rbs = (state.answerFeedback||[]).slice(0, state.currentQ).map(a=>a && a.rubric);
   const sum = Rubric.summarize(rbs);
+  if(sum.count) sum.grade = Rubric.grade(state.lastAverageScore || 0);   // 2026-12-09 등급을 화면 종합 점수(빈 답·표정 10% 포함)로 매김 — 예전엔 답한 문항만으로 매겨 'B+ (69점)'처럼 맞지 않고, 다시 열면 'B'로 바뀜 (A~E 채점 쪽은 이미 이렇게 함)
   state.lastReport = sum;
   const aeRep = AeReport.build();   // 2026-11-05 면접 DB 5단계: A~E 종합 리포트 (A~E로 채점된 답변이 있을 때)
   // 종합 등급: A~E 채점이 있으면 화면의 종합 점수(답변 평균 90% + 표정·시선 10%)에 엑셀 등급 기준점을 그대로 적용

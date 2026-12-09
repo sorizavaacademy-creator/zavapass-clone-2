@@ -1075,7 +1075,8 @@ const Imv = {
     };
     // 결과 화면이 열리면 복기 칸
     const ss = window.showScreen;
-    if(typeof ss === 'function') window.showScreen = function(id){ const r = ss.apply(this, arguments); if(id === 'screen-result' && Imv.rec && Imv.rec.startTime === state.startTime) setTimeout(()=>Imv.review(), 400); if(id !== 'screen-result'){ const b = document.getElementById('imv-review'); if(b && !(Imv.rec && Imv.rec.startTime === state.startTime)) b.remove(); } return r; };
+    // 2026-12-09 결과 화면을 열 때도 그 면접의 녹화가 아니면 상자를 지움 — 공용 PC에서 앞 사람이 몰입형 면접을 마친 뒤 다음 사람이 지난 기록을 열면 앞 사람 녹화가 보이던 것. 결과 화면을 떠나면 틀던 녹화 영상을 멈춤 (소리가 홈·로그인 화면에서 계속 나던 것)
+    if(typeof ss === 'function') window.showScreen = function(id){ const r = ss.apply(this, arguments); const mine = !!(Imv.rec && Imv.rec.startTime === state.startTime); if(id === 'screen-result' && mine) setTimeout(()=>Imv.review(), 400); if(!mine){ const b = document.getElementById('imv-review'); if(b) b.remove(); } if(id !== 'screen-result'){ try{ document.querySelectorAll('#imv-rv-v, #rv-dv-v').forEach(v=>{ if(!v.paused) v.pause(); }); }catch(_){} } return r; };
     // 실전 모드에서는 화면 안내 토스트(tipOnce)를 띄우지 않음
     const to = window.tipOnce; if(typeof to === 'function') window.tipOnce = function(){ if(Imv.active) return; return to.apply(this, arguments); };
     window.addEventListener('resize', ()=>{ try{ if(Imv.active) Imv.fitPhoto(); }catch(_){} });

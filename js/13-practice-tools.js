@@ -912,7 +912,9 @@ const RealReview = {
     const items = [...document.querySelectorAll('#rv-items li')].map(li=>({ q: li.querySelector('.rv-q').value.trim(), a: li.querySelector('.rv-a').value.trim() })).filter(x=>x.q);
     return { org: v('rv-org'), round: v('rv-round'), interview_date: v('rv-date') || null, items, regret: v('rv-regret'), share: !!(document.getElementById('rv-share') || {}).checked };
   },
-  async save(ai){
+  // 2026-12-09 처음 저장 때 빨리 두 번 누르면 복기 노트가 두 개 생기던 것: 저장하는 동안 다시 누르면 무시
+  async save(ai){ if(this._sv) return; this._sv = true; try{ return await this._save(ai); } finally{ this._sv = false; } },
+  async _save(ai){
     const d = this.read(); if(!d.items.length) return showToast('받은 질문을 하나 이상 적어 주세요');
     const btn = document.getElementById('rv-ai');
     const row = Object.assign({ user_id: PracticeKit.uid(), updated_at: new Date().toISOString() }, d);
@@ -1016,7 +1018,9 @@ const Study = {
     this.body(`<p class="st-lead">친구가 읽어 줄 질문이에요. 바꾸고 싶으면 글을 고치세요.</p><ol class="st-qs">${this.draft.map((q, i)=>`<li><input maxlength="150" value="${esc(q)}" data-i="${i}"></li>`).join('')}</ol>`);
     this.foot(`<button type="button" class="pk-btn ghost" onclick="Study.home()">← 돌아가기</button><button type="button" class="pk-btn" onclick="Study.make()">↻ 다른 질문</button><button type="button" class="pk-btn pri" onclick="Study.create()">링크 만들기</button>`);
   },
-  async create(){
+  // 2026-12-09 '링크 만들기'를 빨리 두 번 누르면 초대 링크가 두 개 생기던 것: 만드는 동안 다시 누르면 무시
+  async create(){ if(this._mk) return; this._mk = true; try{ return await this._create(); } finally{ this._mk = false; } },
+  async _create(){
     const qs = [...document.querySelectorAll('#st-b .st-qs input')].map(x=>x.value.trim()).filter(Boolean).slice(0, 8);
     if(qs.length < 1) return showToast('질문을 하나 이상 남겨 주세요');
     const u = state.currentUser || {};
