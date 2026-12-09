@@ -799,6 +799,7 @@ const Imv = {
     try{ ImvLoop.st = null; StenoVoice.cuts = 0; StenoVoice.lastCut = null; }catch(_){}
     const el = this.build(); this.seats();
     const pr = this.isPractice = this.practice();
+    this.pipOn = false;   // 2026-12-09 '내 화면'은 아래에서 숨기는데 켜짐 표시(pipOn)만 남아, 같은 창 다음 면접에서 준비 화면에서 켜도 안 보이고 두 번 눌러야 보이던 것
     this.capOn = false; this.mineOn = false; this.mineText = ''; this.isFu = false; this.fuPrep = false; this.noteUntil = 0; this.closing = false; this.idx = 0;   // 2026-11-12 시안 규칙: 자막·내 답변·내 화면은 기본으로 숨기고 화면 옵션에서 켬 (연습형도 같음) this.capForced = false; this.pipOn = false; this.qText = ''; this.qid = ''; this.idx = 0; this.total = 0; this.rec = null; this.lastAnswerAt = 0; this.phaseCls = '';
     ['imv-tg-cap', 'imv-tg-pip', 'imv-tg-mine'].forEach(id=>el.querySelector('#' + id).setAttribute('aria-pressed', 'false'));
     if(state.imvPrefs && state.imvPrefs.cap){ this.capOn = true; el.querySelector('#imv-tg-cap').setAttribute('aria-pressed', 'true'); }   // 2026-11-12 준비 화면 2단계에서 '자막'을 켠 경우

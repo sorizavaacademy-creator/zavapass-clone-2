@@ -645,7 +645,8 @@ const ScoreChart = {
   observe(root){
     const els = (root || document).querySelectorAll('.sc-plot');
     if(!this.ro && typeof ResizeObserver !== 'undefined') this.ro = new ResizeObserver(es=>es.forEach(e=>this.draw(e.target)));
-    els.forEach(el=>{ if(this.ro) this.ro.observe(el); else this.draw(el); });
+    if(this.ro) this._obs = (this._obs || []).filter(el=>{ if(el.isConnected) return true; try{ this.ro.unobserve(el); }catch(_){} return false; });   // 2026-12-09 목록을 다시 그릴 때마다 지워진 그래프 칸을 계속 지켜보며 붙잡고 있던 것 → 화면에서 빠진 칸은 놓음
+    els.forEach(el=>{ if(this.ro){ this.ro.observe(el); this._obs.push(el); } else this.draw(el); });
   },
   draw(el){
     const W = Math.round(el.clientWidth); if(!W) return;

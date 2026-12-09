@@ -137,6 +137,7 @@ async function precheckMic(){
   set('', '마이크 확인 중… 권한을 물어보면 "허용"을 눌러 주세요.', '확인 중'); btn.disabled = true;
   try{
     const stream = await DevicePref.audio({ echoCancellation:true, noiseSuppression:true });
+    if(!document.getElementById('modal-precheck').classList.contains('active')){ try{ stream.getTracks().forEach(t=>t.stop()); }catch(_){} btn.disabled = false; return; }   // 2026-12-09 권한을 묻는 사이 점검 창을 닫으면 마이크가 켜진 채 남던 것
     pcMic.stream = stream;
     const track = stream.getAudioTracks()[0]; const devName = (track && track.label) ? track.label : '기본 마이크';
     const AC = window.AudioContext || window.webkitAudioContext; pcMic.ctx = new AC();
@@ -378,13 +379,14 @@ async function endInterviewForKick(){
 function userScopeReset(nextUid){
   if(nextUid && userScopeReset._uid === nextUid) return;   // 같은 학생이 다시 들어오면 그대로
   userScopeReset._uid = nextUid || null;
-  try{ clearTimeout(PrepSync._t); PrepSync._t = 0; PrepSync._p = null; PrepSync.loaded = false; PrepSync.profile = {}; PrepSync.ok = false; PrepSync._dirty = false; PrepSync.base = null; }catch(_){}   // 2026-12-09 ok·_dirty도 계정마다
+  try{ clearTimeout(PrepSync._t); PrepSync._t = 0; PrepSync._p = null; PrepSync.loaded = false; PrepSync.profile = {}; PrepSync.ok = false; PrepSync._dirty = false; PrepSync.base = null; PrepSync.mem = {}; PrepSync._srvPrep = null; }catch(_){}   // 2026-12-09 ok·_dirty도 계정마다
   try{ StartFlow.s = null; StartFlow.exps = []; }catch(_){}
   try{ Inbody.d = null; Inbody.peers = null; Inbody.loaded = false; Inbody._p = null; }catch(_){}
   try{ DocBox._loaded = false; DocBox.share = null; DocBox.busy = ''; DocBox.msg = null; }catch(_){}   // 2026-12-08 같은 창에서 다른 학생이 들어오면 앞 학생의 '교직원과 서류 함께 보기' 동의가 보이고, 저장된 서류도 다시 읽지 않아 '아직 없어요'로 보이던 것 (공용 PC)
   try{ if(typeof Imv !== 'undefined' && Imv.rec){ const u = Imv.rec.url; Imv.rec = null; if(u) URL.revokeObjectURL(u); } const b = document.getElementById('imv-review'); if(b) b.remove(); }catch(_){}   // 2026-12-09 앞 사람의 몰입형 녹화를 다음 사람에게 남기지 않음 (메모리도 비움)
   try{ const ms = document.getElementById('modal-setup'); if(state.flEmbed || (ms && ms.classList.contains('active'))){ clearTimeout(StartFlow._devT); closeSetup(); } }catch(_){}   // 2026-12-09 장치 점검 중 다른 기기 로그인·기간 만료로 로그아웃되면 카메라 불·마이크 막대가 켜진 채 남던 것
   try{ document.getElementById('modal-flow').classList.remove('active'); }catch(_){}
+  try{ if(typeof School !== 'undefined'){ School.closeStudent(); School.d = null; School.sel = null; } }catch(_){}   // 2026-12-09 공용 PC: 교직원이 학생 상세를 연 채 로그아웃하면 Esc 듣기가 남아 다음 사람이 Esc를 누를 때 앞 학교 자료를 다시 그리고, 학교 명단·점수가 메모리에 남던 것
 }
 async function handleLogout(opt){   // 2026-12-07 opt.quiet: 뒤에서 따로 안내를 띄우는 곳(로그인 끊김·기간 만료)은 '로그아웃했어요'를 띄우지 않음 — 알림이 두 개 겹치던 것
   // 2026-12-07 opt.gone: 로그인이 이미 끊긴 뒤('다시 로그인')에는 서버에 쓰지 않음 — 준비 저장·로그아웃 기록·접속 꺼짐이 401로 3건씩 서버 기록에 남던 것. 준비 내용은 이 기기에 남아 다음 로그인 때 합쳐짐(PrepSync.pull)

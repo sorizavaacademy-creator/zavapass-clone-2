@@ -1514,7 +1514,10 @@ function beginRehearsalQuestions(){
 function bankReadyOr(retry){
   if(QuestionBank.loaded || (state.selectedField && state.selectedField.id === 'review')) return true;
   showToast('질문을 불러오는 중이에요… 잠시만 기다려 주세요.', 'info');
-  QuestionBank.load().then(ok=>{ if(ok) retry(); else showToast('질문을 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.'); });
+  // 2026-12-09 불러오는 사이 입장을 두 번 누르면 받은 뒤 면접이 두 번 시작될 수 있던 것 → 기다리는 다시 시도는 하나만(마지막에 누른 것)
+  bankReadyOr._r = retry; if(bankReadyOr._w) return false; bankReadyOr._w = true;
+  const fail = ()=>showToast('질문을 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.');
+  QuestionBank.load().then(ok=>{ bankReadyOr._w = false; const r = bankReadyOr._r; bankReadyOr._r = null; if(ok){ if(r) r(); } else fail(); }, ()=>{ bankReadyOr._w = false; bankReadyOr._r = null; fail(); });
   return false;
 }
 function startRehearsal(){

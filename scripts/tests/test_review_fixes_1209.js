@@ -6,6 +6,8 @@
 //  [4]~[14] 스스로 훑어본 점검 (docs/sweep-2026-12-09.md 2·3절)
 //  [15]~[18] 두 번째 훑어보기 (같은 문서 6절): 엑셀 수식 글자, 오류 안내(기능 없음·로그인 끊김·서버 함수), 대화 기록 복사 거절, 화면 높이 dvh 대비
 //  [26]~[35] 네 번째 훑어보기 A~K (같은 문서 10절, 사용자 "a~k 다고쳐"): 요청 시간 제한·로그인 끊긴 창 저장·두 창·다른 계정·복습 뒤 설정·지난 기록·이어하기 설정·날짜 바뀜·연습 준비 합치기
+//  [36]~[44] 다섯째 훑어보기 (같은 문서 11절): 저장 공간 가득·막힘, 글자 단위 자르기, 늦게 온 결과, 두 번 눌림, 켜진 채 남는 카메라·마이크, 공용 PC 학교 자료
+//  [45]~[49] 11-2절 L~P (사용자 "l~~p 다 고쳐"): 몰입형 내 화면 보기, 카메라 켜기 겹침, 기록 저장 깨진 글자, 입장 두 번, 면접 준비 한글 Enter
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'); const L = APP.split('\n');
@@ -377,7 +379,7 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     D.s = { kind: 'debate', rounds: [] }; D.stopTimer = () => {}; D.ask = () => { asks++; return d.p; }; D.speak = () => {};
     const p1 = D.submit(1), p2 = D.submit(1); d.res({ rebut: '반론' }); await p1; await p2;
     ok(asks === 1 && D.s.rounds.filter(r => r.role === 'me').length === 1 && !D._sub, '보내는 중에 또 부르면 무시 (같은 답·AI·기록 두 번이던 것)');
-    const src = APP.slice(APP.indexOf('const Debate = {'), APP.indexOf('const Debate = {') + 20000);
+    const src = APP.slice(APP.indexOf('const Debate = {'), APP.indexOf('const Debate = {') + 30000);
     ok(/setTimeout\(\(\)=>\{ if\(my !== this\._rseq \|\| this\._sub \|\| !ta \|\| !ta\.isConnected\) return;/.test(src), '시간 끝 0.9초 뒤 자동 보내기: 이미 보냈거나 화면이 바뀌었으면 안 함');
     ok(APP.includes("console.warn('[토론 기록 저장 실패]', r.error.message); showToast('피드백은 볼 수 있지만 지난 연습에 저장하지 못했어요"),'토론 기록 저장 실패를 알림');
   }
@@ -554,7 +556,7 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     srvNow = { experiences: [{ id: 's2', text: '봉사' }, { id: 's3', text: '인턴' }], prep: { a: { q1: { memo: '메모1' }, q2: { memo: '다른 기기 메모' } } }, profile: { grade: '2', dept: '경영학과' } };
     // 이 창: s2 지움 · e1 더함 · 학과 고침 · q1 메모 고침
     c.StartFlow.exps = c.StartFlow.exps.filter(e => e.id !== 's2').concat([{ id: 'e1', text: '새 경험' }]); P.profile = Object.assign({}, P.profile, { dept: '심리학과' });
-    store['zp_prep_u1_a'] = JSON.stringify({ q1: { memo: '고친 메모' } });
+    store['zp_prep_u1_a'] = JSON.stringify({ q1: { memo: '고친 메모' } }); P.mem['zp_prep_u1_a'] = { q1: { memo: '고친 메모' } };   // PrepRoom.save처럼 메모리에도
     const r = await P.flush(); const up = ups[ups.length - 1];
     ok(r.ok && up.experiences.map(e => e.id).join() === 'e1,s3', '다른 기기에서 더한 경험(s3)은 넣고, 이 창에서 지운 것(s2)·다른 기기에서 지운 것(s1)은 빼고 (예전엔 s1,e1로 덮어 s3이 사라짐)');
     ok(up.profile.grade === '2' && up.profile.dept === '심리학과', '프로필: 이 창에서 고친 학과는 이 창 값, 안 고친 학년은 다른 기기 값 (예전엔 학년이 1로 되돌아감)');
@@ -562,5 +564,120 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     srvNow = { experiences: up.experiences, prep: up.prep, profile: up.profile }; c.StartFlow.exps.push({ id: 'e2', text: '또' }); await P.flush(); ok(ups[ups.length - 1].experiences.map(e => e.id).join() === 'e1,s3,e2', '쓴 뒤에는 쓴 것이 새 기준 (방금 더한 것 그대로)');
     ok(/PrepSync\.base = null;/.test(fnSrc('function userScopeReset(')), '계정이 바뀌면 기준도 비움');
   }
+  console.log('[36] 다섯째 훑어보기: 저장 공간이 가득 찼거나 막혔을 때 연습 메모 (PrepSync.mem·PrepRoom)');
+  { const mk = (mode) => { const store = {}, ups = []; let srvNow = null, toasts = [];
+      const localStorage = { get length() { if (mode === 'blocked') throw new Error('SecurityError'); return Object.keys(store).length; }, key: i => Object.keys(store)[i],
+        getItem: k => { if (mode === 'blocked') throw new Error('SecurityError'); return k in store ? store[k] : null; },
+        setItem: (k, v) => { if (mode) { const e = new Error('QuotaExceededError'); e.name = 'QuotaExceededError'; throw e; } store[k] = String(v); } };
+      const sb = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: JSON.parse(JSON.stringify(srvNow)), error: null }) }) }), upsert: row => { ups.push(JSON.parse(JSON.stringify(row))); return Promise.resolve({ error: null }); } }) };
+      const c = vm.createContext({ console: { warn() {} }, Date, Object, Array, Set, JSON, Promise, String, localStorage, sb, setTimeout: () => 0, clearTimeout() {}, showToast: t => toasts.push(t), state: { currentUser: { id: 'u1' } }, StartFlow: { exps: [], s: null } });
+      vm.runInContext(obj('PrepSync') + '\n' + obj('PrepRoom') + '\nthis.P = PrepSync; this.R = PrepRoom;', c);
+      return { c, P: c.P, R: c.R, ups, toasts, set: d => { srvNow = d; } }; };
+    const srv = { experiences: [{ id: 's1', text: '동아리' }], prep: { major: { q1: { memo: '다른 기기 메모' } }, co1: { q9: { done: true } } }, profile: {} };
+    for (const mode of ['full', 'blocked']) {
+      const { P, R, ups, toasts, set } = mk(mode); set(srv); await P.pull();
+      R.key = 'zp_prep_u1_major'; ok(R.load().q1 && R.load().q1.memo === '다른 기기 메모', mode + ': 서버 메모가 이 기기에 못 써도 보임');
+      const d = R.load(); d.q2 = { memo: '방금 쓴 메모' }; R.save(d); ok(R.load().q2 && R.load().q2.memo === '방금 쓴 메모', mode + ': 방금 쓴 메모가 사라지지 않음 (예전엔 다시 읽으면 없어짐)');
+      if (mode === 'full') ok(toasts.length === 1 && /저장 공간이 가득/.test(toasts[0]), '가득 차면 한 번만 알림');
+      const r = await P.flush(); const up = ups[ups.length - 1];
+      ok(r.ok && up.prep.major.q1.memo === '다른 기기 메모' && up.prep.major.q2.memo === '방금 쓴 메모' && up.prep.co1 && up.prep.co1.q9.done, mode + ': 서버에 보낼 때 서버 메모를 지우지 않음 (예전엔 빈 메모로 서버 것을 통째로 덮어씀)');
+    }
+    ok(/PrepSync\.mem = \{\}; PrepSync\._srvPrep = null;/.test(fnSrc('function userScopeReset(')), '계정이 바뀌면 메모리 메모도 비움');
+  }
+  console.log('[37] 글자 단위 자르기 (cutChars) · PDF NUL 글자');
+  { const c = vm.createContext({ String, Array }); vm.runInContext(L.find(l => l.startsWith('function cutChars(')) + '\nthis.f = cutChars;', c);
+    const s = '가'.repeat(39) + '😀끝'; const cut = c.f(s, 40), old = s.slice(0, 40);
+    const lone = t => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(t);
+    ok(lone(old) && !lone(cut) && cut.endsWith('😀'), '이모지가 경계에 걸려도 반쪽이 남지 않음 (예전 .slice는 반쪽 — DB가 기록 저장을 거절)');
+    ok(c.f('짧은 글', 40) === '짧은 글' && c.f(null, 5) === '', '짧은 글·빈 값은 그대로');
+    ok(APP.includes("cutChars(x.paren, 40)") && APP.includes("cutChars(x.extra[0].replace(") && APP.includes("draft: cutChars(v.rw ? v.rw.rewrite : this.draft(), 1500)"), '이력서 꼬리질문·경험 정리 글을 글자 단위로 자름');
+    ok(APP.includes("let t = String(raw || '').replace(/[\\r\\u0000]/g, '')"), '서류 글에서 NUL 글자를 지움');
+  }
+  console.log('[38] 공지 끝나는 날 · 답변 노트 저장 표시 · 한글 조합 중 Enter');
+  ok(fnSrc('  async addNotice(){').includes("if(e && e < TaskCalc.ymd()) return showToast('끝나는 날이 오늘보다 앞이에요."), '지난 날짜로 공지를 올리지 않음 (올리자마자 기간 끝이던 것)');
+  { const c = vm.createContext({ JSON, localStorage: { setItem() { throw new Error('QuotaExceededError'); } } }); vm.runInContext('const P = {' + L.find(l => l.startsWith('  _saveLocal(){')) + '\n _lk(){ return "k"; }, map: new Map() }; this.P = P;', c);
+    c.P._saveLocal(); ok(c.P._lsOk === false, '이 기기에 못 쓰면 표시해 둠');
+    ok(APP.includes("st.textContent = ok ? '저장됨' : this._lsOk === false ? '저장하지 못했어요 — 연결을 확인해 주세요' : '이 기기에 저장됨';"), "서버·기기 둘 다 못 쓰면 '이 기기에 저장됨' 대신 '저장하지 못했어요'"); }
+  ok(APP.includes("box.querySelectorAll('.mp-pf-ed input').forEach(i=>i.addEventListener('keydown', e=>{ if(e.isComposing || e.keyCode === 229) return;"), '마이페이지 학년·학과 칸: 한글 조합 중 Enter는 거름');
+  console.log('[39] 토론: AI 답을 기다리는 사이 화면을 떠나면 늦게 온 답을 쓰지 않음');
+  { const d = deferred(); let spoke = 0, results = 0; const els = { 'pk-ans': { value: '저는 이 주제에 찬성합니다. 왜냐하면 이유가 있습니다.' }, 'dbt-next': { disabled: false, textContent: '' } };
+    const c = vm.createContext({ console, Promise, document: { getElementById: id => els[id] || null }, showToast() {}, PracticeKit: { stopMic() {} }, errText: e => String(e), friendlyErr: e => String(e) });
+    vm.runInContext(obj('Debate') + '\nthis.D = Debate;', c); const D = c.D;
+    D.s = { kind: 'debate', rounds: [] }; D.stopTimer = function () { this._rseq = (this._rseq || 0) + 1; }; D.ask = () => d.p; D.speak = () => { spoke++; }; D.result = () => { results++; };
+    const p = D.submit(1); D.stopTimer(); d.res({ rebut: '반론' }); await p;
+    ok(spoke === 0 && !D._sub, '닫은 뒤 온 반론은 그리지도 읽지도 않음 (예전엔 숨은 화면에 그리고 마이크를 켬)');
+    const d2 = deferred(); D.ask = () => d2.p; const p2 = D.submit(1); d2.res({ rebut: '반론' }); await p2; ok(spoke === 1, '그대로 있으면 예전처럼 이어 감');
+    ok(/const my0 = this\._rseq;/.test(APP) && APP.includes("if(this.s !== s || s.rounds.length || my0 !== this._rseq) return;"), '토의 첫 의견을 기다리다 주제 고르기로 가면 버린 주제가 다시 뜨지 않음');
+    ok(fnSrc('  pickView(){').includes('PracticeKit.stopMic();'), '주제 고르기로 가면 마이크도 끔');
+  }
+  console.log('[40] 늦게 온 결과가 새로 연 창을 덮지 않음 (AI가 고친 답변 · 기관 한 장 요약)');
+  { const rw = APP.slice(APP.indexOf('  async openRewrite(k){'), APP.indexOf('  rwErr(msg){'));
+    ok(rw.includes('const tk = this._rwTk = (this._rwTk || 0) + 1, rwErr = m=>{ if(tk === this._rwTk) this.rwErr(m); };') && rw.includes('if(tk !== this._rwTk) return;') && !rw.includes('this.rwErr(\''), 'AI가 고친 답변: 마지막에 연 질문만 그림 (오류 글도)');
+    const os = APP.slice(APP.indexOf('const OrgSheet = {'), APP.indexOf('const OrgSheet = {') + 6000);
+    ok(os.includes("if(tk !== this._tk || !b || !f) return;") && os.includes("if(tk !== this._tk || !b.isConnected) return;"), '기관 한 장 요약: 닫았거나 다른 기관을 열었으면 그리지 않음 (예전엔 오류·앞 기관 내용)');
+  }
+  console.log('[41] 10분 마무리: 다음 질문 버튼 두 번 눌림');
+  { const runs = []; const c = vm.createContext({ Date, document: { getElementById: () => ({ value: ' 답 ' }) } });
+    vm.runInContext(obj('Finish10') + '\nthis.F = Finish10;', c); const F = c.F;
+    F.s = { i: 0, qs: [1, 2, 3], ans: [] }; F.stop = () => {}; F.run = i => { runs.push(i); F.s.i = i; F._runAt = Date.now(); };
+    F._runAt = Date.now() - 5000; F.next(); F.next(); ok(runs.join() === '1' && F.s.ans[1] === undefined, '같은 자리에 다시 그려진 버튼의 두 번째 클릭은 거름 (예전엔 다음 질문이 빈 답으로 넘어감)');
+    F._runAt = Date.now() - 1000; F.next(); ok(runs.join() === '1,2', '조금 뒤 누르면 그대로 다음 질문');
+  }
+  console.log('[42] 카메라·마이크가 켜진 채 남지 않음 (친구와 함께 · 로그인 화면 마이크 점검)');
+  ok(APP.includes("if(!st || tk !== this._oTk){ try{ if(m.stream) m.stream.getTracks().forEach(t=>t.stop()); }catch(_){} return; }"), "친구와 함께: 카메라가 켜지기 전 '끝내기'·다시 열기면 받은 카메라·마이크를 끔");
+  ok(fnSrc('async function precheckMic(').includes("if(!document.getElementById('modal-precheck').classList.contains('active')){ try{ stream.getTracks().forEach(t=>t.stop()); }catch(_){}"), '마이크 점검: 권한을 묻는 사이 창을 닫았으면 마이크를 끔');
+  console.log('[43] 공용 PC: 학교 관리 학생 상세 Esc 듣기·학교 자료를 계정이 바뀌면 지움');
+  ok(fnSrc('function userScopeReset(').includes("School.closeStudent(); School.d = null; School.sel = null;"), '계정이 바뀌면 학생 상세를 닫고(Esc 듣기 뗌) 학교 자료를 비움');
+  console.log('[44] 관리자 기록 그래프: 지워진 칸을 계속 지켜보지 않음 (ScoreChart)');
+  { const watched = new Set(); class RO { constructor() {} observe(el) { watched.add(el); } unobserve(el) { watched.delete(el); } }
+    const mkEl = () => ({ isConnected: true }); let els = [mkEl(), mkEl()];
+    const c = vm.createContext({ ResizeObserver: RO, document: { querySelectorAll: () => els } }); vm.runInContext(obj('ScoreChart') + '\nthis.S = ScoreChart;', c); const S = c.S; S.draw = () => {};
+    S.observe(); els.forEach(e => { e.isConnected = false; }); els = [mkEl(), mkEl()]; S.observe(); els.forEach(e => { e.isConnected = false; }); els = [mkEl()]; S.observe();
+    ok(watched.size === 1, '목록을 세 번 다시 그려도 지켜보는 칸은 지금 화면 것만 (예전엔 5개로 쌓임)');
+  }
+  console.log('[45] L 몰입형 내 화면 보기: 다음 면접에 켜짐 표시가 남지 않음 (Imv.begin)');
+  { const bg = APP.slice(APP.indexOf('const Imv = {'), APP.indexOf('const Imv = {') + 200000); const i = bg.indexOf('    this.pipOn = false;'), j = bg.indexOf("['#imv-cap', '#imv-mine', '#imv-pip',");
+    ok(i > 0 && j > i && bg.slice(i, j).includes("this.capOn = false; this.mineOn = false;"), "면접 시작 때 '내 화면'을 숨기면서 켜짐 표시도 되돌림 (준비에서 켠 경우 카운트다운 뒤 다시 켬)");
+    ok(APP.includes("if(state.imvPrefs && state.imvPrefs.pip && !this.pipOn){ try{ this.togglePip(); }catch(_){} }"), '준비 화면에서 켠 내 화면은 그대로 켜짐');
+  }
+  console.log('[46] M 카메라 켜기가 겹쳐도 앞 카메라가 남지 않음 (startCamPreview·startCamera)');
+  { const mkStream = (log, name) => ({ name, stopped: false, getTracks() { return [{ stop: () => { this.stopped = true; log.push('stop ' + name); } }]; }, getVideoTracks() { return [{ readyState: 'live', getSettings: () => ({}) }]; } });
+    // 장치 점검 미리보기
+    { const log = [], pend = []; const el = { classList: { add() {}, remove() {}, contains: () => true }, style: {}, textContent: '', srcObject: null }; const chk = { checked: true };
+      const c = vm.createContext({ console: { warn() {} }, navigator: { mediaDevices: { getUserMedia() {} } }, setupCam: { stream: null }, setCamPill() {}, refreshDeviceSelects() {},
+        document: { getElementById: id => (id === 'switch-cam' ? chk : el) }, DevicePref: { video: () => { const d = deferred(); pend.push(d); return d.p; } } });
+      vm.runInContext(fnSrc('async function startCamPreview(){') + '\n' + L.find(l => l.startsWith('function stopCamPreview(){')) + '\nthis.start = startCamPreview; this.stop = stopCamPreview;', c);
+      const a = c.start(), b = c.start(); const sA = mkStream(log, 'A'), sB = mkStream(log, 'B'); pend[0].res(sA); pend[1].res(sB); await a; await b;
+      ok(sA.stopped && !sB.stopped && c.setupCam.stream === sB, '1초 안에 두 번 켜면 먼저 연 카메라는 끄고 나중 것만 씀 (예전엔 앞 것이 켜진 채 남음)');
+      const d2 = c.start(); c.stop(); const sC = mkStream(log, 'C'); pend[2].res(sC); await d2; ok(sC.stopped && c.setupCam.stream === null, '켜는 사이 미리보기를 닫으면 받은 카메라를 끔');
+    }
+    // 면접 화면 카메라
+    { const log = [], pend = []; const el = () => ({ style: {}, textContent: '', srcObject: null, play: () => Promise.resolve() });
+      const els = { 'cam-video': el(), 'cam-fallback-icon': el(), 'cam-preview-label': el() }; const st = { camOn: true, cameraStream: null };
+      const c = vm.createContext({ state: st, navigator: { mediaDevices: { getUserMedia() {} } }, document: { getElementById: id => els[id] || el() }, DevicePref: { video: () => { const d = deferred(); pend.push(d); return d.p; } } });
+      vm.runInContext(fnSrc('async function startCamera(){') + '\n' + fnSrc('function stopCamera(){') + '\nthis.start = startCamera; this.stop = stopCamera;', c);
+      const a = c.start(); c.stop(); st.camOn = true; const b = c.start(); const sA = mkStream(log, 'A'), sB = mkStream(log, 'B'); pend[0].res(sA); pend[1].res(sB); await a; await b;
+      ok(sA.stopped && !sB.stopped && st.cameraStream === sB, '면접 중 빨리 껐다 켜면 먼저 연 카메라는 끄고 나중 것만 (예전엔 앞 것이 꺼지지 않음)');
+      const d3 = (st.cameraStream = null, c.start()); c.stop(); const sC = mkStream(log, 'C'); pend[2].res(sC); await d3;
+      ok(sC.stopped && st.cameraStream === null, '켜는 사이 면접을 마치면(stopCamera) 받은 카메라를 끔 — camOn이 켜져 있어도');
+      const d4 = c.start(); const sD = mkStream(log, 'D'); pend[3].res(sD); await d4; ok(!sD.stopped && st.cameraStream === sD, '평소처럼 한 번 켜면 그대로 켜짐');
+    }
+  }
+  console.log('[47] N 면접 기록 저장 직전 깨진 글자만 지움 (cleanSaveText)');
+  { const c = vm.createContext({}); vm.runInContext(fnSrc('function cleanSaveText(v){') + '\nthis.f = cleanSaveText;', c);
+    const half = '😀'.slice(0, 1); const r = vm.runInContext('this.f({ rec: { field_name: "분야", nonverbal: { items: [{ note: "웃음' + '\\uD83D' + '" }] } }, answers: [{ question_text: "질문\\u0000", answer_text: "답😀끝", score: 70, feedback: null }] })', c);
+    ok(r.answers[0].question_text === '질문' && r.answers[0].answer_text === '답😀끝' && r.rec.nonverbal.items[0].note === '웃음' && r.answers[0].score === 70 && r.answers[0].feedback === null, '반쪽 이모지·NUL만 지우고 온전한 이모지·숫자·빈 값은 그대로');
+    void half;
+    const so = fnSrc('async function savePayloadOnce(p, isRetry){'); ok(so.includes('p.rec = cleanSaveText(p.rec); p.answers = cleanSaveText(p.answers);'), '저장할 때마다(보관함에 있던 예전 것도) 지움');
+  }
+  console.log('[48] O 질문을 불러오는 사이 입장을 두 번 눌러도 면접은 한 번 (bankReadyOr)');
+  { const d = deferred(); let runs = 0, loads = 0; const c = vm.createContext({ state: { selectedField: { id: 'f1' } }, showToast() {}, QuestionBank: { loaded: false, load: () => { loads++; return d.p; } } });
+    vm.runInContext(fnSrc('function bankReadyOr(retry){') + '\nthis.f = bankReadyOr;', c);
+    const go = () => { if (!c.f(go)) return; runs++; };
+    go(); go(); go(); c.QuestionBank.loaded = true; d.res(true); await ticks();
+    ok(runs === 1 && loads === 1, '세 번 눌러도 받은 뒤 면접은 한 번 시작 (예전엔 누른 만큼)');
+  }
+  console.log('[49] P 면접 준비: 한글 조합 중 Enter는 거름');
+  ok((APP.match(/e\.isComposing \|\| e\.keyCode === 229\) return;/g) || []).length >= 4 && APP.includes("et.addEventListener('keydown', e=>{ if(e.isComposing || e.keyCode === 229) return; if(e.key === 'Enter'){ e.preventDefault(); this.pageAct('save'); }") && APP.includes("inp.addEventListener('keydown', e=>{ if(e.isComposing || e.keyCode === 229) return; if(ul.hidden || !hits.length) return;"), '경험 칸 두 곳·기관 고르기·마이페이지 칸');
   done();
 })().catch(e => { console.error(e); process.exit(1); });

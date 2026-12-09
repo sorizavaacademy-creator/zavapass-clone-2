@@ -37,6 +37,8 @@ function friendlyErr(e){
   return admin && raw ? t + ' (' + raw.slice(0, 80) + ')' : t;
 }
 /** 2026-12-09 앱이 직접 만든 우리말 오류(예: 'AI 사용 횟수를 다 썼어요')는 그대로, 영어 원문은 friendlyErr로 — 학생·교직원 화면에 영어 오류가 그대로 보이던 것 */
+/** 2026-12-09 글자 수로 자르기: .slice()는 이모지를 반쪽으로 잘라 DB가 그 글 전체를 거절함(json 형식 오류) → 글자 단위로 */
+function cutChars(s, n){ const t = String(s == null ? '' : s); if(t.length <= n) return t; return Array.from(t).slice(0, n).join(''); }
 function errText(e){ const m = String((e && (e.message || e.error_description || e.msg)) || e || ''); return /[가-힣]/.test(m) ? m : friendlyErr(e); }
 /** 창(모달)이 열리거나 닫히면, 그 전에 떠 있던 안내(0.8초 넘은 것)는 정리 — 새 창의 버튼·내용을 가리지 않게 */
 function clearOldToasts(ms){ try{ const now = Date.now(); document.querySelectorAll('#toast-container .toast').forEach(t=>{ if(now - (+t.dataset.t||0) > (ms||800) && !t.classList.contains('out')){ t.classList.add('out'); setTimeout(()=>t.remove(), 260); } }); }catch(_){} }

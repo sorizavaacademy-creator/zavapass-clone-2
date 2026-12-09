@@ -1098,15 +1098,18 @@ const PrepSync = {
   ok:false, _dirty:false,
   // 2026-12-09 base: 서버와 마지막으로 맞춘 것(경험 번호·프로필) — 쓰기 직전에 서버 것을 다시 읽어 셋을 견줘 합침(merge3)
   base:null,
+  // 2026-12-09 mem: 연습 메모를 메모리에도 둠 — 공용 PC에서 저장 공간이 가득 차 이 기기에 못 쓰면 메모가 사라지고, 서버 것까지 빈 채로 덮어쓰던 것. _srvPrep: 마지막으로 읽은 서버 메모
+  mem:{}, _srvPrep:null,
+  local(fk){ if(this.mem[fk]) return this.mem[fk]; try{ return JSON.parse(localStorage.getItem(fk) || '{}') || {}; }catch(_){ return {}; } },
   setBase(exps, profile){ this.base = { ids: new Set((Array.isArray(exps) ? exps : []).filter(e=>e && e.id).map(e=>e.id)), profile: Object.assign({}, profile || {}) }; },
   /** 2026-12-09 하루 종일 연 창에서 메모 하나를 쓰면 그사이 다른 기기에서 더한 경험·고친 학년이 사라지던 것: 다른 기기에서 더한 경험은 넣고, 이 창에서 지운 것은 빼고(다른 기기에서 지운 것도 빼고), 프로필 값은 이 창에서 바꾼 것만 이 창 값으로, 연습 메모는 질문마다 합침 */
-  merge3(data){ const b = this.base || { ids: new Set(), profile: {} };
+  merge3(data){ const b = this.base || { ids: new Set(), profile: {} }; this._srvPrep = data.prep || {};
     const S = Array.isArray(data.experiences) ? data.experiences.filter(e=>e && e.id && e.text) : [], sIds = new Set(S.map(e=>e.id)), L = (StartFlow.exps || []).filter(e=>e && e.id), lIds = new Set(L.map(e=>e.id));
     StartFlow.exps = L.filter(e=>!(b.ids.has(e.id) && !sIds.has(e.id))).concat(S.filter(e=>!lIds.has(e.id) && !b.ids.has(e.id))).slice(-30);
     const sp = data.profile || {}, bp = b.profile || {}, lp = this.profile || {}, out = {};
     new Set(Object.keys(sp).concat(Object.keys(lp))).forEach(k=>{ out[k] = (k in lp && lp[k] !== bp[k]) ? lp[k] : (k in sp ? sp[k] : lp[k]); }); this.profile = out;
-    const pre = this.prefix(); Object.entries(data.prep || {}).forEach(([k, v])=>{ try{ const cur = JSON.parse(localStorage.getItem(pre + k) || '{}'); const m = Object.assign({}, v || {});
-      Object.entries(cur).forEach(([qid, r])=>{ m[qid] = Object.assign({}, m[qid] || {}, r || {}); }); localStorage.setItem(pre + k, JSON.stringify(m)); }catch(_){} }); },
+    const pre = this.prefix(); Object.entries(data.prep || {}).forEach(([k, v])=>{ try{ const cur = this.local(pre + k); const m = Object.assign({}, v || {});
+      Object.entries(cur).forEach(([qid, r])=>{ m[qid] = Object.assign({}, m[qid] || {}, r || {}); }); this.mem[pre + k] = m; localStorage.setItem(pre + k, JSON.stringify(m)); }catch(_){} }); },
   prefix(){ return `zp_prep_${(state.currentUser && state.currentUser.id) || 'me'}_`; },
   pull(){
     if(this._p) return this._p;
@@ -1122,13 +1125,13 @@ const PrepSync = {
           if(Array.isArray(data.experiences)){ const got = data.experiences.filter(e=>e && e.id && e.text), have = new Set(got.map(e=>e.id));
             StartFlow.exps = got.concat((StartFlow.exps || []).filter(e=>e && e.id && !have.has(e.id))).slice(-30); }
           const pre = this.prefix();
-          Object.entries(data.prep || {}).forEach(([k, v])=>{ try{ const cur = JSON.parse(localStorage.getItem(pre + k) || '{}'); const m = Object.assign({}, v || {});
-            Object.entries(cur).forEach(([qid, r])=>{ m[qid] = Object.assign({}, m[qid] || {}, r || {}); }); localStorage.setItem(pre + k, JSON.stringify(m)); }catch(_){} });
+          Object.entries(data.prep || {}).forEach(([k, v])=>{ try{ const cur = this.local(pre + k); const m = Object.assign({}, v || {});
+            Object.entries(cur).forEach(([qid, r])=>{ m[qid] = Object.assign({}, m[qid] || {}, r || {}); }); this.mem[pre + k] = m; localStorage.setItem(pre + k, JSON.stringify(m)); }catch(_){} });
           // 2026-12-09 읽기 전에 이 기기에서 고친 값(빈 값 아닌 것)은 남김 — 전엔 서버 값으로 통째로 바꿔 방금 고친 학년·학과가 사라짐
           const mine = {}; Object.entries(this.profile || {}).forEach(([k, v])=>{ if(v !== '' && v != null) mine[k] = v; });
           this.profile = Object.assign({}, data.profile || {}, mine);
         }
-        this.setBase(data && data.experiences, data && data.profile);
+        this.setBase(data && data.experiences, data && data.profile); if(data) this._srvPrep = data.prep || {};
         this.ok = true;
         if(this._dirty){ this._dirty = false; this.save(); }   // 2026-12-09 못 읽어 미뤄 둔 저장을 이제 함
       }catch(e){ console.warn('[연습 준비 불러오기 실패 — 이 기기 기록만 씀]', e.message || e); if(this._p === p) this._p = null; }   // 2026-12-09 다음에 다시 읽음
@@ -1150,8 +1153,10 @@ const PrepSync = {
     }
     try{ const { data, error } = await sb.from('prep_state').select('experiences,prep,profile').eq('user_id', uid).maybeSingle(); if(!error && data && uid === (state.currentUser && state.currentUser.id)) this.merge3(data); }catch(_){}   // 2026-12-09 쓰기 직전에 서버 것을 다시 읽어 합침 (못 읽으면 예전처럼 씀)
     if(uid !== (state.currentUser && state.currentUser.id)) return { ok:false };
-    const pre = this.prefix(), prep = {};
-    try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(k && k.startsWith(pre)) prep[k.slice(pre.length)] = JSON.parse(localStorage.getItem(k) || '{}'); } }catch(_){}
+    const pre = this.prefix(), prep = {}, put = (k, v)=>{ if(v && typeof v === 'object') prep[k] = Object.assign({}, prep[k] || {}, v); };
+    Object.entries(this._srvPrep || {}).forEach(([k, v])=>put(k, v));   // 2026-12-09 서버 메모를 바탕으로 이 기기·메모리 것을 얹음 (이 기기에 못 쓰거나 못 읽어도 서버 메모가 지워지지 않게)
+    try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(k && k.startsWith(pre)) put(k.slice(pre.length), JSON.parse(localStorage.getItem(k) || '{}')); } }catch(_){}
+    Object.entries(this.mem).forEach(([fk, v])=>{ if(fk.startsWith(pre)) put(fk.slice(pre.length), v); });
     const s = StartFlow.s; if(s && s.major){ this.profile = Object.assign({}, this.profile, { grade: s.major.grade || this.profile.grade || '', dept: s.major.dept || this.profile.dept || '' }); }
     const exps = StartFlow.exps.slice(0, 30), prof = Object.assign({}, this.profile);
     try{ const { error } = await sb.from('prep_state').upsert({ user_id: uid, experiences: exps, prep, profile: prof, updated_at: new Date().toISOString() });
@@ -1167,8 +1172,8 @@ const PrepRoom = {
     const fid = job ? s.job.field : (state.dashField || (FIELDS[0] && FIELDS[0].id));
     return { kind: s.kind || 'major', fid, field: StartFlow.field(fid), companyId: job ? (s.job.companyId || '') : '', company: job ? (s.job.company || '') : '', role: job ? (s.job.role || '') : '', mode: s.mode, exps: StartFlow.usedExps ? StartFlow.usedExps() : [] }; },
   tx(t){ return String(t || '').replace(/속기 업무/g, '지원 업무').replace(/기관 기여/g, '회사·기관 기여'); },
-  load(){ try{ return JSON.parse(localStorage.getItem(this.key) || '{}'); }catch(_){ return {}; } },
-  save(d){ try{ localStorage.setItem(this.key, JSON.stringify(d)); }catch(_){} try{ PrepSync.save(); }catch(_){} },
+  load(){ return JSON.parse(JSON.stringify(PrepSync.local(this.key) || {})); },   // 2026-12-09 메모리 것을 먼저 (이 기기에 못 쓴 메모도 보이게)
+  save(d){ PrepSync.mem[this.key] = d; try{ localStorage.setItem(this.key, JSON.stringify(d)); }catch(_){ if(!this._full){ this._full = true; showToast('이 기기 저장 공간이 가득 차서 메모는 서버에만 저장해요.', 'warn'); } } try{ PrepSync.save(); }catch(_){} },
   hash(t){ let h = 0; for(const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) | 0; return 'q' + (h >>> 0).toString(36); },
   /** 면접 준비 창 3단계 안에 질문 목록을 그림 (회사 자료는 캐시를 씀) */
   async mount(){

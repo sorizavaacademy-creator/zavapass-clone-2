@@ -12,7 +12,7 @@ const { ok, done } = checker();
 
 const line = p => L[at(p)];
 const src = [
-  fnSrc('function escapeHtml(s)'), fnSrc('function axesFromFeedback(fb)'), fnSrc('function nvScore(o)'),
+  fnSrc('function escapeHtml(s)'), fnSrc('function friendlyErr(e){'), line(l => l.startsWith('function errText(')), /* 2026-12-09 오류는 우리말로(errText) */ fnSrc('function axesFromFeedback(fb)'), fnSrc('function nvScore(o)'),
   fnSrc('async function sbAll(make, max)'), fnSrc('async function sbAllIn(make, col, ids, max)'),
   line(l => l.startsWith('const GW_AXES = ')), line(l => l.startsWith('const GW_SHORT = ')),
   obj('School'), obj('SchoolGrowth'),
@@ -103,11 +103,11 @@ const tag = o => `좋아요.\n[리포트 B · ${Object.entries(o).filter(([k]) =
     ok(c.sb.calls.filter(x => x[0] === 'interview_answers').length === 5, '답변은 묶음마다 1,000행씩 나눠 받음 (1,200 → 2번 · 1,200 → 2번 · 600 → 1번)'); }
   { const c = mk(); const G = c.SchoolGrowth; c.sb = { from() { throw new Error('Failed to fetch'); } };
     const r = await G.loadNow(['x1']);
-    ok(r === false && /Failed to fetch/.test(G.err) && !('x1' in G.ax), '서버·인터넷 없음 → 오류를 남기고 기록은 읽은 것으로 치지 않음');
+    ok(r === false && /인터넷 연결이 불안정/.test(G.err) && !('x1' in G.ax), '서버·인터넷 없음 → 우리말 오류를 남기고 기록은 읽은 것으로 치지 않음');
     ok(G.kick(['x1'], () => {}) === false, '오류가 남아 있으면 저절로 다시 읽지 않음 (화면이 계속 다시 그리며 돌지 않게)'); }
   { const c = mk(); const G = c.SchoolGrowth; c.sb = fakeSb(() => fail.rls());
     await G.loadNow(['x1']);
-    ok(/row-level security/.test(G.err) && !('x1' in G.ax), '권한 없음 → 오류 표시 (빈 점수로 숨기지 않음)'); }
+    ok(/권한이 없어/.test(G.err) && !('x1' in G.ax), '권한 없음 → 오류 표시(우리말) (빈 점수로 숨기지 않음)'); }
   { const c = mk(); const G = c.SchoolGrowth; let n = 0;
     c.sb = fakeSb((t, ids, a, b) => t === 'interview_answers' && ++n === 2 ? fail.network() : okRows(t, ids, a, b));
     const ids = Array.from({ length: 150 }, (_, i) => 'p' + i);
@@ -127,7 +127,7 @@ const tag = o => `좋아요.\n[리포트 B · ${Object.entries(o).filter(([k]) =
   { const c = mk(); const G = c.SchoolGrowth; let n = 0;
     G.fetchAx = () => { n++; return Promise.reject(new Error('timeout')); };
     G.kick(['z1'], () => {}); await G._p; await new Promise(r => setTimeout(r, 0));
-    ok(/timeout/.test(G.err) && G._fly.size === 0, '읽다가 오류 → 오류 표시 · 읽는 중 표시는 비움');
+    ok(/응답이 늦어지고/.test(G.err) && G._fly.size === 0, '읽다가 오류 → 오류 표시 · 읽는 중 표시는 비움');
     G.err = ''; G.fetchAx = ids => { n++; return Promise.resolve([{ data: answersFor(ids), error: null }, { data: [], error: null }]); };
     G.kick(['z1'], () => {}); await G._p;
     ok(G.ax.z1 && n === 2, '"다시 불러오기"(오류 지움) → 다시 읽어 채움'); }

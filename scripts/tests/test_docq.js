@@ -5,6 +5,7 @@ const L = require('./lib/app').readApp(process.argv[2]).split('\n');
 const s = L.findIndex(l => l.startsWith('const DocQ = {'));
 let e = s; while (L[e] !== '};') e++;
 const ctx = vm.createContext({ console, Math, String, Object, Array, JSON, Map, Set, RegExp, state: {}, localStorage: { getItem: () => null, setItem() {} } });
+vm.runInContext(L.find(l => l.startsWith('function cutChars(')), ctx);   // 2026-12-09 DocQ가 글자 단위 자르기(js/01)를 씀
 vm.runInContext(L.slice(s, e + 1).join('\n') + '\nthis.DocQ = DocQ;', ctx);
 const DocQ = ctx.DocQ;
 const S = {

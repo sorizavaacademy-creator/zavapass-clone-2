@@ -126,9 +126,10 @@ async function startCamera(){
     return;
   }
   label.textContent = '카메라 연결 중…'; label.style.display=''; icon.style.display='';
+  const my = startCamera._n = (startCamera._n || 0) + 1;   // 2026-12-09 켜는 사이 카메라를 껐다 켜거나 면접을 마치면 앞에서 연 카메라가 꺼지지 않고 남던 것 — 켤 때마다 번호, 늦게 온 앞 것은 끔 (stopCamera도 번호를 올림)
   try{
     const stream = await DevicePref.video({ width:{ideal:1280}, height:{ideal:720}, facingMode:'user' });
-    if(!state.camOn){ stream.getTracks().forEach(t=>t.stop()); return; }   // 기다리는 사이 카메라를 껐다면 폐기
+    if(!state.camOn || my !== startCamera._n){ stream.getTracks().forEach(t=>t.stop()); return; }   // 기다리는 사이 카메라를 껐다면 폐기
     state.cameraStream = stream;
     video.srcObject = stream;
     showVideo();
@@ -141,6 +142,7 @@ async function startCamera(){
   }
 }
 function stopCamera(){
+  startCamera._n = (startCamera._n || 0) + 1;
   const video = document.getElementById('cam-video');
   const icon = document.getElementById('cam-fallback-icon');
   const label = document.getElementById('cam-preview-label');
@@ -510,8 +512,16 @@ async function insertAnswerRows(rows){
   }
   return { error };
 }
+/** 2026-12-09 저장할 글에서 깨진 글자만 지움: 짝 잃은 이모지 반쪽·NUL 글자가 하나라도 섞이면 DB가 그 기록 전체를 거절해 '다시 저장'도 계속 실패하고 답변 0개 기록이 남던 것 (그 밖의 글자는 그대로) */
+function cleanSaveText(v){
+  if(typeof v === 'string') return v.replace(/\u0000/g, '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+  if(Array.isArray(v)) return v.map(cleanSaveText);
+  if(v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype){ const o = {}; for(const k of Object.keys(v)) o[k] = cleanSaveText(v[k]); return o; }
+  return v;
+}
 /** 보관된 결과 한 건 저장. 기록 행은 한 번만 만들고, 답변은 이미 들어가 있으면 다시 넣지 않음(중복 방지) */
 async function savePayloadOnce(p, isRetry){
+  try{ p.rec = cleanSaveText(p.rec); p.answers = cleanSaveText(p.answers); }catch(_){}   // 2026-12-09 보관함에 있던 예전 것도 같이
   const fail = (error, stage)=>{ const e = new Error((error && error.message) || String(error||'저장 실패')); e.sbErr = error; e.stage = stage; return e; };
   if(!p.recordId){
     // 2026-12-02 기록 번호를 기기에서 미리 정해 같은 번호로 다시 저장 (예전: 저장은 됐는데 응답만 잃으면 다시 저장할 때 같은 기록이 두 번 생겼음)

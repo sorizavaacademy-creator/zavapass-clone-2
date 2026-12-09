@@ -405,6 +405,7 @@ const PracticeKit = {
   },
   async openRewrite(k){
     const o = typeof k === 'string' ? this.items.get(k) : k; if(!o) return;
+    const tk = this._rwTk = (this._rwTk || 0) + 1, rwErr = m=>{ if(tk === this._rwTk) this.rwErr(m); };   // 2026-12-09 고친 답변을 기다리다 닫고 다른 질문을 열면 앞 질문의 고친 답이 새 창에 그려지던 것 → 마지막에 연 것만
     const ans = String(o.answer || '').trim(); if(ans.length < 5) return showToast('고칠 답변이 없어요');
     this.modal(this.head('AI가 고친 답변', escapeHtml(o.q)) + `<div class="pk-b" id="pk-rw"><div class="pk-wait"><i></i>내 답변을 바탕으로 고치고 있어요 (10~20초)</div></div>
       <footer class="pk-f"><button type="button" class="pk-btn ghost" onclick="PracticeKit.close()">닫기</button></footer>`, 'wide');
@@ -412,19 +413,20 @@ const PracticeKit = {
     let r = this.rwCache.get(akey);
     if(!r){ try{ const { data } = await sb.from('answer_rewrites').select('rewrite,points').eq('user_id', this.uid()).eq('akey', akey).maybeSingle(); if(data) r = { rewrite: data.rewrite, points: data.points || [] }; }catch(_){} }
     if(!r){
-      if(!(await this.aiOn())){ return this.rwErr('AI 기능이 꺼져 있어요. 담당자에게 문의해 주세요.'); }
+      if(!(await this.aiOn())){ return rwErr('AI 기능이 꺼져 있어요. 담당자에게 문의해 주세요.'); }
       let qtype = null; try{ qtype = Rubric.edgeType(Rubric.detectType(o.q)); }catch(_){}
       const ctx = (()=>{ try{ return aiCtx() || {}; }catch(_){ return {}; } })();
       try{
         const { data, error } = await Promise.race([sb.functions.invoke('rewrite-answer', { body: { question: o.q, answer: ans, feedback: this.fbBody(o.feedback), field: o.fieldName || '', field_id: o.fieldId || undefined, qtype: qtype || undefined,
           company_id: o.companyId || undefined, company_seq: o.companySeq || undefined, major_dept: ctx.major_dept || undefined } }), new Promise((_, rej)=>setTimeout(()=>rej(new Error('응답이 늦어요. 잠시 뒤 다시 해 주세요')), 45000))]);
-        if(error){ let msg = error.message || String(error); try{ const b = await error.context.json(); if(b && b.error === 'limit') msg = '오늘 쓸 수 있는 AI 횟수를 다 썼어요. 내일 다시 해 주세요.'; else if(b && b.error) msg = b.error; }catch(_){} return this.rwErr(msg); }
-        if(!data || !data.rewrite) return this.rwErr('고친 답변을 받지 못했어요');
+        if(error){ let msg = error.message || String(error); try{ const b = await error.context.json(); if(b && b.error === 'limit') msg = '오늘 쓸 수 있는 AI 횟수를 다 썼어요. 내일 다시 해 주세요.'; else if(b && b.error) msg = b.error; }catch(_){} return rwErr(errText(msg)); }   // 2026-12-09 영어 원문(Failed to send a request…) 대신 우리말
+        if(!data || !data.rewrite) return rwErr('고친 답변을 받지 못했어요');
         r = { rewrite: data.rewrite, points: data.points || [] };
         try{ const { error } = await sb.from('answer_rewrites').upsert({ akey, question: this.qn(o.q), answer: ans.slice(0, 4000), rewrite: r.rewrite, points: r.points }, { onConflict:'user_id,akey' }); if(error) console.warn('[고친 답변 저장]', error); }catch(e){ console.warn('[고친 답변 저장]', e); }   // 2026-12-03 결과(error)를 봄
-      }catch(e){ return this.rwErr(e.message || String(e)); }
+      }catch(e){ return rwErr(errText(e)); }
     }
     this.rwCache.set(akey, r);
+    if(tk !== this._rwTk) return;
     const box = document.getElementById('pk-rw'); if(!box) return;
     const [a, b] = this.diff(ans, r.rewrite);
     const k2 = this.reg(Object.assign({}, o));
@@ -752,7 +754,7 @@ const Finish10 = {
   },
   async reroll(){ await this.pickQs(); this.startView(); },
   run(i){
-    this.stop(); const s = this.s, x = s.qs[i], esc = escapeHtml, my = this._seq; s.i = i;
+    this.stop(); const s = this.s, x = s.qs[i], esc = escapeHtml, my = this._seq; s.i = i; this._runAt = Date.now();   // 2026-12-09 _runAt: next()가 막 그린 버튼의 두 번째 클릭을 거름
     this.body(`<div class="f10-prog">${s.qs.map((_, j)=>`<i class="${j < i ? 'done' : j === i ? 'on' : ''}"></i>`).join('')}<span>${i + 1} / ${s.qs.length}</span></div>
       <div class="dbt-ai f10-q" data-i="0"><b>면접관 질문</b><p>${esc(x.q)}</p></div>
       <div class="dbt-live" id="f10-live" aria-live="polite"></div>
@@ -776,6 +778,7 @@ const Finish10 = {
     this._t = setInterval(()=>{ if(my !== this._seq || !document.getElementById('f10-live')){ clearInterval(this._t); this._t = null; return; } left--; draw(); if(left <= 0){ clearInterval(this._t); this._t = null; PracticeKit.stopMic(); setTimeout(()=>{ if(my === this._seq) this.next(); }, 900); } }, 1000);
   },
   next(){
+    if(Date.now() - (this._runAt || 0) < 700) return;   // 2026-12-09 '다 말했어요, 다음 질문'을 두 번 누르면 같은 자리에 다시 그려진 버튼이 또 눌려 다음 질문이 빈 답으로 넘어가던 것
     const s = this.s, ta = document.getElementById('pk-ans'); if(!ta) return;
     s.ans[s.i] = ta.value.trim(); this.stop();
     if(s.i < s.qs.length - 1) this.run(s.i + 1); else this.result();
@@ -1094,7 +1097,7 @@ async function studyMedia(){
 const StudyHost = {
   call: null, s: null, mic: true, cam: true,
   async open(id){
-    const s = (Study.sessions || []).find(x=>x.id === id); if(!s) return;
+    const s = (Study.sessions || []).find(x=>x.id === id); if(!s) return; const tk = this._oTk = (this._oTk || 0) + 1;
     this.s = s; try{ PracticeKit.close(); }catch(_){}
     let ov = document.getElementById('sv-ov'); if(!ov){ ov = document.createElement('div'); ov.id = 'sv-ov'; ov.className = 'sv-ov'; document.body.appendChild(ov); }
     document.documentElement.classList.add('sv-open');
@@ -1102,7 +1105,7 @@ const StudyHost = {
       <div class="sv-stage"><div class="sv-tile"><video id="sv-remote" autoplay playsinline></video><div class="sv-wait" id="sv-wait"><b>친구를 기다리고 있어요</b><p>친구가 보낸 링크를 열고 <b>'영상으로 함께하기'</b>를 누르면 자동으로 연결돼요.</p><button type="button" class="pk-btn" onclick="Study.copy('${s.token}')">링크 다시 복사</button></div><span class="sv-tag" id="sv-who">면접관 · 친구</span></div><div class="sv-tile"><video id="sv-local" autoplay playsinline muted></video><span class="sv-tag">나 (면접자)</span></div></div>
       <div class="sv-q" id="sv-q"><small>친구가 질문을 읽어 줄 거예요</small><p>${escapeHtml((s.questions || [])[0] || '')}</p></div>
       <div class="sv-ctl"><button type="button" id="sv-mic" onclick="StudyHost.toggle('audio')">🎙 마이크 끄기</button><button type="button" id="sv-cam" onclick="StudyHost.toggle('video')">📷 카메라 끄기</button></div>`;
-    const m = await studyMedia(); const st = document.getElementById('sv-st'); if(!st) return;
+    const m = await studyMedia(); const st = document.getElementById('sv-st'); if(!st || tk !== this._oTk){ try{ if(m.stream) m.stream.getTracks().forEach(t=>t.stop()); }catch(_){} return; }   // 2026-12-09 카메라가 켜지기 전에 '끝내기'를 누르거나 다시 열면 앞 카메라·마이크가 켜진 채 남고 연결이 둘 생기던 것
     if(m.stream){ const v = document.getElementById('sv-local'); v.srcObject = m.stream; }
     if(m.why) showToast(m.why, m.stream ? '' : 'warn');
     this.mic = !!(m.stream && m.stream.getAudioTracks().length); this.cam = !!(m.stream && m.stream.getVideoTracks().length); this.paintCtl();
@@ -1215,12 +1218,12 @@ try{ document.addEventListener('DOMContentLoaded', ()=>{ try{ document.head.inse
 const OrgSheet = {
   async open(tid){
     if(!document.getElementById('os-css')) document.head.insertAdjacentHTML('beforeend', '<style id="os-css">' + this.CSS + '</style>');
-    PracticeKit._nextPg = true;
+    PracticeKit._nextPg = true; const tk = this._tk = (this._tk || 0) + 1;   // 2026-12-09 모으는 사이 닫거나 다른 기관으로 다시 열면 오류가 나거나 앞 기관 내용이 덮어쓰던 것 → 마지막에 연 것만
     PracticeKit.modal(PracticeKit.head('기관 한 장 요약', '기관 정보는 출처와 확인 시점까지 함께 보여 줘요.') + `<div class="pk-b" id="os-b"><div class="pk-wait"><i></i>기관 정보를 모으는 중</div></div><footer class="pk-f" id="os-f"></footer>`, 'wide');
     try{ if(!PracticeKit.plan) await PracticeKit.loadPlan(); }catch(_){}
     const p = PracticeKit.plan || {}; tid = tid || p.company_id || '';
     let orgs = []; try{ orgs = await Debate.loadOrgs(); }catch(_){}
-    const b = document.getElementById('os-b'), f = document.getElementById('os-f');
+    const b = document.getElementById('os-b'), f = document.getElementById('os-f'); if(tk !== this._tk || !b || !f) return;
     if(!tid){
       b.innerHTML = `<p class="pk-tip">면접 D-day에 기관을 넣으면 그 기관으로 바로 만들어요. 지금은 아래에서 골라 주세요.</p><label class="dbt-sel"><span>기관</span><select id="os-org"><option value="">고르세요</option>${orgs.map(o=>`<option value="${escapeHtml(o.talent_id)}">${escapeHtml(o.name)}</option>`).join('')}</select></label>`;
       f.innerHTML = `<button type="button" class="pk-btn ghost" onclick="PracticeKit.close()">닫기</button><button type="button" class="pk-btn pri" onclick="OrgSheet.open(document.getElementById('os-org').value)">만들기</button>`; return;
@@ -1230,6 +1233,7 @@ const OrgSheet = {
     try{ const r1 = await sb.rpc('list_review_questions', { p_talent_id: tid, p_debate: false }); qs = r1.data || []; }catch(_){}
     try{ const r2 = await sb.rpc('list_review_questions', { p_talent_id: tid, p_debate: true }); topics = (r2.data || []).map(r=>String(r.question || '').replace(/^(토론|발표|토의)\s*주제\s*[:：]\s*/, '')); }catch(_){}
     try{ if(!AnswerNote.data) await AnswerNote.load(); }catch(_){}
+    if(tk !== this._tk || !b.isConnected) return;
     this.html = this.build(pack, tid, orgs, qs, topics, p);
     b.innerHTML = `<div class="os-doc">${this.html}</div>`;
     f.innerHTML = `<button type="button" class="pk-btn ghost" onclick="PracticeKit.close()">닫기</button><button type="button" class="pk-btn pri" onclick="OrgSheet.print()">인쇄 · PDF</button>`;
@@ -1366,7 +1370,7 @@ const Debate = {
   prepSec(){ const s = this.s; return s.prep || this.K[s.kind].prep; },
   fmt(sec){ sec = Math.max(0, sec); return sec >= 60 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : String(sec); },
   pickView(){
-    this.stopTimer(); this.title('주제 고르기'); this.stepNames(); this.step('pick');
+    this.stopTimer(); try{ PracticeKit.stopMic(); }catch(_){} this.title('주제 고르기');   // 2026-12-09 '그만하고 주제 고르기'를 누르면 마이크도 끔 this.stepNames(); this.step('pick');
     const s = this.s, withT = (this.orgs || []).filter(o=>o.topics > 0), me = (this.orgs || []).find(o=>o.talent_id === s.tid);
     const mine = this.topics.filter(t=>t.tid === s.tid);
     let pool = (mine.length ? mine : this.topics).slice();
@@ -1424,10 +1428,11 @@ const Debate = {
     const topicBox = `<div class="dbt-topic sm"><small>${escapeHtml(s.topic.org)} · ${this.kn()} 주제</small><p>${escapeHtml(s.topic.q)}</p></div>`;
     if(grp && round === 1 && !s.rounds.some(r=>r.role === 'ai')){   // 토의: 다른 지원자 3명이 먼저 의견을 냄
       this.body(`${topicBox}<div class="pk-wait"><i></i>다른 지원자들이 첫 의견을 말하고 있어요</div>`); this.foot(`<button type="button" class="pk-btn ghost" onclick="Debate.pickView()">그만하고 주제 고르기</button>`);
+      const my0 = this._rseq;
       try{
-        const d = await this.ask('open'); if(this.s !== s || s.rounds.length) return;   // 2026-12-08 AI가 없거나 꺼져도 기기 안 예시 의견으로 이어 감
+        const d = await this.ask('open'); if(this.s !== s || s.rounds.length || my0 !== this._rseq) return;   // 2026-12-09 기다리는 사이 '그만하고 주제 고르기'를 누르면 주제 목록 위에 버린 주제가 다시 뜨던 것   // 2026-12-08 AI가 없거나 꺼져도 기기 안 예시 의견으로 이어 감
         (d.members || []).forEach(x=>s.rounds.push({ role: 'ai', who: x.who, view: x.view, text: x.text, local: !!d.local || undefined }));
-      }catch(e){ this.body(`${topicBox}<p class="pk-err">AI가 답하지 못했어요. ${escapeHtml(errText(e))}</p>`); this.foot(`<button type="button" class="pk-btn ghost" onclick="Debate.pickView()">주제 고르기</button><button type="button" class="pk-btn pri" onclick="Debate.speak(1)">다시 시도</button>`); return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
+      }catch(e){ if(this.s !== s || my0 !== this._rseq) return; this.body(`${topicBox}<p class="pk-err">AI가 답하지 못했어요. ${escapeHtml(errText(e))}</p>`); this.foot(`<button type="button" class="pk-btn ghost" onclick="Debate.pickView()">주제 고르기</button><button type="button" class="pk-btn pri" onclick="Debate.speak(1)">다시 시도</button>`); return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     }
     const lastMe = s.rounds.map(r=>r.role).lastIndexOf('me'), ais = s.rounds.slice(lastMe + 1).filter(r=>r.role === 'ai');
     const aiHtml = !ais.length ? '' : grp
@@ -1511,16 +1516,17 @@ const Debate = {
     const text = ta.value.trim(); if(text.length < 15) return showToast('조금 더 말해 주세요 (15자 이상)');
     if(this._sub) return; this._sub = true;   // 2026-12-09 보내는 중이면 다시 보내지 않음 (시간 끝 자동 보내기와 겹치던 것)
     this.stopTimer(); PracticeKit.stopMic(); btn.disabled = true; btn.textContent = round === 1 ? '듣고 있어요…' : '피드백을 만드는 중…';
+    const my = this._rseq;   // 2026-12-09 AI 답을 기다리는 사이 화면을 닫거나 주제 고르기로 가면(_rseq가 오름) 늦게 온 답으로 화면을 그리거나 반론을 읽고 마이크를 켜지 않음
     this.s.rounds.push({ role: 'me', text });
     try{
       if(round === 1){
-        const d = await this.ask('rebut'), lc = !!d.local || undefined;
+        const d = await this.ask('rebut'), lc = !!d.local || undefined; if(my !== this._rseq) return;
         if(this.s.kind === 'group') (d.remarks || []).forEach(x=>this.s.rounds.push({ role: 'ai', who: x.who, text: x.text, local: lc }));
         else this.s.rounds.push({ role: 'ai', text: d.rebut, local: lc });
         this.speak(2);
       }
-      else { const d = await this.ask('feedback'); this.result(d); }
-    }catch(e){ this.s.rounds.pop(); btn.disabled = false; btn.textContent = '다시 보내기'; showToast('AI가 답하지 못했어요. ' + errText(e)); }
+      else { const d = await this.ask('feedback'); if(my !== this._rseq) return; this.result(d); }
+    }catch(e){ if(my !== this._rseq) return; this.s.rounds.pop(); btn.disabled = false; btn.textContent = '다시 보내기'; showToast('AI가 답하지 못했어요. ' + errText(e)); }
     finally{ this._sub = false; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
   },
   result(d, opt){
@@ -1775,7 +1781,8 @@ const ExpCoach = {
   /** StartFlow.exps(→ prep_state)에 저장. quiet면 알림 없이 */
   save(quiet){
     const v = this.v; const title = String(v.title || '').trim() || this.autoTitle(); const c = this.cat();
-    const row = { id: v.id || ('e' + Date.now().toString(36)), type: c ? c.n : '활동', text: title.slice(0, 120), star: Object.assign({ cat: v.cat }, v.f), draft: (v.rw ? v.rw.rewrite : this.draft()).slice(0, 1500), strengths: this.strengths().map(s=>s.n), at: new Date().toISOString() };
+    // 2026-12-09 정리 글 1,500자 자르기를 글자 단위로(cutChars) — 이모지 반쪽이 남으면 그 경험을 지울 때까지 연습 준비 저장이 매번 실패했음
+    const row = { id: v.id || ('e' + Date.now().toString(36)), type: c ? c.n : '활동', text: title.slice(0, 120), star: Object.assign({ cat: v.cat }, v.f), draft: cutChars(v.rw ? v.rw.rewrite : this.draft(), 1500), strengths: this.strengths().map(s=>s.n), at: new Date().toISOString() };
     const i = StartFlow.exps.findIndex(x=>x.id === row.id);
     if(i >= 0) StartFlow.exps[i] = row; else StartFlow.exps.push(row);
     if(StartFlow.exps.length > 30) StartFlow.exps = StartFlow.exps.slice(-30);

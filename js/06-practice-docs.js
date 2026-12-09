@@ -456,7 +456,7 @@ if(navigator.mediaDevices && navigator.mediaDevices.addEventListener){
 let setupCam = { stream:null };
 function setCamPill(text, kind){ const el = document.getElementById('setup-cam-pill'); if(el){ el.textContent = text; el.className = 'dev-pill' + (kind ? ' '+kind : ''); } const ms = document.getElementById('setup-ms-device'); if(ms && kind==='err'){ /* 마이크 상태가 우선 */ } }
 async function startCamPreview(){
-  stopCamPreview();
+  stopCamPreview(); const my = startCamPreview._n = (startCamPreview._n || 0) + 1;   // 2026-12-09 켜는 1초 안에 '카메라 사용'을 껐다 켜거나 카메라를 바꾸면 앞에서 연 카메라가 꺼지지 않고 남아(불이 계속 켜짐) — 켤 때마다 번호, 늦게 온 앞 것은 끔
   const box = document.getElementById('setup-cam-preview'), v = document.getElementById('setup-cam-video'), msg = document.getElementById('setup-cam-msg');
   if(!box) return; box.classList.remove('on','off');
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ if(msg) msg.textContent = '이 브라우저는 카메라 미리보기를 지원하지 않아요'; box.classList.add('off'); setCamPill('지원 안 됨','warn'); return; }
@@ -464,7 +464,7 @@ async function startCamPreview(){
   try{
     const stream = await DevicePref.video({ width:{ideal:640}, height:{ideal:360}, facingMode:'user' });
     const chk = document.getElementById('switch-cam');
-    if(!chk || !chk.checked || !document.getElementById('modal-setup').classList.contains('active')){ stream.getTracks().forEach(t=>t.stop()); return; }
+    if(my !== startCamPreview._n || !chk || !chk.checked || !document.getElementById('modal-setup').classList.contains('active')){ stream.getTracks().forEach(t=>t.stop()); return; }
     setupCam.stream = stream; v.srcObject = stream; box.classList.add('on'); setCamPill('연결됨','ok');
     { const tr = stream.getVideoTracks()[0]; const st = tr && tr.getSettings ? tr.getSettings() : {}; refreshDeviceSelects(null, st.deviceId); }
   }catch(err){
@@ -475,7 +475,7 @@ async function startCamPreview(){
     box.classList.add('off'); setCamPill('확인 필요','warn');
   }
 }
-function stopCamPreview(){ if(setupCam.stream){ setupCam.stream.getTracks().forEach(t=>t.stop()); setupCam.stream = null; } const v = document.getElementById('setup-cam-video'); if(v) v.srcObject = null; const box = document.getElementById('setup-cam-preview'); if(box) box.classList.remove('on'); }
+function stopCamPreview(){ startCamPreview._n = (startCamPreview._n || 0) + 1; if(setupCam.stream){ setupCam.stream.getTracks().forEach(t=>t.stop()); setupCam.stream = null; } const v = document.getElementById('setup-cam-video'); if(v) v.srcObject = null; const box = document.getElementById('setup-cam-preview'); if(box) box.classList.remove('on'); }
 function onSetupCamToggle(on){ state.camPref = !!on; { const row = document.getElementById('setup-cam-select-row'); if(row) row.style.display = on ? '' : 'none'; } if(on) startCamPreview(); else { stopCamPreview(); const box = document.getElementById('setup-cam-preview'), msg = document.getElementById('setup-cam-msg'); if(box) box.classList.add('off'); if(msg) msg.textContent = '카메라를 끄고 면접을 진행해요'; setCamPill('꺼짐',''); } updateSetupSummary(); }
 function updateSetupSummary(){
   const el = document.getElementById('setup-summary'); if(!el) return;
@@ -1551,7 +1551,7 @@ const PNotes = {
   map: new Map(), uid: null, loaded: false, timers: {},
   key(q){ return String(q || '').replace(/\s+/g, ' ').trim().slice(0, 300); },
   _lk(){ return 'stenotalk_pnotes_' + (this.uid || 'guest'); },
-  _saveLocal(){ try{ localStorage.setItem(this._lk(), JSON.stringify([...this.map.values()])); }catch(_){} },
+  _saveLocal(){ try{ localStorage.setItem(this._lk(), JSON.stringify([...this.map.values()])); this._lsOk = true; }catch(_){ this._lsOk = false; } },   // 2026-12-09 _lsOk: 이 기기에 쓰였는지 (저장 공간이 가득 차면 false)
   _ensureUser(){ const u = state.currentUser; if(!u) return false; if(this.uid !== u.id){ this.uid = u.id; this.map = new Map(); this.loaded = false; try{ (JSON.parse(localStorage.getItem(this._lk()) || '[]') || []).forEach(r=>{ if(r && r.q_key) this.map.set(r.q_key, r); }); }catch(_){} } return true; },
   async load(){
     if(!this._ensureUser() || this.loaded) return;
@@ -1630,7 +1630,7 @@ const PNotes = {
     const q = this._editQ; if(!q) return; const k = this.key(q); this.set(q, { my_answer: ta.value });
     const st = document.getElementById('mn-st'), n = document.getElementById('mn-n'); if(st) st.textContent = '저장 중…'; if(n) n.textContent = `${ta.value.length} / 3000`;
     clearTimeout(this.timers[k]);
-    this.timers[k] = setTimeout(async ()=>{ this.timers[k] = null; const ok = await this.push(k); if(st && this._editQ === q) st.textContent = ok ? '저장됨' : '이 기기에 저장됨'; }, 900);
+    this.timers[k] = setTimeout(async ()=>{ this.timers[k] = null; const ok = await this.push(k); if(st && this._editQ === q) st.textContent = ok ? '저장됨' : this._lsOk === false ? '저장하지 못했어요 — 연결을 확인해 주세요' : '이 기기에 저장됨'; }, 900);   // 2026-12-09 서버·이 기기 둘 다 못 썼는데 '이 기기에 저장됨'이라 하던 것
   },
   paintItem(it){
     const r = this.get(it.dataset.q), on = !!(r && r.starred);
@@ -2036,7 +2036,7 @@ const MyProf = {
       ${row('job', '희망 직무', job)}
       <p class="hx-fine">여기서 바꾼 값은 면접 준비 화면과 면접 D-day에도 그대로 쓰여요.</p>`;
     const f = box.querySelector('.mp-pf-ed input, .mp-pf-ed select'); if(f) try{ f.focus({ preventScroll:true }); }catch(_){}
-    box.querySelectorAll('.mp-pf-ed input').forEach(i=>i.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); MyProf.save(this.edit); } if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); MyProf.open(''); } }));
+    box.querySelectorAll('.mp-pf-ed input').forEach(i=>i.addEventListener('keydown', e=>{ if(e.isComposing || e.keyCode === 229) return; if(e.key === 'Enter'){ e.preventDefault(); MyProf.save(this.edit); } if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); MyProf.open(''); } }));   // 2026-12-09 한글을 조합하는 중의 Enter(맥 크롬은 한 번 더 옴)는 거름
     if(this.edit === 'org') this.bindOrg();
   },
   form(k, pr, org, job){ const esc = escapeHtml;
@@ -2275,7 +2275,8 @@ async function deleteSavedResume(){
 const DocQ = {
   clean(raw){
     // 2026-12-02 표에서 붙여 넣은 "지원 동기<탭>저는 …"은 탭이 띄어쓰기로 바뀌기 전에 "지원 동기: 저는 …"으로 (항목 머리말로 알아보게)
-    let t = String(raw || '').replace(/\r/g, '').replace(/^([^\t\n]{2,20}?)[ \t]*\t+(?=[가-힣A-Za-z"'“‘])/gm, (m, a)=> /(동기|역량|경험|포부|과정|장단점|계획|목표|강점|약점|이유|성격|가치관|활동|비전|각오)$/.test(a.trim()) ? a.trim() + ': ' : m).replace(/[ 　\t]+/g, ' ');
+    // 2026-12-09 PDF에서 섞여 오는 NUL 글자도 지움 — 그대로 두면 서류 저장을 DB가 거절함
+    let t = String(raw || '').replace(/[\r\u0000]/g, '').replace(/^([^\t\n]{2,20}?)[ \t]*\t+(?=[가-힣A-Za-z"'“‘])/gm, (m, a)=> /(동기|역량|경험|포부|과정|장단점|계획|목표|강점|약점|이유|성격|가치관|활동|비전|각오)$/.test(a.trim()) ? a.trim() + ': ' : m).replace(/[ 　\t]+/g, ' ');
     t = t.split('\n').map(line=>{
       let s = line.replace(/ {2,}/g, ' ').trim();
       // 한 글자씩 띄워 쓴 제목 (자 기 소 개 서 / 이 력 서)
@@ -2651,12 +2652,12 @@ const DocQ = {
         q = this._fit([`이력서에 ${x.when} ${item} 경력을 적으셨는데요, 그 일에서 맡으신 역할을 말씀해 주세요.`, `이력서에 적으신 ${item} 경력에서, 가장 많이 하신 업무를 말씀해 주세요.`, `이력서를 보니 ${x.when} ${item} 일을 하셨는데요, 그때 가장 어려웠던 일을 어떻게 해결하셨는지 말씀해 주세요.`]);
         // 2026-10-21h: 괄호 안 내용의 뜻(분량·계약 형태·업무 설명)에 맞춰 묻기 ("그만큼의 일을 하면서"처럼 어색한 말 없애기)
         if(x.paren){
-          const pq = J("'" + x.paren.slice(0, 40) + "'", '이라고/라고');
+          const pq = J("'" + cutChars(x.paren, 40) + "'", '이라고/라고');   // 2026-12-09 cutChars: 이모지 반쪽이 질문 글에 남으면 면접 기록 저장을 DB가 거절함
           if(/\d+\s*(건|시간|쪽|페이지|매|분량|개|편|회의)/.test(x.paren) && !/주\s*\d+\s*회/.test(x.paren)) follow.push(`이력서에 ${pq} 적으셨는데요, 그 정도 분량을 맡으시면서 정확성을 어떻게 지키셨는지 말씀해 주세요.`);
           else if(/(기간제|계약직|임기제|인턴|아르바이트|파트|비상근|위촉|프리랜서|주\s*\d+\s*회)/.test(x.paren)) follow.push(`이력서에 ${pq} 적으셨는데요, 그 기간에 맡으신 일 가운데 가장 책임이 컸던 일을 말씀해 주세요.`);
           else follow.push(`이력서에 ${pq} 적으셨는데요, 그 일에서 본인이 직접 맡은 부분이 어디까지였는지 말씀해 주세요.`);
         }
-        if(x.extra.length) follow.push(`같은 기간에 '${x.extra[0].replace(/\s*\([^)]*\)\s*/g,' ').trim().slice(0, 40)}'도 하셨다고 적으셨는데요, 그 일이 앞의 일과 어떻게 달랐는지 말씀해 주세요.`);
+        if(x.extra.length) follow.push(`같은 기간에 '${cutChars(x.extra[0].replace(/\s*\([^)]*\)\s*/g,' ').trim(), 40)}'도 하셨다고 적으셨는데요, 그 일이 앞의 일과 어떻게 달랐는지 말씀해 주세요.`);
         follow.push('그 일에서 가장 기억에 남는 상황을 하나 말씀해 주세요.');
       }
       return { q: q.replace(/\s{2,}/g, ' '), ref:null, custom:true, doc:'cv', section: x.kind, src: x.raw, kind: x.kind, score: x.score, quoteCore: x.main, follow: follow.filter(Boolean).slice(0, 2),

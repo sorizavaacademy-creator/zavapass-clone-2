@@ -671,6 +671,7 @@ const School = {
   async addNotice(){
     const t = this.G('schl-nt-t').value.trim(), b = this.G('schl-nt-b').value.trim(), e = this.G('schl-nt-e').value;
     if(!t) return showToast('공지 제목을 적어 주세요');
+    if(e && e < TaskCalc.ymd()) return showToast('끝나는 날이 오늘보다 앞이에요. 날짜를 다시 골라 주세요.', 'warn');   // 2026-12-09 지난 날짜로 올리면 '학생 화면에 바로 보여요' 알림과 달리 곧바로 '기간 끝'이 되던 것
     if(this._ntBusy) return; const bt = document.querySelector('[data-ntadd]');   // 2026-12-08 저장하는 동안 버튼을 막음 — 두 번 누르면 공지가 학생 화면에 두 번 뜨던 것
     this._ntBusy = true; if(bt) bt.disabled = true;
     let error; try{ ({ error } = await sb.from('notices').insert({ title: t, body: b, ends_at: e ? new Date(e + 'T23:59:59+09:00').toISOString() : null, active: true })); }catch(e2){ error = e2; } finally { this._ntBusy = false; if(bt) bt.disabled = false; }
@@ -1165,7 +1166,8 @@ const StartFlow = {
       body.querySelectorAll('[data-prev]').forEach(b=>b.onclick = ()=>this.back()); body.querySelectorAll('[data-pga]').forEach(b=>b.onclick = ()=>this.pageAct(b.dataset.pga));
       if(s.page === 'docs'){ try{ DocBox.mount(); }catch(e){ console.warn('[서류 칸]', e); } }
       if(s.page === 'ib'){ try{ Inbody.renderMy(); }catch(e){ console.warn('[인바디]', e); } }
-      { const et = document.getElementById('pg-exp-text'); if(et){ et.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); this.pageAct('save'); } }); setTimeout(()=>et.focus(), 30); } }
+      // 2026-12-09 한글을 조합하는 중의 Enter(맥 크롬은 조합을 마치는 Enter가 한 번 더 옴)는 거름 — 경험이 두 번 저장되거나 기관이 고르다 만 글자로 골라지던 것
+      { const et = document.getElementById('pg-exp-text'); if(et){ et.addEventListener('keydown', e=>{ if(e.isComposing || e.keyCode === 229) return; if(e.key === 'Enter'){ e.preventDefault(); this.pageAct('save'); } }); setTimeout(()=>et.focus(), 30); } }
       return; }
     if(s.hub){ s.fromHub = true; document.getElementById('fl-steps').innerHTML = ''; try{ PrepRoom.stop(); }catch(_){} this.devLeave();
       body.innerHTML = this.vHub(); if(prevStep !== this._shown){ const sc = document.getElementById('fl-scroll'); if(sc) sc.scrollTop = 0; }
@@ -1211,7 +1213,7 @@ const StartFlow = {
     if(add) add.onclick = ()=>{ const t = document.getElementById('fl-exp-text'), ty = document.getElementById('fl-exp-type'); const v = String(t.value || '').trim();
       if(!v){ t.focus(); const h = document.getElementById('fl-need'); if(h) h.textContent = '경험 내용을 적어 주세요'; return; }
       const id = 'e' + Date.now().toString(36); this.exps.push({ id, type: ty.value, text: v.slice(0, 120) }); s.use.push(id); try{ PrepSync.save(); }catch(_){} this.render(); setTimeout(()=>{ const n = document.getElementById('fl-exp-text'); if(n) n.focus(); }, 0); };
-    const et = document.getElementById('fl-exp-text'); if(et) et.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); add && add.click(); } });
+    const et = document.getElementById('fl-exp-text'); if(et) et.addEventListener('keydown', e=>{ if(e.isComposing || e.keyCode === 229) return; if(e.key === 'Enter'){ e.preventDefault(); add && add.click(); } });
     const bind = (id, obj, key, re)=>{ const el = document.getElementById(id); if(!el) return; el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', ()=>{ obj[key] = el.value; if(re) this.render(); const h = document.getElementById('fl-need'); if(h) h.textContent = ''; }); };
     bind('fl-dept', s.major, 'dept'); bind('fl-grade', s.major, 'grade');
     { const box = document.getElementById('fl-ibm');   // 2026-11-26a 리포트 전공·학년과 다르면 안내 (입력할 때마다 다시 확인)
@@ -1294,7 +1296,7 @@ const StartFlow = {
         ul.innerHTML = hits.length ? hits.map((r,i)=>`<li role="option" id="fl-co-op-${i}" data-i="${i}" aria-selected="false"><b>${escapeHtml(r.name)}</b><span>${escapeHtml(r.category)}${r.verify_status === '미확인' ? ' · 인재상 미확인' : ''}</span></li>`).join('')
           : `<li class="empty" role="option" aria-disabled="true">목록에 없어요. 이대로 두면 직무 일반 질문으로 연습해요.</li>`;
         ul.hidden = false; inp.setAttribute('aria-expanded','true'); act = -1; }, 150); });
-    inp.addEventListener('keydown', e=>{ if(ul.hidden || !hits.length) return;
+    inp.addEventListener('keydown', e=>{ if(e.isComposing || e.keyCode === 229) return; if(ul.hidden || !hits.length) return;   // 2026-12-09 한글을 조합하는 중의 Enter(맥 크롬은 조합을 마치는 Enter가 한 번 더 옴)는 거름 — 경험이 두 번 저장되거나 기관이 고르다 만 글자로 골라지던 것
       if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); act = (act + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; ul.querySelectorAll('li').forEach((li,i)=>li.setAttribute('aria-selected', String(i === act))); inp.setAttribute('aria-activedescendant', 'fl-co-op-' + act); }
       else if(e.key === 'Enter'){ e.preventDefault(); pick(hits[Math.max(0, act)]); } else if(e.key === 'Escape') close(); });
     ul.addEventListener('mousedown', e=>{ const li = e.target.closest('[data-i]'); if(li){ e.preventDefault(); pick(hits[+li.dataset.i]); } });
@@ -1766,8 +1768,8 @@ const SchoolGrowth = {
       sbAllIn(()=>sb.from('interview_records').select('id,nonverbal').order('id'), 'id', ids) ]);
   },
   async loadNow(ids){
-    let a, r; try{ [a, r] = await this.fetchAx(ids); }catch(e){ this.err = String((e && e.message) || e || '알 수 없는 오류'); return false; }
-    if(!a || (a.error && !(a.data && a.data.length))){ this.err = String((a && a.error && (a.error.message || a.error)) || '알 수 없는 오류'); return false; }
+    let a, r; try{ [a, r] = await this.fetchAx(ids); }catch(e){ this.err = errText(e) || '알 수 없는 오류'; return false; }   // 2026-12-09 교직원 화면에 영어 오류 원문이 괄호 안에 그대로 나오던 것 → 우리말(errText, 관리자에게는 원문을 덧붙임)
+    if(!a || (a.error && !(a.data && a.data.length))){ this.err = (a && a.error) ? errText(a.error) : '알 수 없는 오류'; return false; }
     if(a.partial || !r || r.error || r.partial) this.partial = true;   // 일부만 받음: 받은 만큼 쓰고 알림. 표정·시선만 못 받아도 같음
     Object.assign(this.ax, this.recAx(a.data || [], (r && r.data) || [], ids));
     return true;
@@ -1777,7 +1779,7 @@ const SchoolGrowth = {
     if(this.err) return false;
     const need = [...new Set(ids)].filter(id=>!(id in this.ax) && !this._fly.has(id)); if(!need.length) return false;
     need.forEach(id=>this._fly.add(id));
-    const run = ()=>this.loadNow(need).catch(e=>{ this.err = String((e && e.message) || e); }).then(()=>{ need.forEach(id=>this._fly.delete(id)); });
+    const run = ()=>this.loadNow(need).catch(e=>{ this.err = errText(e); }).then(()=>{ need.forEach(id=>this._fly.delete(id)); });
     this._p = this._p.then(run, run);
     this._p.then(()=>{ try{ if(then) then(); }catch(e){ console.warn('[역량 성장]', e); } });
     return true;
