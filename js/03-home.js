@@ -1426,7 +1426,7 @@ const DocBox = {
   async setShare(on){
     if(!state.currentUser) return;
     const now = new Date().toISOString();
-    const { error } = await sb.from('user_resumes').upsert({ user_id: state.currentUser.id, share_staff: !!on, share_staff_at: on ? now : null, updated_at: now }, { onConflict: 'user_id' });
+    const { error } = await sb.from('user_resumes').upsert({ user_id: state.currentUser.id, share_staff: !!on, share_staff_at: on ? now : null }, { onConflict: 'user_id' });   // 2026-12-09 updated_at은 자기소개서 '저장한 날'이라 열람 동의만 바꿀 때는 건드리지 않음
     if(error){ showToast('동의를 저장하지 못했어요. ' + friendlyErr(error), 'warn'); const a = document.getElementById('fl-doc-share'), b = document.getElementById('mp-share'); if(a) a.checked = !!this.share; if(b) b.checked = !!this.share; return; }
     this.share = !!on;
     const a = document.getElementById('fl-doc-share'), b = document.getElementById('mp-share'); if(a) a.checked = this.share; if(b) b.checked = this.share;

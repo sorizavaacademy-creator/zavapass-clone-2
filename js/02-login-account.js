@@ -398,6 +398,17 @@ function userScopeReset(nextUid){
   try{ HomeTabs.close(); HomeSimple.toggle(false, true); }catch(_){}
   try{ Debate.stopTimer(); Debate.s = null; const db = document.getElementById('d3-debate'); if(db){ db.hidden = true; const b = db.querySelector('#dbt-b'); if(b) b.innerHTML = ''; } document.documentElement.classList.remove('dbm-open'); }catch(_){}
   try{ StudyHost._oTk = (StudyHost._oTk || 0) + 1; if(StudyHost.call) StudyHost.call.close(); StudyHost.call = null; const ov = document.getElementById('sv-ov'); if(ov){ ov.querySelectorAll('video').forEach(v=>{ try{ const s = v.srcObject; if(s && s.getTracks) s.getTracks().forEach(t=>t.stop()); v.srcObject = null; }catch(_){} }); ov.remove(); } document.documentElement.classList.remove('sv-open'); }catch(_){}
+  // 2026-12-09 여덟째 훑어보기 · 공용 PC: 앞 학생의 홈 D-day·내 질문 모음·목표 기관이 다음 학생 홈에 그려지고 '오늘의 질문'도 앞 학생 기관에서 뽑히던 것(그대로 D-day 고치기를 누르면 앞 학생 값이 새 계정에 저장) → 비움
+  try{ PracticeKit.bm = null; PracticeKit.plan = undefined; PracticeKit._pack = null; PracticeKit.rwCache = new Map(); if(typeof DailyQ !== 'undefined'){ DailyQ.q = null; DailyQ.rows = []; DailyQ.org = ''; DailyQ.tid = ''; } }catch(_){}
+  // 2026-12-09 기간 끝난 화면 '새 분야 승인 요청': 앞 학생이 고른 합격 캡처·메모·분야가 남아 다음 학생이 보내면 앞 학생 캡처가 새 계정으로 올라가던 것 · 보내지 않은 '의견 보내기' 글·최근 오류도 다음 사람 이름으로 → 비움
+  try{ Rejoin.file = null; Rejoin.showForm = false; Rejoin._up = null; Rejoin.last = null; Approval.file = null; Approval.showForm = false; Approval.last = null;
+    ['pd-rj-field', 'pd-rj-memo', 'pd-rj-date', 'pd-rj-file', 'pd-ap-field', 'pd-ap-memo', 'fb-text'].forEach(id=>{ const e = document.getElementById(id); if(e) e.value = ''; });
+    const pv = document.getElementById('pd-rj-prev'); if(pv){ try{ if(pv._u) URL.revokeObjectURL(pv._u); }catch(_){} pv._u = null; pv.hidden = true; pv.innerHTML = ''; }
+    const n1 = document.getElementById('pd-rj-file-name'), n2 = document.getElementById('pd-rj-fn'); if(n1) n1.textContent = '파일 고르기'; if(n2) n2.textContent = '아직 고르지 않았어요'; }catch(_){}
+  try{ Feedback.lastError = null; }catch(_){}
+  // 2026-12-09 기간 만료로 저절로 로그아웃·'다시 로그인'처럼 메뉴를 거치지 않은 로그아웃: 마이페이지·지난 기록·자기소개 코치 같은 창이 로그인 화면 위에 열린 채 남아 앞 사람 정보가 보이고, 코치는 듣기·타이머가 계속 돌던 것 → 로그아웃 때 닫음 (다른 기기 접속 안내·가입·약관 창은 그대로)
+  if(!nextUid){ try{ closeCoach(); }catch(_){} try{ const zc = document.getElementById('modal-zc'); if(zc && zc._zcDone) zc._zcDone(false); }catch(_){}
+    try{ document.querySelectorAll('.modal-overlay.active').forEach(m=>{ if(!/^modal-(kicked|signup|policy|privacy)$/.test(m.id)) m.classList.remove('active'); }); }catch(_){} }
 }
 async function handleLogout(opt){   // 2026-12-07 opt.quiet: 뒤에서 따로 안내를 띄우는 곳(로그인 끊김·기간 만료)은 '로그아웃했어요'를 띄우지 않음 — 알림이 두 개 겹치던 것
   // 2026-12-07 opt.gone: 로그인이 이미 끊긴 뒤('다시 로그인')에는 서버에 쓰지 않음 — 준비 저장·로그아웃 기록·접속 꺼짐이 401로 3건씩 서버 기록에 남던 것. 준비 내용은 이 기기에 남아 다음 로그인 때 합쳐짐(PrepSync.pull)

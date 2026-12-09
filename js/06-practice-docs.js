@@ -2168,7 +2168,7 @@ async function readCvPdf(file, statusEl){
 async function saveCvText(fileName, text){
   if(!state.currentUser) return false;
   const now = new Date().toISOString();
-  const { error } = await sb.from('user_resumes').upsert({ user_id: state.currentUser.id, cv_file_name: fileName, cv_text: (text||'').slice(0, 20000), cv_updated_at: now, updated_at: now });
+  const { error } = await sb.from('user_resumes').upsert({ user_id: state.currentUser.id, cv_file_name: fileName, cv_text: (text||'').slice(0, 20000), cv_updated_at: now });   // 2026-12-09 updated_at은 자기소개서 '저장한 날'로 보이는 칸이라 이력서만 올릴 때는 건드리지 않음 (예전엔 자기소개서 날짜가 이력서 올린 날로 바뀜)
   if(error){ console.warn('[이력서 저장 실패] ' + error.message + ' — supabase/sql/step12_cv_text.sql을 확인해 주세요.'); return false; }
   state.cvUpdatedAt = now;
   return true;

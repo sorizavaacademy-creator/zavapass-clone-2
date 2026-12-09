@@ -871,5 +871,43 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     ok(saved.join() === '0', '고친 문항 저장은 뒤에서 그대로 함');
     const r2 = fnSrc('  async retry(){'); ok(r2.includes('if(state.startTime !== st0) break;'), '그사이 새 면접을 시작했으면 앞 면접 저장을 멈춤');
   }
+  console.log('[69] 여덟째 훑어보기 · 공용 PC: 홈 D-day·질문 모음, 승인 요청 캡처, 의견 글, 열린 창 (userScopeReset)');
+  { const mk = () => { const els = {}; const el = id => els[id] || (els[id] = { id, value: '앞 사람 값', textContent: '앞', hidden: false, innerHTML: '<img>', _u: null, classList: { _on: true, contains() { return this._on; }, remove() { this._on = false; }, add() { this._on = true; } } });
+      const log = [];
+      const c = vm.createContext({ state: {}, URL: { revokeObjectURL: u => log.push('revoke:' + u) }, log,
+        document: { getElementById: el, documentElement: { classList: { remove() {} } }, querySelectorAll: s => s === '.modal-overlay.active' ? ['modal-mypage', 'modal-record', 'modal-kicked', 'modal-signup'].map(el).filter(m => m.classList._on) : [] },
+        PracticeKit: { close() {}, bm: [{ question: '앞 학생 질문' }], plan: { company_name: '앞 학생 기관' }, _pack: {}, rwCache: new Map([[1, 2]]) },
+        DailyQ: { q: { q: '앞 기관 질문' }, rows: [1], org: '앞 기관', tid: 'G1' },
+        Rejoin: { file: { name: '합격.png' }, showForm: true, _up: { path: 'a' }, last: { id: 1 } }, Approval: { file: {}, showForm: true, last: {} }, Feedback: { lastError: { message: '앞 오류' } },
+        closeCoach: () => log.push('coach') });
+      vm.runInContext(fnSrc('function userScopeReset(nextUid){') + '\nthis.f = userScopeReset;', c); return { c, el, log }; };
+    let { c, el, log } = mk(); el('pd-rj-prev')._u = 'blob:cap'; c.f('b');
+    ok(c.PracticeKit.bm === null && c.PracticeKit.plan === undefined && c.PracticeKit._pack === null && !c.PracticeKit.rwCache.size && c.DailyQ.q === null && c.DailyQ.org === '', '앞 학생 D-day·질문 모음·오늘의 질문을 비움 (예전엔 다음 학생 홈에 그려짐)');
+    ok(c.Rejoin.file === null && c.Rejoin._up === null && !c.Rejoin.showForm && c.Approval.file === null && el('pd-rj-memo').value === '' && el('pd-rj-field').value === '' && el('pd-rj-file').value === '' && el('pd-rj-prev').innerHTML === '' && log.includes('revoke:blob:cap'), '승인 요청 캡처·메모·분야를 비움 (예전엔 다음 학생이 보내면 앞 학생 캡처가 새 계정으로)');
+    ok(el('fb-text').value === '' && c.Feedback.lastError === null, '보내지 않은 의견 글·최근 오류를 비움');
+    ok(el('modal-mypage').classList._on && !log.includes('coach'), '로그인할 때(다음 계정)는 창을 건드리지 않음');
+    ({ c, el, log } = mk()); ['modal-mypage', 'modal-record', 'modal-kicked', 'modal-signup'].forEach(el); c.f(null);
+    ok(!el('modal-mypage').classList._on && !el('modal-record').classList._on && log.includes('coach'), '로그아웃 때 마이페이지·기록 창·코치를 닫음 (예전엔 로그인 화면 위에 남음)');
+    ok(el('modal-kicked').classList._on && el('modal-signup').classList._on, '다른 기기 접속 안내·가입 창은 그대로');
+  }
+  console.log('[70] 확인 창(zConfirm): 밖에서 닫혀도 Esc 듣기가 남지 않음');
+  { const L2 = []; const mkBtn = () => ({ onclick: null, focus() {} }); let ov = null;
+    const c = vm.createContext({ Promise, setTimeout: () => 0, escapeHtml: s => String(s),
+      document: { getElementById: () => ov, body: { appendChild(o) { ov = o; } }, addEventListener: (t, f) => L2.push(f), removeEventListener: (t, f) => { const i = L2.indexOf(f); if (i >= 0) L2.splice(i, 1); },
+        createElement: () => { const btns = { yes: mkBtn(), no: mkBtn(), alt: null }; return { classList: { _on: false, add() { this._on = true; }, remove() { this._on = false; }, contains() { return this._on; } }, setAttribute() {}, set innerHTML(v) {}, querySelector: s => btns[(s.match(/"(\w+)"/) || [])[1]] }; } } });
+    vm.runInContext(fnSrc('function zConfirm(o){') + '\nthis.z = zConfirm;', c);
+    const p1 = c.z({ title: 'a' }); ov.classList.remove('active');   // 다른 기기 접속처럼 밖에서 닫힘
+    let stopped = 0; L2.slice().forEach(f => f({ key: 'Escape', stopPropagation() { stopped++; } })); const v1 = await p1;
+    ok(v1 === false && stopped === 0 && L2.length === 0, '닫힌 창은 Esc를 먹지 않고(다른 창이 닫힘) 듣기를 뗌 (예전엔 첫 Esc가 사라짐)');
+    const p2 = c.z({ title: 'b' }); const p3 = c.z({ title: 'c' }); const v2 = await p2;
+    ok(v2 === false && L2.length === 1 && ov.classList._on, '다시 열면 앞 것을 끝내고 새 창만 열림');
+    L2.slice().forEach(f => f({ key: 'Escape', stopPropagation() {} })); ok((await p3) === false && L2.length === 0, '열린 창의 Esc는 예전처럼 닫음');
+  }
+  console.log('[71] 이력서 올리기·교직원 열람 동의는 자기소개서 저장한 날(updated_at)을 바꾸지 않음');
+  { const cv = L.find(l => l.includes("from('user_resumes').upsert({ user_id: state.currentUser.id, cv_file_name"));
+    const sh = L.find(l => l.includes("from('user_resumes').upsert({ user_id: state.currentUser.id, share_staff"));
+    ok(cv && !/[ ,]updated_at:/.test(cv.split('//')[0]) && sh && !/[ ,]updated_at:/.test(sh.split('//')[0]), '두 곳 모두 updated_at 없음 (예전엔 자기소개서 날짜가 이력서 올린 날로 바뀜)');
+    ok(APP.includes("resume_text: (text || '').slice(0, 20000),\n    updated_at: new Date().toISOString(),"), '자기소개서를 올릴 때는 예전처럼 날짜를 씀');
+  }
   done();
 })().catch(e => { console.error(e); process.exit(1); });

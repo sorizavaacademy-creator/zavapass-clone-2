@@ -133,8 +133,12 @@ function zConfirm(o){
     let ov = document.getElementById('modal-zc');
     if(!ov){ ov = document.createElement('div'); ov.className = 'modal-overlay zc-ov'; ov.id = 'modal-zc'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'zc-t'); document.body.appendChild(ov); }
     ov.innerHTML = `<div class="modal-box zc-box"><div class="modal-head"><h2 id="zc-t">${escapeHtml(o.title || '계속할까요?')}</h2>${o.desc ? `<p>${escapeHtml(o.desc)}</p>` : ''}</div><div class="modal-foot">${o.alt ? `<button type="button" class="btn btn-outline" data-zc="alt">${escapeHtml(o.alt)}</button>` : ''}<button type="button" class="btn btn-outline" data-zc="no">${escapeHtml(o.cancel || '취소')}</button><button type="button" class="btn btn-solid${o.danger ? ' zc-danger' : ''}" data-zc="yes">${escapeHtml(o.ok || '확인')}</button></div></div>`;
-    const done = v=>{ ov.classList.remove('active'); document.removeEventListener('keydown', key, true); res(v); };
-    const key = e=>{ if(e.key === 'Escape'){ e.stopPropagation(); done(false); } };
+    // 2026-12-09 창이 밖에서 닫히면(다른 기기 접속·로그아웃) Esc 듣기가 남아 다음 Esc 한 번을 먹던 것 → 다시 열 때 앞 것을 끝내고, 닫혀 있으면 Esc를 넘김
+    try{ if(ov._zcDone) ov._zcDone(false); }catch(_){}
+    let fin = false;
+    const done = v=>{ if(fin) return; fin = true; if(ov._zcDone === done){ ov._zcDone = null; ov.classList.remove('active'); } document.removeEventListener('keydown', key, true); res(v); };
+    const key = e=>{ if(!ov.classList.contains('active')){ done(false); return; } if(e.key === 'Escape'){ e.stopPropagation(); done(false); } };
+    ov._zcDone = done;
     ov.onclick = e=>{ if(e.target === ov) done(false); };
     ov.querySelector('[data-zc="yes"]').onclick = ()=>done(true);
     ov.querySelector('[data-zc="no"]').onclick = ()=>done(false);
