@@ -29,7 +29,9 @@ if(typeof window.supabase === 'undefined'){   // 2026-10-22v 부품을 세 곳 �
     d.innerHTML = '<div><b>화면에 필요한 파일을 받지 못했어요.</b><br>인터넷 연결을 확인한 뒤 새로고침해 주세요. 회사·학교 와이파이라면 휴대폰 데이터로 바꿔 보세요.<br><br><button type="button" onclick="location.reload()" style="padding:10px 20px;border-radius:10px;border:0;background:#2F6FE0;color:#fff;font-size:15px">새로고침</button></div>';
     (document.body || document.documentElement).appendChild(d); }catch(_){}
 }
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+/** 2026-12-09 반쯤 끊긴 와이파이에서 요청이 끝나지도 실패하지도 않으면 '로그인 중…'·'저장 중'·'불러오는 중…'에 계속 갇히던 것 → DB·로그인 요청은 30초, 그 밖(서버 함수·파일)은 150초가 지나면 끊고 '응답이 늦어요'로 알림 (부르는 쪽이 따로 끊는 신호를 주면 그것도 같이 들음. AbortError로 끊어야 supabase-js가 읽기를 30초씩 세 번 더 다시 하지 않음) */
+const zvFetch = (input, init)=>{ init = init || {}; const url = String((input && input.url) || input || ''), ms = /\/(rest|auth)\/v1\//.test(url) ? 30000 : 150000; if(typeof AbortController === 'undefined') return fetch(input, init); const ac = new AbortController(), up = init.signal, stop = why=>{ try{ ac.abort(why); }catch(_){ try{ ac.abort(); }catch(__){} } }; if(up){ if(up.aborted) stop(up.reason); else up.addEventListener('abort', ()=>stop(up.reason), { once:true }); } const t = setTimeout(()=>{ let e; try{ e = new DOMException('요청 시간 초과(timeout)', 'AbortError'); }catch(_){ e = new Error('요청 시간 초과(timeout)'); } stop(e); }, ms); return fetch(input, Object.assign({}, init, { signal: ac.signal })).finally(()=>clearTimeout(t)); };
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: zvFetch } });
 /* ---------------- 2026-11-17 외부 AI로 보내기 전 학번·이름 가리기 (AiMask) ----------------
  * AI 서버 함수로 보내는 글(답변·서류·질문)에서 본인 이름·학번·전화·이메일·주민번호를 표시([이름]·[학번]…)로 바꿔 보내고,
  * 돌아온 결과에서는 다시 원래 글자로 되돌려 화면에 보여 줌. 서버가 DB에서 직접 읽는 서류(note-check)는 서버에서 가림. */

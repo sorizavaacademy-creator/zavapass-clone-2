@@ -441,3 +441,18 @@ const HomeTasks = {
     el.querySelectorAll('[data-hzt]').forEach(b=>b.onclick = ()=>{ try{ StartFlow.pickFromHome(b.dataset.hzt, b.dataset.hztco ? { id: b.dataset.hztco, name: b.dataset.hztcn || '' } : null); }catch(e){ console.warn('[학교 과제]', e); } });   // 2026-12-08 기관을 정한 과제는 그 기관을 골라 둔 채로
   },
 };
+/* 2026-12-09 밤새 켜 둔 학생 홈에서 날짜가 바뀌어도 다시 그리지 않아 어제 마감된 과제가 '오늘 마감'으로, 오늘의 질문이 어제 것으로 남던 것:
+   화면으로 돌아왔을 때(창 전환·탭 전환) 날짜가 바뀌었고 홈을 보고 있으면(열린 창·면접 없음) 홈을 다시 그림 */
+const HomeDay = {
+  last: '',
+  mark(){ try{ this.last = PracticeKit.today(); }catch(_){} },
+  check(){ try{
+    if(!this.last || !state.currentUser || state.currentUser.isAdmin) return;
+    const t = PracticeKit.today(); if(t === this.last) return;
+    const scr = document.querySelector('.screen.active'), home = document.getElementById('d3-home');
+    if(!scr || scr.id !== 'screen-dashboard' || !home || home.hidden || document.querySelector('.modal-overlay.active') || interviewInProgress()) return;
+    this.last = t; renderDashboard();
+  }catch(e){ console.warn('[날짜 바뀜 홈 다시 그리기]', e && e.message); } },
+};
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible') HomeDay.check(); });
+window.addEventListener('focus', ()=>HomeDay.check());

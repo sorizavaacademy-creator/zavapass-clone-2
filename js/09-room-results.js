@@ -398,7 +398,7 @@ async function saveInterviewRecord(durationLabel){
     const waits = [0, 2000, 5000, 10000];                  // 실패하면 2초·5초·10초 뒤 자동으로 다시 (2026-10-12)
     for(let i=0;i<waits.length;i++){
       if(waits[i]){ setSaveBanner('saving', `인터넷이 불안정해서 다시 저장하고 있어요… (${i}/${waits.length-1})`); await new Promise(r=>setTimeout(r, waits[i])); }
-      try{ await savePayloadOnce(p, i>0 || !!p.recordId); lastErr = null; break; }
+      try{ await saveLocked(p, i>0 || !!p.recordId); lastErr = null; break; }
       catch(e){ lastErr = e; if(p.recordId) state.savedRecordId = p.recordId; console.warn('[기록 저장 실패 '+(i+1)+'회]', e.message||e); if(saveErrPermanent(e)) break; }
     }
     if(!lastErr){
@@ -409,10 +409,12 @@ async function saveInterviewRecord(durationLabel){
       return;
     }
     // 그래도 안 되면 이 기기에 보관 → 인터넷이 돌아오거나 다음에 로그인하면 자동 저장
-    const kept = !saveErrPermanent(lastErr) && PendingSave.add(p);
+    const lost = saveErrPermanent(lastErr) && await saveSessionLost();   // 2026-12-09 다른 창에서 로그아웃(또는 다른 계정으로 로그인)해 권한 오류가 난 것은 다시 로그인하면 저장되므로 보관
+    const kept = (!saveErrPermanent(lastErr) || lost) && PendingSave.add(p);
     if(kept){
       try{ InterviewDraft.clear(); }catch(_){}           // 결과는 보관함에 있으니 "이어서 하기" 안내와 겹치지 않게
-      setSaveBanner('err', '인터넷이 불안정해서 아직 저장하지 못했어요. 이 기기에 보관해 두었다가 연결되면 자동으로 저장해요. 바로 하려면 "다시 저장"을 눌러 주세요.');
+      if(lost) setSaveBanner('err', '로그인이 끊겨 아직 저장하지 못했어요. 이 기기에 보관해 두었다가 이 계정으로 다시 로그인하면 자동으로 저장해요.');
+      else setSaveBanner('err', '인터넷이 불안정해서 아직 저장하지 못했어요. 이 기기에 보관해 두었다가 연결되면 자동으로 저장해요. 바로 하려면 "다시 저장"을 눌러 주세요.');
     }else{
       setSaveBanner('err', '면접 기록을 저장하지 못했어요. ' + friendlyErr(lastErr.sbErr || lastErr) + ' 결과는 화면에 그대로 있으니 "다시 저장"을 눌러 주세요.');
     }
@@ -422,6 +424,10 @@ async function saveInterviewRecord(durationLabel){
     setSaveBanner('err', '면접 기록을 저장하지 못했어요. ' + friendlyErr(e) + ' 결과는 화면에 그대로 있으니 "다시 저장"을 눌러 주세요.');
   }finally{ state.saveInFlight = false; }
 }
+/** 2026-12-09 이 창의 로그인이 끊겼는지: 같은 브라우저 다른 창에서 로그아웃했거나 다른 계정으로 로그인하면 이 창 요청이 권한 오류(42501)로 거절됨 — 그건 '다시 해도 안 되는 오류'가 아님 */
+async function saveSessionLost(){ try{ const uid = state.currentUser && state.currentUser.id; const r = await sb.auth.getSession(), s = r && r.data && r.data.session; return !!uid && !(s && s.user && s.user.id === uid); }catch(_){ return false; } }
+/** 2026-12-09 같은 기기 두 창이 같은 보관 기록을 동시에 올리면 한 기록에 답변이 두 번 들어갈 수 있던 것 → 기록 하나는 한 번에 한 창만 (잠금을 못 쓰면 예전처럼 바로) */
+function saveLocked(p, isRetry){ try{ if(p && p.pid && navigator.locks && navigator.locks.request) return navigator.locks.request('zp-save-' + p.pid, ()=>savePayloadOnce(p, isRetry)); }catch(_){} return savePayloadOnce(p, isRetry); }
 /** 권한·형식 문제처럼 다시 해도 안 되는 오류 (인터넷 문제가 아님) */
 function saveErrPermanent(e){
   const er = (e && e.sbErr) || e || {};
@@ -513,7 +519,7 @@ async function savePayloadOnce(p, isRetry){
     let { data, error } = await insertRecordRow(p.recId ? Object.assign({ id: p.recId }, p.rec) : p.rec);
     if(error && error.code === '23505' && p.recId){
       const c = await sb.from('interview_records').select('id').eq('id', p.recId).maybeSingle();
-      if(!c.error && c.data){ data = c.data; error = null; console.info('[면접 기록] 이미 저장돼 있어 다시 만들지 않음', p.recId); }
+      if(!c.error && c.data){ data = c.data; error = null; isRetry = true; console.info('[면접 기록] 이미 저장돼 있어 다시 만들지 않음', p.recId); }   // 2026-12-09 이미 있던 기록이면 답변도 들어갔는지 먼저 셈(isRetry)
     }
     if(error || !data) throw fail(error, 'record');
     p.recordId = data.id;
@@ -543,6 +549,8 @@ const PendingSave = {
     if(this.running || !state.currentUser || state.demoResult) return;
     if(typeof navigator !== 'undefined' && navigator.onLine === false) return;
     const uid = state.currentUser.id; const arr = this.list(uid); if(!arr.length) return;
+    if(await saveSessionLost()) return;   // 2026-12-09 로그인이 끊긴 창에서는 올리지 않음 (예전: 권한 오류로 보관본을 지워 버렸음) — 다시 로그인하면 올림
+    if(this.running || !state.currentUser || state.currentUser.id !== uid) return;
     this.running = true; let ok = 0;
     try{
       for(const p of arr){
@@ -550,12 +558,13 @@ const PendingSave = {
         const isCurrent = !!(state.savePayload && state.savePayload.pid === p.pid);
         if(isCurrent && state.saveInFlight) continue;
         try{
-          await savePayloadOnce(p, true);
+          if(!this.list(uid).some(x=>x.pid === p.pid)) continue;   // 2026-12-09 다른 창이 그사이 올려 보관함에서 뺀 것
+          await saveLocked(p, true);
           ok++; this.remove(p.pid, uid);
           if(isCurrent){ state.savedRecordId = p.recordId; state.saveDone = true; setSaveBanner('ok', '면접 기록을 저장했어요. "나의 기록"에서 언제든 다시 볼 수 있어요.'); }
         }catch(e){
           p.tries = (p.tries||0) + 1;
-          if(saveErrPermanent(e) || p.tries >= 20){ this.remove(p.pid, uid); try{ Feedback.auto('기록 저장', '보관함 저장 포기: ' + (e.message||e), { tries: p.tries }); }catch(_){} }
+          if((saveErrPermanent(e) && !(await saveSessionLost())) || p.tries >= 20){ this.remove(p.pid, uid); try{ Feedback.auto('기록 저장', '보관함 저장 포기: ' + (e.message||e), { tries: p.tries }); }catch(_){} }
           else this.add(p);   // 기록 행 번호(recordId)가 생겼으면 함께 보관
         }
       }
@@ -1283,7 +1292,7 @@ const ResultView = {
   key(i){ try{ const o = PracticeKit.resultItem(i); return o ? PracticeKit.reg(o) : ''; }catch(_){ return ''; } },
   txt(id){ const e = document.getElementById(id); return e ? String(e.textContent || '').trim() : ''; },
   rec(){ try{ return (typeof Imv !== 'undefined' && Imv.rec && Imv.rec.startTime === state.startTime) ? Imv.rec : null; }catch(_){ return null; } },
-  hasSelfCam(){ try{ const n = state.currentQ || 0; for(let i = 0; i < n; i++) if(SelfCam.has && SelfCam.has(i)) return true; }catch(_){} return false; },
+  hasSelfCam(){ if(state.histView) return false; try{ const n = state.currentQ || 0; for(let i = 0; i < n; i++) if(SelfCam.has && SelfCam.has(i)) return true; }catch(_){} return false; },   // 2026-12-09 지난 기록을 볼 때 방금 면접의 녹화 영상·표정 값이 섞이던 것 → 지난 기록이면 이번 면접 영상(SelfCam)을 쓰지 않음 (dvMedia·dvItems도)
   /** 접어 둔 자세한 결과를 펼치고 그 칸으로 */
   goAll(id){ this.show('sum'); const d = document.getElementById('rv-all'); if(d) d.open = true;
     setTimeout(()=>{ let el = id ? document.getElementById(id) : d; if(el && el.hidden) el = d;
@@ -1348,6 +1357,7 @@ const ResultView = {
     state.answerFace = ans.map((a, i)=>{ const it = nv.find(x=>x.i === (a.question_index != null ? a.question_index : i)); return it && (it.facePct || 0) >= 20 ? Object.assign({ frames: 9 }, it) : null; });   // 얼굴이 거의 안 잡힌 답변은 '측정 안 됨'
     state.nonverbal = nvScore(rec.nonverbal) != null ? rec.nonverbal : null;   // 2026-11-19 얼굴이 안 잡힌 기록은 '측정 안 됨'. '전달 방식'의 표정·시선 줄이 마지막으로 본 면접 값이 아니라 이 기록 값을 쓰게
     state.currentQ = ans.length; state.questionCount = ans.length; state.startTime = new Date(rec.created_at).getTime(); state.flowCtx = null;
+    state.recoQuestions = [];   // 2026-12-09 지난 기록 메뉴 '다음 추천 연습'이 방금 면접의 추천 질문으로 열리던 것 → 지난 기록에는 추천 질문이 없음(같은 메뉴는 '다시 연습'으로)
     state.lastAverageScore = rec.score || 0; state.savedRecordId = rec.id; state.saveDone = true; state.savePayload = null; state.pendingGrades = [];
     const d = new Date(rec.created_at), title = rec.company_name ? `${rec.company_name} 맞춤 면접 결과` : rec.purpose === 'major' || rec.purpose === 'review' ? `${recKindName(rec)} 면접 결과` : `${rec.field_name || '모의면접'} 결과`;
     const set = (k, v)=>{ const e = document.getElementById(k); if(e) e.textContent = v; };
@@ -1623,7 +1633,7 @@ const ResultView = {
     if(r && r.url){ const marks = r.marks || [], qs = state.interviewQuestions || [], used = new Set(); let at = null;
       qs.forEach((q, k)=>{ const m = marks.findIndex((x, j)=>!used.has(j) && x.q === q.q); if(m >= 0){ used.add(m); if(k === i) at = marks[m].t; } });
       return { url: r.url, kind: r.kind === 'audio' ? 'audio' : 'video', at, whole: true }; }
-    try{ if(SelfCam.has && SelfCam.has(i)) return { url: SelfCam.clips[i].url, kind: 'video', at: 0, whole: false }; }catch(_){}
+    try{ if(!state.histView && SelfCam.has && SelfCam.has(i)) return { url: SelfCam.clips[i].url, kind: 'video', at: 0, whole: false }; }catch(_){}
     return null; },
   dvWhy(){ if(state.demoResult) return '시연용 샘플 결과라 녹화 영상이 없어요.';
     if(state.histView) return '녹화 영상은 면접한 그 기기 안에서만 보관하고 서버에 올리지 않아서, 지난 면접은 다시 볼 수 없어요.';
@@ -1631,7 +1641,7 @@ const ResultView = {
     if(typeof window.MediaRecorder === 'undefined') return '이 브라우저는 녹화를 지원하지 않아 영상이 없어요. 크롬이나 엣지에서는 녹화돼요.';
     if(state.camPref === false || state.camOn === false) return '카메라를 끄고 면접해서 영상이 없어요. 마이크까지 쓸 수 없어 소리 녹음도 남지 않았어요.';
     return '카메라·마이크를 쓸 수 없었거나 녹화가 시작되지 않아 영상이 없어요.'; },
-  dvItems(i){ const d = (state.answerDelivery || [])[i], f = (state.answerFace || [])[i] || ((typeof SelfCam !== 'undefined' && SelfCam.face) ? SelfCam.face(i) : null);
+  dvItems(i){ const d = (state.answerDelivery || [])[i], f = (state.answerFace || [])[i] || ((!state.histView && typeof SelfCam !== 'undefined' && SelfCam.face) ? SelfCam.face(i) : null);
     const m = !!(d && d.measured), fm = !!(f && f.frames >= 3);
     const fx = k=>{ try{ return (FaceCoach.tips(f).fix || []).find(t=>k.test(t)) || ''; }catch(_){ return ''; } };
     return [

@@ -838,7 +838,7 @@ const DailyQ = {
         if(L.length >= 5){ pool = L.map(r=>({ q: r.question, qtype: r.qtype })); this.org = p.company_name || ''; this.tid = p.company_id; } }catch(_){}
     }
     if(!pool){ pool = this.POOL.map(q=>({ q })); this.org = ''; this.tid = ''; }
-    this.q = pool[this.hash(key) % pool.length];
+    this.q = pool[this.hash(key) % pool.length]; this.qDay = this.day();
     return this.q;
   },
   async load(){
@@ -863,7 +863,7 @@ const DailyQ = {
       : `<span class="dq-tag">오늘의 질문</span><span class="dq-q">${esc(this.q.q)}</span><span class="dq-go">1분 답하기 ›</span>${n ? `<span class="dq-st">🔥 ${n}일 연속</span>` : ''}`;
   },
   async open(){
-    if(!this.q) await this.pick();
+    if(!this.q || this.qDay !== this.day()) await this.pick();   // 2026-12-09 밤새 켜 둔 창에서 어제 질문을 오늘 날짜로 저장하던 것 → 날짜가 바뀌었으면 오늘 질문으로
     PracticeKit.openRetry({ q: this.q.q, fresh: true, daily: true, title: `오늘의 질문${this.org ? ' · ' + this.org : ''}`, companyName: this.org || undefined, qbType: this.q.qtype || undefined });
   },
   async done(score){

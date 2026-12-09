@@ -159,7 +159,7 @@ function slowSb() {
   console.log('[7] 학교 관리: 처음 읽는 중에 메뉴를 눌러도 다시 읽지 않음 · 늦게 끝난 앞 읽기·다른 계정 읽기는 쓰지 않음');
   { const st = { currentUser: { id: 'staff1' } }; let loads = [];
     const warns = []; const c = vm.createContext({ console: { warn: (...a) => warns.push(a.join(' ')) }, Promise, state: st });
-    vm.runInContext(`this.S = { d:null, view:'', closeStudent(){}, paintNav(){}, render(){ this.rendered = (this.rendered || 0) + 1; }, load(){ const d = this._mk(); return d.p; },\n${line(l => l.includes('  show(sub){ this.view = sub;'))}
+    vm.runInContext(`this.S = { STALE: 15 * 60000, d:null, view:'', closeStudent(){}, paintNav(){}, render(){ this.rendered = (this.rendered || 0) + 1; }, load(){ const d = this._mk(); return d.p; },\n${line(l => l.includes('  show(sub){ if(this.d && !this._ldP'))}
 };`, c);
     c.S._mk = () => { const d = deferred(); loads.push(d); return d; };
     c.S.show('overview'); c.S.show('students'); c.S.show('records'); await tick();

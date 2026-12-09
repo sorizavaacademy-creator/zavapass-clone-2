@@ -378,7 +378,7 @@ async function endInterviewForKick(){
 function userScopeReset(nextUid){
   if(nextUid && userScopeReset._uid === nextUid) return;   // 같은 학생이 다시 들어오면 그대로
   userScopeReset._uid = nextUid || null;
-  try{ clearTimeout(PrepSync._t); PrepSync._t = 0; PrepSync._p = null; PrepSync.loaded = false; PrepSync.profile = {}; PrepSync.ok = false; PrepSync._dirty = false; }catch(_){}   // 2026-12-09 ok·_dirty도 계정마다
+  try{ clearTimeout(PrepSync._t); PrepSync._t = 0; PrepSync._p = null; PrepSync.loaded = false; PrepSync.profile = {}; PrepSync.ok = false; PrepSync._dirty = false; PrepSync.base = null; }catch(_){}   // 2026-12-09 ok·_dirty도 계정마다
   try{ StartFlow.s = null; StartFlow.exps = []; }catch(_){}
   try{ Inbody.d = null; Inbody.peers = null; Inbody.loaded = false; Inbody._p = null; }catch(_){}
   try{ DocBox._loaded = false; DocBox.share = null; DocBox.busy = ''; DocBox.msg = null; }catch(_){}   // 2026-12-08 같은 창에서 다른 학생이 들어오면 앞 학생의 '교직원과 서류 함께 보기' 동의가 보이고, 저장된 서류도 다시 읽지 않아 '아직 없어요'로 보이던 것 (공용 PC)
@@ -1561,39 +1561,53 @@ const UsageReview = {
    지금: supabase-js가 끊김을 알리면(SIGNED_OUT) 1.5초 뒤 확인 — 직접 로그아웃(handleLogout 등)은 그사이 currentUser를 비우므로 알리지 않음
    면접 중에는 띠를 띄우지 않고(면접은 그대로, 기록은 PendingSave가 기기에 보관) 면접이 끝나면 띄움. 로그인·세션 복원 코드는 건드리지 않음 */
 const AuthWatch = {
-  lost:false, _sub:null, _iv:null, WAIT:1500,
+  lost:false, other:false, _sub:null, _iv:null, WAIT:1500,
   init(){ if(this._sub) return;
     try{ const r = sb.auth.onAuthStateChange((ev, ses)=>{   // 이 안에서 sb를 기다리면 멈출 수 있어(supabase 안내) 뒤로 미룸
       if(ev === 'SIGNED_OUT') setTimeout(()=>this.onSignedOut(), this.WAIT);
-      else if(ev === 'SIGNED_IN' && this.lost && ses && ses.user && state.currentUser && ses.user.id === state.currentUser.id) this.reset();   // 다른 창에서 같은 계정으로 다시 로그인
+      else if(ev === 'SIGNED_IN' && this.lost && !this.other && ses && ses.user && state.currentUser && ses.user.id === state.currentUser.id) this.reset();   // 다른 창에서 같은 계정으로 다시 로그인
+      else if(ses && ses.user && state.currentUser && ses.user.id !== state.currentUser.id) setTimeout(()=>this.onOther(), this.WAIT);   // 2026-12-09 같은 브라우저 다른 창에서 다른 계정으로 로그인: 이 창은 앞 사람 화면인데 요청은 새 계정으로 가던 것
     }); this._sub = (r && r.data && r.data.subscription) || true; }catch(e){ console.warn('[로그인 끊김 알림] 켜지 못함', e && e.message); } },
   async onSignedOut(){
     if(!state.currentUser || this.lost) return;
-    try{ const { data } = await sb.auth.getSession(); if(data && data.session) return; }catch(_){}   // 그사이 다시 로그인됨
+    try{ const { data } = await sb.auth.getSession(); if(data && data.session){ if(data.session.user && state.currentUser && data.session.user.id !== state.currentUser.id) this.onOther(); return; } }catch(_){}   // 그사이 다시 로그인됨 (다른 계정이면 onOther)
     if(!state.currentUser || this.lost) return;
     this.lost = true;
     try{ if(Activity.hb){ clearInterval(Activity.hb); Activity.hb = null; } }catch(_){}   // 401만 쌓이는 반복 멈춤
     try{ stopLiveRefresh(); }catch(_){}   // (활동 기록은 남기지 않음 — 로그인이 없어 어차피 401)
     this.tick(); if(!this._iv) this._iv = setInterval(()=>this.tick(), 2000);
   },
+  /** 2026-12-09 이 창 계정과 다른 계정으로 로그인됐는지 다시 확인한 뒤 띠를 띄움 — '다시 로그인'(로그아웃)은 새 계정까지 모든 창에서 로그아웃시키므로, 이때 버튼은 새로고침 */
+  async onOther(){
+    if(!state.currentUser || this.other) return;
+    try{ const { data } = await sb.auth.getSession(), s = data && data.session; if(!s || !s.user || !state.currentUser || s.user.id === state.currentUser.id) return; }catch(_){ return; }
+    this.other = true; this.lost = true;
+    try{ if(Activity.hb){ clearInterval(Activity.hb); Activity.hb = null; } }catch(_){}   // 앞 사람 이름으로 새 계정 접속 표시를 쓰지 않게
+    try{ stopLiveRefresh(); }catch(_){}
+    this.tick(); if(!this._iv) this._iv = setInterval(()=>this.tick(), 2000);
+  },
   /** 면접 중이면 숨겨 두고, 로그아웃(직접·기간 만료 등)으로 currentUser가 비면 정리 */
   tick(){
     if(!this.lost || !state.currentUser){ this.reset(); return; }
     let busy = false; try{ busy = interviewInProgress(); }catch(_){}
-    try{ const b = this.el(); if(b) b.hidden = busy; }catch(e){ console.warn('[로그인 끊김 알림] 띠를 그리지 못함', e && e.message); }
+    try{ const b = this.el(); if(b){ b.hidden = busy; this.words(b); } }catch(e){ console.warn('[로그인 끊김 알림] 띠를 그리지 못함', e && e.message); }
   },
   el(){ let b = document.getElementById('auth-banner'); if(b) return b;
     b = document.createElement('div'); b.id = 'auth-banner'; b.className = 'net-banner'; b.setAttribute('role', 'alert'); b.hidden = true;
     b.innerHTML = '<div class="nb-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>'
       + '<div class="nb-tx"><b>로그인이 끊겼어요</b><p>다른 창에서 로그아웃했거나 로그인 시간이 지났어요. 이대로는 기록이 저장되지 않아요. 다시 로그인하면 이 기기에 보관한 면접 기록도 함께 올라가요.</p></div>'
       + '<button type="button" class="btn" id="ab-go">다시 로그인</button>';
-    document.body.appendChild(b); b.querySelector('#ab-go').onclick = ()=>this.relogin(); return b; },
+    document.body.appendChild(b); b.querySelector('#ab-go').onclick = ()=>this.other ? location.reload() : this.relogin(); return b; },
+  /** 2026-12-09 다른 계정으로 로그인된 경우의 글·버튼 (끊긴 경우는 예전 글 그대로) */
+  words(b){ const k = this.other ? 'other' : 'lost'; if(b.dataset.k === k) return; b.dataset.k = k; const t = b.querySelector('.nb-tx'), g = b.querySelector('#ab-go'); if(!t || !g) return;
+    if(this.other){ t.innerHTML = '<b>다른 계정으로 로그인됐어요</b><p>이 브라우저의 다른 창에서 다른 계정으로 로그인해서, 이 창은 더 이상 이 계정으로 저장할 수 없어요. 새로고침하면 지금 로그인된 계정으로 열려요. 이 창에서 끝낸 면접 기록은 이 기기에 보관했다가 원래 계정으로 다시 로그인하면 올라가요.</p>'; g.textContent = '새로고침'; }
+    else { t.innerHTML = '<b>로그인이 끊겼어요</b><p>다른 창에서 로그아웃했거나 로그인 시간이 지났어요. 이대로는 기록이 저장되지 않아요. 다시 로그인하면 이 기기에 보관한 면접 기록도 함께 올라가요.</p>'; g.textContent = '다시 로그인'; } },
   async relogin(){
     this.reset();
     try{ await handleLogout({ quiet:true, gone:true }); }catch(_){ state.currentUser = null; try{ showScreen('screen-login'); }catch(__){} }
     showToast('다시 로그인해 주세요.', 'info');
   },
-  reset(){ this.lost = false; if(this._iv){ clearInterval(this._iv); this._iv = null; } const b = document.getElementById('auth-banner'); if(b) b.hidden = true; },
+  reset(){ this.lost = false; this.other = false; if(this._iv){ clearInterval(this._iv); this._iv = null; } const b = document.getElementById('auth-banner'); if(b) b.hidden = true; },
 };
 AuthWatch.init();
 /* 2026-12-09 공용 PC에서 브라우저 저장 공간이 가득 차 로그인 정보를 저장하지 못할 때 (handleLogin에서 씀)

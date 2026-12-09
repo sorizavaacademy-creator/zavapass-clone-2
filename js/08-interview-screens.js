@@ -868,6 +868,7 @@ const InterviewDraft = {
       followups: state.dialogFollowups, timedMode: state.timedMode,
       reviewQuestions: (state.selectedField && state.selectedField.id === 'review') ? (state.reviewQuestions || null) : null,
       questions: part.questions || null, doneQ: part.doneQ || 0, setLeftMs: part.setLeftMs, asks,
+      prefs: { typed: !!state.flTyped, cam: state.camPref !== false, rec: state.recPref, imv: state.imvPrefs || null, review: !!state.flReview },   // 2026-12-09 되살리면 카메라 끔·글로 답하기·녹화 끔이 풀리고 복습은 몰입형 대신 예전 화면으로 나오던 것: 준비에서 고른 것도 같이 보관
       flowCtx: state.flowCtx ? JSON.parse(JSON.stringify(state.flowCtx)) : null,   // 2026-12-07 새로고침·브라우저가 꺼진 뒤 '이어서 연습'하면 면접 준비에서 고른 것(면접관·면접 종류·기관)이 없어져 목소리가 자막으로만 나오고 기록의 면접 종류·기관이 비던 것: 같이 보관
     };
     try{ localStorage.setItem(this.key(), JSON.stringify(d)); }catch(_){}
@@ -883,9 +884,10 @@ const InterviewDraft = {
   },
   clear(){ try{ localStorage.removeItem(this.key()); }catch(_){} },
   /** 대시보드에 들어왔을 때 끝나지 않은 면접이 있으면 안내 */
-  offer(){
+  offer(opt){
     if(!state.currentUser || state.currentUser.isAdmin || isPendingUser()) return;
     if(typeof interviewInProgress === 'function' && interviewInProgress()) return;
+    if(!(opt && opt.lockChecked) && IvLock.can()){ const u = state.currentUser.id; IvLock.other().then(b=>{ if(!b && state.currentUser && state.currentUser.id === u) this.offer({ lockChecked:true }); }); return; }   // 2026-12-09 같은 계정 다른 창이 면접 중이면 '중간에 끊겼어요'를 띄우지 않음 (거기서 결과 보기·이어서 연습을 누르면 기록이 하나 더 생기던 것)
     const d = this.load(); if(!d) return;
     const answered = d.asks.filter(a=>String(a.answer||'').trim()).length;
     const total = d.questions ? d.questions.length : null;
@@ -905,6 +907,7 @@ const InterviewDraft = {
     state.dialogPressure = d.pressure || state.dialogPressure; if(d.followups != null) state.dialogFollowups = d.followups;
     state.timedMode = d.timedMode || 'free'; state.realSet = !!d.realSet; state.interviewStyle = 'dialog';
     if(d.reviewQuestions) state.reviewQuestions = d.reviewQuestions;
+    { const p = d.prefs || {}; if(d.prefs){ state.flTyped = !!p.typed; state.camPref = p.cam !== false; state.recPref = p.rec; state.imvPrefs = p.imv || null; } state.flReview = !!(p.review || (d.flowCtx && d.flowCtx.review)); try{ if(StartFlow.camOff()) state.camPref = false; }catch(_){} }   // 2026-12-09 준비에서 고른 것 되살림 (예전 보관본은 복습 여부·이 기기 '카메라 끔'만)
     if('flowCtx' in d){ state.flowCtx = d.flowCtx || null; CompanyData.cur = null; state.companyPackP = null;   // 2026-12-07 면접 준비에서 고른 것 되살림 (예전에 보관한 것은 flowCtx가 없어 예전 그대로)
       const fc = state.flowCtx; if(fc && fc.purpose === 'job' && fc.job && fc.job.companyId){ try{ state.companyPackP = CompanyData.pack(fc.job.companyId).then(p=>{ CompanyData.cur = p; return p; }); }catch(_){} } }   // 기관 맞춤이면 기관 자료도 다시 (저장할 때 기관이 같이 남게)
     return true;
@@ -953,6 +956,7 @@ function startDialogInterview(){
   state.savedRecordId = null; state.saveDone = false; state.lastSaveArgs = null; state.savePayload = null; setSaveBanner(null); state.quietHintShown = false;
   state.dialogRealSet = !!state.realSet && canRealSet(state.selectedField.id);
   Activity.log('interview_start', Object.assign({ field: state.selectedField.name, mode:'dialog' }, state.dialogRealSet ? { set:'real' } : {}));
+  try{ IvLock.hold(); }catch(_){}   // 2026-12-09 면접 중임을 같은 기기 다른 창에 알림
   try{ IvTrace.start(); }catch(_){}
   Activity.setPresence('interview', { field: state.selectedField.name, mode:'dialog', q:0 });
   applyInterviewModeUI();
@@ -2067,3 +2071,15 @@ function updateListeningUI(active){
   const panel = document.getElementById('type-panel'); if(panel) panel.classList.toggle('typing', !!active);
 }
 
+/* 2026-12-09 같은 계정으로 창을 두 개 열고 한 창에서 면접하는 중에 다른 창 홈이 '중간에 끊겼어요'(이어하기 보관본)를 띄우던 것:
+   면접하는 창이 브라우저 잠금(navigator.locks)을 잡고 있고, 다른 창은 그 잠금이 잡혀 있으면 띄우지 않음. 창을 닫으면 잠금은 저절로 풀림. 잠금을 못 쓰는 브라우저는 예전 그대로 */
+const IvLock = {
+  _on:false,
+  can(){ try{ return !!(navigator.locks && navigator.locks.request && navigator.locks.query); }catch(_){ return false; } },
+  name(){ return 'zp-iv-' + ((state.currentUser && state.currentUser.id) || 'anon'); },
+  /** 면접이 끝날 때까지(면접 화면을 떠나면) 잡아 둠 — 시작 직후 15초는 면접관 연결 중이라 그대로 잡음 */
+  hold(){ if(this._on || !this.can() || !state.currentUser) return; this._on = true; const t0 = Date.now();
+    try{ navigator.locks.request(this.name(), ()=>new Promise(res=>{ const tick = ()=>{ let busy = false; try{ busy = Date.now() - t0 < 15000 || interviewInProgress(); }catch(_){} if(busy) setTimeout(tick, 2000); else { this._on = false; res(); } }; setTimeout(tick, 2000); })).catch(()=>{ this._on = false; }); }catch(_){ this._on = false; } },
+  /** 다른 창이 면접 중인지 (이 창이 잡은 것은 빼고) */
+  async other(){ if(this._on || !this.can()) return false; try{ const q = await navigator.locks.query(), n = this.name(); return (q.held || []).some(l=>l.name === n); }catch(_){ return false; } },
+};

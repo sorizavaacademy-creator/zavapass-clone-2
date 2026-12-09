@@ -353,7 +353,9 @@ const School = {
     const af = this.G('afind'); if(af) af.hidden = !this.can('admin');   // 예전 관리 기능 찾기는 관리자만
     const st = document.querySelector('#screen-admin .admin-sidebar-title'); if(st) st.textContent = r === 'admin' ? '관리자 메뉴' : `${SC_ROLE[r]} 메뉴`;
   },
-  show(sub){ this.view = sub; this.closeStudent(); if(sub !== 'roles') this.edit = null; this.paintNav(); if(!this.d){ const uid = (state.currentUser || {}).id; if(!this._ldP || this._ldUid !== uid){ this._ldUid = uid; const p = this._ldP = Promise.resolve().then(()=>this.load()).catch(e=>console.warn('[학교 관리 불러오기]', e)).finally(()=>{ if(this._ldP === p) this._ldP = null; }); } } else this.render(); },   // 2026-12-08 처음 불러오는 중에 메뉴를 누르면 표 8개 전체 읽기가 누른 만큼 겹쳐 돌던 것 — 읽는 중이면 그 결과를 기다림(다 읽으면 마지막 고른 화면을 그림)
+  STALE: 15 * 60000,
+  // 2026-12-09 교직원이 학교 관리를 종일 열어 두면 아침에 읽은 자료로 현황·'과제 0회'·보고서·엑셀이 만들어지던 것 → 읽은 지 15분이 넘었으면 메뉴를 누를 때 다시 읽음 (과제 칸도 d.at이 바뀌면 다시 읽음)
+  show(sub){ if(this.d && !this._ldP && Date.now() - (this.d.at || 0) > this.STALE) this.d = null; this.view = sub; this.closeStudent(); if(sub !== 'roles') this.edit = null; this.paintNav(); if(!this.d){ const uid = (state.currentUser || {}).id; if(!this._ldP || this._ldUid !== uid){ this._ldUid = uid; const p = this._ldP = Promise.resolve().then(()=>this.load()).catch(e=>console.warn('[학교 관리 불러오기]', e)).finally(()=>{ if(this._ldP === p) this._ldP = null; }); } } else this.render(); },   // 2026-12-08 처음 불러오는 중에 메뉴를 누르면 표 8개 전체 읽기가 누른 만큼 겹쳐 돌던 것 — 읽는 중이면 그 결과를 기다림(다 읽으면 마지막 고른 화면을 그림)
   /** 2026-11-12z2 시안 45~51: 교직원·학과 담당은 위 글자 메뉴 하나로 (관리자는 기존 메뉴 그대로) */
   paintNav(){ const on = this.isOn(), adm = this.can('admin'), sc = document.getElementById('screen-admin'), nv = this.G('schl-tnav');
     if(sc){ sc.classList.toggle('schl-lite', on && !adm); sc.classList.toggle('adm-lite', on && adm); } if(!nv) return; nv.hidden = !on; if(!on) return;
@@ -959,7 +961,7 @@ const StartFlow = {
     const f = this.field(state.dashField); const first = !((state.historyRecords || []).length);
     const prev = this.s || {};
     this.s = { step: kind ? 1 : 0, kind: kind || null, mode: mode || null, count:2, people:['hr','lead'], spk:0, diff: first ? '하' : '중', showSet:false, fromKind: !!kind, sub:'', openMy:false,
-      qcount: prev.qcount || (+(((document.querySelector('#chip-count .chip.sel') || {}).dataset || {}).val) || 5), cap: !!prev.cap, pip: !!prev.pip, rec: prev.rec !== false, cam: prev.cam != null ? prev.cam !== false : !this.camOff(), typed:false, expText: prev.expText || '', expId: prev.expId || '',
+      qcount: (prev.review ? prev.qkeep : prev.qcount) || (+(((document.querySelector('#chip-count .chip.sel') || {}).dataset || {}).val) || 5), cap: !!prev.cap, pip: !!prev.pip, rec: prev.rec !== false, cam: prev.cam != null ? prev.cam !== false : !this.camOff(), typed:false, expText: prev.expText || '', expId: prev.expId || '',   // 2026-12-09 복습(1~3문항) 뒤 보통 면접이 그 문항 수로 진행되던 것 → 복습 전 질문 수(qkeep)로 되돌림
       major:{ dept:'', grade:'' }, use: (prev.use || this.exps.map(e=>e.id)),   // 2026-11-26a 전공·학년은 면접을 시작할 때마다 빈칸 (학생이 직접 입력)
       job:{ field:f.id, company:'', companyId:'', role:'', post:'', jobcat:'', jobPicked:false, eng: !!(prev.job && prev.job.eng) } };
     document.getElementById('modal-flow').classList.add('active'); this.render();
@@ -1049,8 +1051,9 @@ const StartFlow = {
     const list = (state.reviewOverride && state.reviewOverride.length ? state.reviewOverride : (state.reviewCandidates || [])).slice(0, 10);
     if(!list.length){ showToast('복습할 질문이 아직 없어요.'); return; }
     const label = state.reviewLabel || '점수가 낮았던 질문', prev = this.s || {};
+    state.reviewOverride = null; state.reviewLabel = null;   // 2026-12-09 준비 화면(s.review)으로 옮겼으니 비움 — 닫은 뒤 홈 '이 질문들로 다시 연습'에 아까 닫은 질문이 나오던 것 (시작할 때 devOpen이 s.review에서 다시 채움)
     this.open(prev.mode || null, prev.kind || 'major'); if(!this.s) return;
-    Object.assign(this.s, { step: 2, review: { list: list.map(x=>Object.assign({}, x)), label }, qcount: list.length, fromKind: true });
+    Object.assign(this.s, { step: 2, review: { list: list.map(x=>Object.assign({}, x)), label }, qcount: list.length, qkeep: this.s.qcount, fromKind: true });
     if(prev.people && prev.people.length){ this.s.people = prev.people.slice(); this.s.count = prev.count || prev.people.length; }
     this.minPeople(); this.render();
   },
@@ -1066,6 +1069,7 @@ const StartFlow = {
     if(!this.s || !this.s.kind){ this.open(); return; }
     if(!state.currentUser){ showToast('먼저 로그인해 주세요.'); return; }
     if(isAccessExpired(state.currentUser)){ showToast('이용 기간이 종료되어 면접 연습을 시작할 수 없어요. 연장은 관리자에게 문의해 주세요.'); return; }
+    if(this.s.review){ this.s.review = null; if(this.s.qkeep) this.s.qcount = this.s.qkeep; }   // 2026-12-09 복습 뒤 결과 '다시 연습'이 지난 복습 질문으로 열리던 것 → 복습 질문은 빼고 (질문 수도 복습 전으로)
     this.s.step = 1; this.s.sub = ''; this.s.typed = false; document.getElementById('modal-flow').classList.add('active'); this.render();
   },
   /** 2026-11-02p 홈 목적 카드: 누른 카드에 '선택됨' 표시를 잠깐 보여 준 뒤 준비 창을 엶 */

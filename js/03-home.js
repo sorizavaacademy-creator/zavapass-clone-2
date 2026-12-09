@@ -322,6 +322,7 @@ function recordFieldScope(){
 }
 async function renderDashboard(){
   const isAdmin = !!(state.currentUser && state.currentUser.isAdmin);
+  try{ HomeDay.mark(); }catch(_){}   // 2026-12-09 홈을 그린 날짜 (날짜가 바뀐 뒤 돌아오면 다시 그림, js/16 끝)
   const allowed = (state.currentUser && state.currentUser.allowed) || [];
   const heroSub = document.getElementById('hero-sub');
   heroSub.textContent = '내 전공과 활동 경험을 바탕으로 연습해보세요.';   // 2026-11-02g 대학 데모 홈 문구
@@ -1095,6 +1096,17 @@ const PrepSync = {
   // 2026-12-09 ok: 서버 것을 실제로 읽었는지. 읽기에 실패했는데도 다 읽은 것으로 두고 저장하면, 이 기기에 있는 것만 서버에 덮어써
   //   다른 기기에서 쓴 경험·메모·학년/학과가 지워지던 것 → 못 읽었으면 저장 전에 다시 읽고, 끝내 못 읽으면 서버에 쓰지 않음(_dirty: 읽으면 그때 저장)
   ok:false, _dirty:false,
+  // 2026-12-09 base: 서버와 마지막으로 맞춘 것(경험 번호·프로필) — 쓰기 직전에 서버 것을 다시 읽어 셋을 견줘 합침(merge3)
+  base:null,
+  setBase(exps, profile){ this.base = { ids: new Set((Array.isArray(exps) ? exps : []).filter(e=>e && e.id).map(e=>e.id)), profile: Object.assign({}, profile || {}) }; },
+  /** 2026-12-09 하루 종일 연 창에서 메모 하나를 쓰면 그사이 다른 기기에서 더한 경험·고친 학년이 사라지던 것: 다른 기기에서 더한 경험은 넣고, 이 창에서 지운 것은 빼고(다른 기기에서 지운 것도 빼고), 프로필 값은 이 창에서 바꾼 것만 이 창 값으로, 연습 메모는 질문마다 합침 */
+  merge3(data){ const b = this.base || { ids: new Set(), profile: {} };
+    const S = Array.isArray(data.experiences) ? data.experiences.filter(e=>e && e.id && e.text) : [], sIds = new Set(S.map(e=>e.id)), L = (StartFlow.exps || []).filter(e=>e && e.id), lIds = new Set(L.map(e=>e.id));
+    StartFlow.exps = L.filter(e=>!(b.ids.has(e.id) && !sIds.has(e.id))).concat(S.filter(e=>!lIds.has(e.id) && !b.ids.has(e.id))).slice(-30);
+    const sp = data.profile || {}, bp = b.profile || {}, lp = this.profile || {}, out = {};
+    new Set(Object.keys(sp).concat(Object.keys(lp))).forEach(k=>{ out[k] = (k in lp && lp[k] !== bp[k]) ? lp[k] : (k in sp ? sp[k] : lp[k]); }); this.profile = out;
+    const pre = this.prefix(); Object.entries(data.prep || {}).forEach(([k, v])=>{ try{ const cur = JSON.parse(localStorage.getItem(pre + k) || '{}'); const m = Object.assign({}, v || {});
+      Object.entries(cur).forEach(([qid, r])=>{ m[qid] = Object.assign({}, m[qid] || {}, r || {}); }); localStorage.setItem(pre + k, JSON.stringify(m)); }catch(_){} }); },
   prefix(){ return `zp_prep_${(state.currentUser && state.currentUser.id) || 'me'}_`; },
   pull(){
     if(this._p) return this._p;
@@ -1116,6 +1128,7 @@ const PrepSync = {
           const mine = {}; Object.entries(this.profile || {}).forEach(([k, v])=>{ if(v !== '' && v != null) mine[k] = v; });
           this.profile = Object.assign({}, data.profile || {}, mine);
         }
+        this.setBase(data && data.experiences, data && data.profile);
         this.ok = true;
         if(this._dirty){ this._dirty = false; this.save(); }   // 2026-12-09 못 읽어 미뤄 둔 저장을 이제 함
       }catch(e){ console.warn('[연습 준비 불러오기 실패 — 이 기기 기록만 씀]', e.message || e); if(this._p === p) this._p = null; }   // 2026-12-09 다음에 다시 읽음
@@ -1135,11 +1148,14 @@ const PrepSync = {
       if(uid !== (state.currentUser && state.currentUser.id)) return { ok:false };
       if(!this.ok){ this._dirty = true; console.warn('[연습 준비 저장 미룸 — 서버 것을 못 읽어 덮어쓰지 않음, 이 기기에는 남아 있음]'); return { ok:false, local:true }; }
     }
+    try{ const { data, error } = await sb.from('prep_state').select('experiences,prep,profile').eq('user_id', uid).maybeSingle(); if(!error && data && uid === (state.currentUser && state.currentUser.id)) this.merge3(data); }catch(_){}   // 2026-12-09 쓰기 직전에 서버 것을 다시 읽어 합침 (못 읽으면 예전처럼 씀)
+    if(uid !== (state.currentUser && state.currentUser.id)) return { ok:false };
     const pre = this.prefix(), prep = {};
     try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(k && k.startsWith(pre)) prep[k.slice(pre.length)] = JSON.parse(localStorage.getItem(k) || '{}'); } }catch(_){}
     const s = StartFlow.s; if(s && s.major){ this.profile = Object.assign({}, this.profile, { grade: s.major.grade || this.profile.grade || '', dept: s.major.dept || this.profile.dept || '' }); }
-    try{ const { error } = await sb.from('prep_state').upsert({ user_id: uid, experiences: StartFlow.exps.slice(0, 30), prep, profile: this.profile, updated_at: new Date().toISOString() });
-      if(error) throw error; return { ok:true }; }
+    const exps = StartFlow.exps.slice(0, 30), prof = Object.assign({}, this.profile);
+    try{ const { error } = await sb.from('prep_state').upsert({ user_id: uid, experiences: exps, prep, profile: prof, updated_at: new Date().toISOString() });
+      if(error) throw error; this.setBase(exps, prof); return { ok:true }; }
     catch(e){ console.warn('[연습 준비 저장 실패 — 이 기기에는 남아 있음]', e.message || e); return { ok:false }; }
   },
 };

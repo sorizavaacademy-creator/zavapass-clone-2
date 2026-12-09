@@ -5,6 +5,7 @@
 //  [3] 서류(자기소개서·이력서)를 읽는 사이 다른 계정으로 바뀌면 앞 사람 서류가 새 계정에 저장되던 것 → 넣지 않음 (DocBox.upload 등 4곳)
 //  [4]~[14] 스스로 훑어본 점검 (docs/sweep-2026-12-09.md 2·3절)
 //  [15]~[18] 두 번째 훑어보기 (같은 문서 6절): 엑셀 수식 글자, 오류 안내(기능 없음·로그인 끊김·서버 함수), 대화 기록 복사 거절, 화면 높이 dvh 대비
+//  [26]~[35] 네 번째 훑어보기 A~K (같은 문서 10절, 사용자 "a~k 다고쳐"): 요청 시간 제한·로그인 끊긴 창 저장·두 창·다른 계정·복습 뒤 설정·지난 기록·이어하기 설정·날짜 바뀜·연습 준비 합치기
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'); const L = APP.split('\n');
@@ -287,7 +288,7 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
   console.log('[19] 연습 준비 자료: 서버 것을 못 읽었으면 덮어쓰지 않고, 늦게 읽히면 합침 (PrepSync)');
   { const mk = () => { const store = {}, ups = [], reads = [];
       const localStorage = { get length() { return Object.keys(store).length; }, key: i => Object.keys(store)[i], getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
-      const sb = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => { const d = deferred(); reads.push(d); return d.p; } }) }), upsert: row => { ups.push(JSON.parse(JSON.stringify(row))); return Promise.resolve({ error: c.upErr || null }); } }) };
+      const sb = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => { if (c.srvNow) return Promise.resolve({ data: JSON.parse(JSON.stringify(c.srvNow)), error: null }); const d = deferred(); reads.push(d); return d.p; } }) }), upsert: row => { ups.push(JSON.parse(JSON.stringify(row))); return Promise.resolve({ error: c.upErr || null }); } }) };
       const c = vm.createContext({ console: { warn() {} }, Date, Object, Array, Set, JSON, Promise, String, localStorage, sb, setTimeout: (f, ms) => setTimeout(f, ms / 100), clearTimeout,
         state: { currentUser: { id: 'u1' } }, StartFlow: { exps: [], s: null } });
       vm.runInContext(obj('PrepSync') + '\nthis.P = PrepSync;', c); return { c, P: c.P, ups, reads }; };
@@ -299,6 +300,7 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
       ok(ups.length === 0 && r.ok === false && r.local === true && P._dirty, '저장할 때 다시 읽어도 못 읽으면 서버에 쓰지 않음 (예전엔 경험 1개로 서버 30개를 덮어씀)');
       ok(P.notSaved(r).includes('서버에 저장하지 않았어요') && P.notSaved({ ok: false }).includes('서버에 저장하지 못했어요'), '알림 글');
       const p3 = P.pull(); reads[2].res({ data: srv, error: null }); await p3; await new Promise(r2 => setTimeout(r2, 40)); await ticks();
+      if (reads[3]) reads[3].res({ data: srv, error: null }); await ticks(); await ticks();   // 2026-12-09 J: 쓰기 직전에 한 번 더 읽음
       ok(c.StartFlow.exps.map(e => e.id).join() === 's1,s2,e1', '다시 읽히면 서버 경험 뒤에 이 기기 것을 붙임');
       ok(ups.length === 1 && ups[0].experiences.map(e => e.id).join() === 's1,s2,e1' && ups[0].profile.dept === '경영학과' && !P._dirty, '미뤄 둔 저장을 그때 함 — 서버 것을 지우지 않음');
     }
@@ -306,7 +308,7 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
       const p1 = P.pull(); c.StartFlow.exps.push({ id: 'e9', text: '기다리는 사이 더한 것' }); reads[0].res({ data: srv, error: null }); await p1;
       ok(c.StartFlow.exps.map(e => e.id).join() === 's1,s2,e9', '늦게 읽혀도 그사이 더한 경험을 버리지 않음 (예전엔 서버 것을 버림)');
       ok(P.profile.grade === '3' && P.profile.dept === '경영학과' && P.profile.org === '국민은행', '읽기 전에 고친 학년은 남기고, 빈 값은 서버 값으로');
-      c.upErr = { message: 'x' }; const r = await P.flush(); ok(r.ok === false && !r.local && ups.length === 1, '서버 쓰기 오류면 { ok:false } (학년·학과 창이 "저장했어요"를 띄우지 않게)');
+      c.srvNow = srv; c.upErr = { message: 'x' }; const r = await P.flush(); ok(r.ok === false && !r.local && ups.length === 1, '서버 쓰기 오류면 { ok:false } (학년·학과 창이 "저장했어요"를 띄우지 않게)');
       c.upErr = null; ok((await P.flush()).ok === true, '잘 쓰면 { ok:true }');
     }
     { const { c, P, reads } = mk(); const p1 = P.pull(); c.state.currentUser = { id: 'u2' }; reads[0].res({ data: srv, error: null }); await p1;
@@ -419,6 +421,146 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     const gp = fnSrc('async function renderGrowthPage(){');
     ok(/const topAll = all\.length \? Math\.max\(\.\.\.all\.map\(h=>h\.score\|\|0\)\) : null;/.test(gp) && gp.includes('`${70-topAll}점 남음`') && gp.includes('`${80-topAll}점 남음`') && !gp.includes('${70-a}점') && !gp.includes('${80-best}점'), "이정표 '첫 70점·첫 80점' 남은 점수: 지금까지 가장 높은 점수 기준");
     ok(gp.includes("d==null?'':(d===0?'변화 없음':"), "평균이 그대로면 '▲ 0점' 대신 '변화 없음'");
+  }
+  console.log('[25] 네 번째 훑어보기: 학교 관리 자료를 종일 그대로 쓰지 않음');
+  { const S = obj('School'); const c = vm.createContext({ Date, Promise, console: { warn() {} }, state: { currentUser: { id: 'st' } } });
+    vm.runInContext(S + '\nthis.S = School;', c); const Sc = c.S; let loads = 0, renders = 0;
+    Sc.closeStudent = () => {}; Sc.paintNav = () => {}; Sc.render = () => { renders++; }; Sc.load = async () => { loads++; Sc.d = { at: Date.now() }; };
+    Sc.d = { at: Date.now() - 5 * 60000 }; Sc.show('overview'); await ticks(); ok(loads === 0 && renders === 1, '읽은 지 5분이면 그대로 그림');
+    Sc.d = { at: Date.now() - 16 * 60000 }; Sc.show('students'); await ticks(); ok(loads === 1 && Sc.d && Date.now() - Sc.d.at < 1000, '15분이 넘었으면 메뉴를 누를 때 다시 읽음 (과제 칸도 d.at이 바뀌어 다시 읽음)');
+  }
+  console.log('[26] K 서버 요청 시간 제한: DB·로그인 30초, 그 밖 150초 (zvFetch)');
+  { const line = L.find(l => l.startsWith('const zvFetch = ')); ok(!!line, 'zvFetch 있음');
+    const timers = [], cleared = [];
+    const mk = (fetchImpl) => { const c = vm.createContext({ AbortController, DOMException, Error, String, Object, fetch: fetchImpl, setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout: id => cleared.push(id) });
+      vm.runInContext(line + '\nthis.z = zvFetch;', c); return c.z; };
+    const hang = (input, init) => new Promise((res, rej) => { init.signal.addEventListener('abort', () => rej(init.signal.reason || new Error('aborted'))); });
+    const z = mk(hang);
+    const p1 = z('https://abc.supabase.co/rest/v1/interview_records?select=*', {}); ok(timers[0].ms === 30000, 'DB 요청은 30초');
+    timers[0].f(); let e1 = null; try { await p1; } catch (e) { e1 = e; } ok(e1 && /timeout/i.test(String(e1.message)) && e1.name === 'AbortError', '30초가 지나면 끝나지 않던 요청을 끊음 (예전엔 영영 기다림) — AbortError라 supabase-js가 다시 하지 않음');
+    z('https://abc.supabase.co/auth/v1/token?grant_type=password', {}); ok(timers[1].ms === 30000, '로그인 요청도 30초');
+    z('https://abc.supabase.co/functions/v1/grade-answer', { method: 'POST' }); ok(timers[2].ms === 150000, '서버 함수·파일은 150초 (AI 채점처럼 오래 걸리는 것)');
+    const ac = new AbortController(); const p4 = z('https://abc.supabase.co/rest/v1/x', { signal: ac.signal }); ac.abort(); let e4 = null; try { await p4; } catch (e) { e4 = e; } ok(!!e4, '부르는 쪽이 준 끊는 신호도 그대로 들음');
+    const z2 = mk(() => Promise.resolve({ ok: true })); const n0 = cleared.length; await z2('https://abc.supabase.co/rest/v1/y', {}); ok(cleared.length === n0 + 1, '끝나면 시간 재기를 멈춤');
+    ok(APP.includes('const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: zvFetch } });'), '연결을 만들 때 씀 (운영 DB 막는 장치 아래 줄)');
+    const fe = vm.createContext({ String, navigator: { onLine: true }, state: { currentUser: { isAdmin: false } } }); vm.runInContext(fnSrc('function friendlyErr(e){') + '\nthis.f = friendlyErr;', fe);
+    ok(/응답이 늦어지고/.test(fe.f(e1)) && /응답이 늦어지고/.test(fe.f({ message: 'TimeoutError: 요청 시간 초과(timeout)' })), "끊기면 '응답이 늦어지고 있어요' 안내");
+  }
+  console.log('[27] A 로그인이 끊긴 창에서 저장: 권한 오류여도 보관, 보관본을 지우지 않음');
+  { const mkSess = (sid) => ({ auth: { getSession: async () => ({ data: { session: sid ? { user: { id: sid } } : null } }) } });
+    const run = async (sid) => { const c = vm.createContext({ sb: mkSess(sid), state: { currentUser: { id: 'u1' } } }); vm.runInContext(fnSrc('async function saveSessionLost(){') + '\nthis.f = saveSessionLost;', c); return c.f(); };
+    ok(await run(null) === true && await run('u2') === true && await run('u1') === false, '로그인 없음·다른 계정이면 끊긴 것, 같은 계정이면 아님');
+    const mkPS = (sid) => { const store = {}, toasts = [];
+      const c = vm.createContext({ console: { warn() {} }, JSON, Array, Promise, sb: mkSess(sid), state: { currentUser: { id: 'u1' } }, navigator: { onLine: true }, showToast: t => toasts.push(t), Feedback: { auto() {} }, setSaveBanner() {}, document: { getElementById: () => null },
+        localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } });
+      vm.runInContext(fnSrc('async function saveSessionLost(){') + '\n' + fnSrc('function saveErrPermanent(e){') + '\nfunction saveLocked(p, r){ return savePayloadOnce(p, r); }\nasync function savePayloadOnce(){ const e = new Error("new row violates row-level security policy"); e.sbErr = { code: "42501", message: e.message }; throw e; }\n' + obj('PendingSave') + '\nthis.P = PendingSave;', c);
+      c.P.add({ pid: 'p1', uid: 'u1', rec: {}, answers: [] }); return c; };
+    { const c = mkPS(null); await c.P.flush(); ok(c.P.list('u1').length === 1, '다른 창에서 로그아웃한 창: 보관본을 올리지도 지우지도 않음 (예전엔 권한 오류로 지움)'); }
+    { const c = mkPS('u1'); await c.P.flush(); ok(c.P.list('u1').length === 0, '로그인이 살아 있는데 권한 오류면 예전처럼 버림 (다시 해도 안 됨)'); }
+    const sv = fnSrc('async function saveInterviewRecord(durationLabel){');
+    ok(sv.includes('const lost = saveErrPermanent(lastErr) && await saveSessionLost();') && sv.includes('const kept = (!saveErrPermanent(lastErr) || lost) && PendingSave.add(p);') && sv.includes("이 계정으로 다시 로그인하면 자동으로 저장해요"), '면접 끝 저장: 로그인이 끊겨 거절되면 기기에 보관하고 그렇게 알림');
+  }
+  console.log('[28] B 같은 기록을 두 창이 동시에 올리지 않음 (navigator.locks)');
+  { const q = {}; const locks = { request: (n, cb) => { const prev = q[n] || Promise.resolve(); const run = prev.then(() => cb()); q[n] = run.catch(() => {}); return run; } };
+    let act = 0, max = 0; const c = vm.createContext({ navigator: { locks }, savePayloadOnce: async () => { act++; max = Math.max(max, act); await ticks(3); act--; return 'r1'; } });
+    vm.runInContext(fnSrc('function saveLocked(p, isRetry){') + '\nthis.f = saveLocked;', c);
+    await Promise.all([c.f({ pid: 'p1' }, true), c.f({ pid: 'p1' }, true)]); ok(max === 1, '같은 기록은 한 번에 한 창만 올림 (예전엔 두 창이 같이 넣어 답변이 두 번)');
+    const c2 = vm.createContext({ navigator: {}, savePayloadOnce: async () => 'r2' }); vm.runInContext(fnSrc('function saveLocked(p, isRetry){') + '\nthis.f = saveLocked;', c2); ok(await c2.f({ pid: 'p2' }) === 'r2', '잠금을 못 쓰는 브라우저는 예전처럼 바로');
+    const fl = APP.slice(APP.indexOf('const PendingSave = {'), APP.indexOf('const PendingSave = {') + 4000); ok(fl.includes('if(!this.list(uid).some(x=>x.pid === p.pid)) continue;') && fl.includes('await saveLocked(p, true);'), '보관함 올리기: 다른 창이 그사이 올린 것은 건너뜀');
+    ok(APP.includes("data = c.data; error = null; isRetry = true;"), '이미 있던 기록이면 답변 수를 먼저 셈 (첫 저장이어도)');
+  }
+  console.log('[29] C 다른 창이 면접 중이면 "중간에 끊겼어요"를 띄우지 않음 (IvLock)');
+  { const held = []; const c = vm.createContext({ state: { currentUser: { id: 'u1' } }, Date, setTimeout, interviewInProgress: () => true,
+      navigator: { locks: { request: (n) => { held.push(n); return new Promise(() => {}); }, query: async () => ({ held: held.map(name => ({ name })) }) } } });
+    vm.runInContext(obj('IvLock') + '\nthis.I = IvLock;', c); const I = c.I;
+    ok(await I.other() === false, '아무도 면접 중이 아니면 띄움');
+    held.push('zp-iv-u1'); ok(await I.other() === true, '같은 계정 다른 창이 면접 중이면 띄우지 않음');
+    held.length = 0; I.hold(); ok(held[0] === 'zp-iv-u1' && I._on && await I.other() === false, '면접하는 창은 잠금을 잡고, 자기 잠금은 다른 창으로 보지 않음');
+    const c2 = vm.createContext({ state: { currentUser: { id: 'u1' } }, navigator: {} }); vm.runInContext(obj('IvLock') + '\nthis.I = IvLock;', c2); ok(c2.I.can() === false && await c2.I.other() === false, '잠금을 못 쓰는 브라우저는 예전 그대로');
+    ok(fnSrc('  offer(opt){').includes('IvLock.other().then(b=>{ if(!b && state.currentUser && state.currentUser.id === u) this.offer({ lockChecked:true }); });') && fnSrc('function startDialogInterview(){').includes('IvLock.hold();'), '홈 안내는 잠금을 확인한 뒤, 면접 시작 때 잠금을 잡음');
+  }
+  console.log('[30] D 다른 계정으로 로그인되면 알림 (AuthWatch)');
+  { let cb = null, sid = 'u2'; const sb = { auth: { onAuthStateChange: f => { cb = f; return { data: { subscription: {} } }; }, getSession: async () => ({ data: { session: sid ? { user: { id: sid } } : null } }) } };
+    const c = vm.createContext({ sb, state: { currentUser: { id: 'u1' } }, setTimeout: (f) => f(), setInterval: () => 1, clearInterval() {}, console: { warn() {} }, Activity: {}, stopLiveRefresh() {}, interviewInProgress: () => false, document: { getElementById: () => null } });
+    vm.runInContext(obj('AuthWatch') + '\nthis.A = AuthWatch;', c); const A = c.A; let ticks0 = 0; A.tick = () => { ticks0++; }; A.init();
+    cb('SIGNED_IN', { user: { id: 'u1' } }); await ticks(); ok(!A.other && !A.lost, '같은 계정 로그인은 그대로');
+    cb('SIGNED_IN', { user: { id: 'u2' } }); await ticks(); ok(A.other && A.lost && ticks0 > 0, '다른 창에서 다른 계정으로 로그인하면 띠를 띄움 (예전엔 앞 사람 화면으로 새 계정에 씀)');
+    A.reset(); sid = 'u1'; cb('TOKEN_REFRESHED', { user: { id: 'u2' } }); await ticks(); ok(!A.other, '다시 확인해 보니 같은 계정이면 띄우지 않음');
+    const mkB = () => { const tx = { innerHTML: '' }, go = { textContent: '' }; return { dataset: {}, tx, go, querySelector: s => (s === '.nb-tx' ? tx : go) }; };
+    A.other = true; const b1 = mkB(); A.words(b1); ok(b1.tx.innerHTML.includes('다른 계정으로 로그인됐어요') && b1.go.textContent === '새로고침', "띠 글: '다른 계정으로 로그인됐어요' · 새로고침");
+    A.other = false; const b2 = mkB(); A.words(b2); ok(b2.tx.innerHTML.includes('로그인이 끊겼어요') && b2.go.textContent === '다시 로그인', '끊긴 경우는 예전 글 그대로');
+    ok(APP.includes("b.querySelector('#ab-go').onclick = ()=>this.other ? location.reload() : this.relogin();"), "다른 계정일 때 버튼은 새로고침 ('다시 로그인'은 새 계정까지 로그아웃시킴)");
+  }
+  console.log('[31] E·F 복습 뒤 질문 수·남은 복습 질문 (StartFlow)');
+  { const store = {}; const el0 = { classList: { add() {}, remove() {}, contains: () => false } };
+    const c = vm.createContext({ console, Object, Array, Set, String, JSON, Promise, state: { currentUser: { id: 'u1', note: '' }, historyRecords: [1] }, isAccessExpired: () => false, FIELDS: [{ id: 'f1' }], showToast() {},
+      document: { getElementById: () => el0, querySelector: () => null }, PrepSync: { loaded: true }, localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } } });
+    vm.runInContext(obj('StartFlow') + '\nthis.S = StartFlow;', c); const S = c.S; S.render = () => {}; S.exps = [];
+    S.open(); S.s.qcount = 10;
+    c.state.reviewOverride = [{ q: '한마디 받은 질문' }]; c.state.reviewLabel = '선생님이 한마디를 남긴 질문'; S.review();
+    ok(S.s.review && S.s.review.list.length === 1 && S.s.qcount === 1 && S.s.qkeep === 10, '복습은 그 질문 수로');
+    ok(c.state.reviewOverride == null && c.state.reviewLabel == null, '복습 질문은 준비 화면으로 옮긴 뒤 비움 (닫은 뒤 홈 버튼에 남지 않게)');
+    S.open(); ok(S.s.qcount === 10 && !S.s.review, '그다음 보통 면접은 복습 전 질문 수(10)로 (예전엔 1문항)');
+    c.state.reviewOverride = [{ q: 'a' }, { q: 'b' }]; S.review(); c.state.reviewOverride = [{ q: 'c' }]; S.review(); ok(S.s.qkeep === 10 && S.s.qcount === 1, '복습을 연달아 해도 복습 전 질문 수를 기억');
+    S.reopen(); ok(!S.s.review && S.s.qcount === 10 && S.s.step === 1, "결과 '다시 연습'은 지난 복습 질문 없이 (질문 수도 되돌림)");
+    ok(fnSrc('  devOpen(){').includes('if(s.review){ state.reviewOverride = s.review.list.map'), '시작할 때는 준비 화면의 복습 질문으로 채움 (그대로)');
+  }
+  console.log('[32] G 지난 기록에 방금 면접 영상·추천 질문이 섞이지 않음 (ResultView)');
+  { const c = vm.createContext({ state: { histView: { id: 'r1' }, currentQ: 2 }, SelfCam: { has: () => true, clips: [{ url: 'blob:now' }, { url: 'blob:now2' }], face: () => ({ frames: 9 }) } });
+    vm.runInContext('const RV = {' + fnSrc('  rec(){') + '\n' + fnSrc('  hasSelfCam(){').replace(/\s*\/\/[^\n]*$/, '') + '\n' + fnSrc('  dvMedia(i){') + '};\nthis.R = RV;', c); const R = c.R;
+    ok(R.hasSelfCam() === false && R.dvMedia(0) === null, '지난 기록이면 이번 면접 녹화 영상을 쓰지 않음');
+    c.state.histView = null; ok(R.hasSelfCam() === true && R.dvMedia(0) && R.dvMedia(0).url === 'blob:now', '방금 면접 결과에서는 그대로 보임');
+    ok(APP.includes("f = (state.answerFace || [])[i] || ((!state.histView && typeof SelfCam !== 'undefined' && SelfCam.face)"), '표정 값도 지난 기록이면 이번 면접 것을 쓰지 않음');
+    const orc = APP.slice(APP.indexOf('  async openRecord(id, fromList){'), APP.indexOf('  histOff(){'));
+    ok(orc.includes('state.recoQuestions = [];'), "지난 기록 메뉴 '다음 추천 연습'에 방금 면접 추천 질문이 나오지 않음");
+  }
+  console.log('[33] H 이어서 연습: 카메라 끔·글로 답하기·녹화 끔·복습을 되살림 (InterviewDraft)');
+  { const store = {}; const st = { currentUser: { id: 'u1' }, interviewMode: 'dialog', startTime: Date.now() - 60000, pausedMs: 0, selectedField: { id: 'f1', name: '분야' }, flTyped: true, camPref: false, recPref: false, imvPrefs: { cap: true, pip: false }, flReview: true, flowCtx: { review: true } };
+    let camOff = false;
+    const c = vm.createContext({ Date, JSON, Object, Math, String, state: st, ScriptDemo: { on: () => false }, FIELDS: [{ id: 'f1', name: '분야' }], REVIEW_FIELD: { id: 'review' }, CompanyData: {}, StartFlow: { camOff: () => camOff },
+      localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } });
+    vm.runInContext(obj('InterviewDraft') + '\nthis.D = InterviewDraft;', c); const D = c.D;
+    D.save({ asks: [{ answer: '답' }], questions: [{ q: '1' }, { q: '2' }], doneQ: 1 });
+    Object.assign(st, { flTyped: false, camPref: undefined, recPref: undefined, imvPrefs: null, flReview: false, flowCtx: null });
+    const d = D.load(); ok(d && d.prefs && d.prefs.typed === true && d.prefs.cam === false, '보관본에 준비에서 고른 것이 들어감');
+    D.applyState(d); ok(st.flTyped === true && st.camPref === false && st.recPref === false && st.imvPrefs.cap === true && st.flReview === true, '되살리면 글로 답하기·카메라 끔·녹화 끔·자막·복습(몰입형) 그대로 (예전엔 카메라가 켜지고 말로 답하기)');
+    const old = JSON.parse(JSON.stringify(d)); delete old.prefs; Object.assign(st, { flTyped: false, camPref: undefined, flReview: false }); camOff = true; D.applyState(old);
+    ok(st.flTyped === false && st.camPref === false && st.flReview === true, "예전 보관본: 복습 여부는 flowCtx로, 이 기기 '카메라 끔' 기억은 지킴");
+  }
+  console.log('[34] I 날짜가 바뀌면 학생 홈을 다시 그림 (HomeDay) · 오늘의 질문');
+  { let day = '2026-12-09', renders = 0, modal = null, busy = false; const home = { hidden: false };
+    const c = vm.createContext({ console: { warn() {} }, state: { currentUser: { id: 'u1' } }, PracticeKit: { today: () => day }, renderDashboard: () => { renders++; }, interviewInProgress: () => busy,
+      document: { querySelector: s => (s === '.screen.active' ? { id: 'screen-dashboard' } : modal), getElementById: () => home, addEventListener() {} }, window: { addEventListener() {} } });
+    vm.runInContext(obj('HomeDay') + '\nthis.H = HomeDay;', c); const H = c.H;
+    H.mark(); H.check(); ok(renders === 0, '날짜가 같으면 다시 그리지 않음');
+    day = '2026-12-10'; modal = {}; H.check(); ok(renders === 0, '창이 열려 있으면 기다림');
+    modal = null; busy = true; H.check(); ok(renders === 0, '면접 중이면 기다림');
+    busy = false; home.hidden = true; H.check(); ok(renders === 0, '홈이 아닌 화면(성장 등)이면 기다림');
+    home.hidden = false; H.check(); ok(renders === 1, '홈을 보고 있으면 다시 그림 (어제 마감 과제가 오늘 마감으로 남던 것)');
+    H.check(); ok(renders === 1, '한 번만');
+    ok(fnSrc('async function renderDashboard(){').includes('HomeDay.mark();'), '홈을 그릴 때 날짜를 적어 둠');
+    const dq = APP.slice(APP.indexOf('const DailyQ = {'), APP.indexOf('const DailyQ = {') + 9000);
+    ok(dq.includes('this.qDay = this.day();') && dq.includes('if(!this.q || this.qDay !== this.day()) await this.pick();'), '오늘의 질문: 날짜가 바뀌었으면 오늘 질문으로 (어제 질문을 오늘 날짜로 저장하던 것)');
+  }
+  console.log('[35] J 연습 준비 자료: 쓰기 직전에 서버 것을 다시 읽어 합침 (PrepSync.merge3)');
+  { const store = {}, ups = []; let srvNow = null;
+    const localStorage = { get length() { return Object.keys(store).length; }, key: i => Object.keys(store)[i], getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+    const sb = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: JSON.parse(JSON.stringify(srvNow)), error: null }) }) }), upsert: row => { ups.push(JSON.parse(JSON.stringify(row))); return Promise.resolve({ error: null }); } }) };
+    const c = vm.createContext({ console: { warn() {} }, Date, Object, Array, Set, JSON, Promise, String, localStorage, sb, setTimeout, clearTimeout, state: { currentUser: { id: 'u1' } }, StartFlow: { exps: [], s: null } });
+    vm.runInContext(obj('PrepSync') + '\nthis.P = PrepSync;', c); const P = c.P;
+    srvNow = { experiences: [{ id: 's1', text: '동아리' }, { id: 's2', text: '봉사' }], prep: { a: { q1: { memo: '메모1' } } }, profile: { grade: '1', dept: '경영학과' } };
+    await P.pull(); ok(P.ok && c.StartFlow.exps.length === 2, '아침에 읽음');
+    // 그사이 다른 기기: 경험 s3 더함 · s1 지움 · 학년 2로 · 질문 q2 메모
+    srvNow = { experiences: [{ id: 's2', text: '봉사' }, { id: 's3', text: '인턴' }], prep: { a: { q1: { memo: '메모1' }, q2: { memo: '다른 기기 메모' } } }, profile: { grade: '2', dept: '경영학과' } };
+    // 이 창: s2 지움 · e1 더함 · 학과 고침 · q1 메모 고침
+    c.StartFlow.exps = c.StartFlow.exps.filter(e => e.id !== 's2').concat([{ id: 'e1', text: '새 경험' }]); P.profile = Object.assign({}, P.profile, { dept: '심리학과' });
+    store['zp_prep_u1_a'] = JSON.stringify({ q1: { memo: '고친 메모' } });
+    const r = await P.flush(); const up = ups[ups.length - 1];
+    ok(r.ok && up.experiences.map(e => e.id).join() === 'e1,s3', '다른 기기에서 더한 경험(s3)은 넣고, 이 창에서 지운 것(s2)·다른 기기에서 지운 것(s1)은 빼고 (예전엔 s1,e1로 덮어 s3이 사라짐)');
+    ok(up.profile.grade === '2' && up.profile.dept === '심리학과', '프로필: 이 창에서 고친 학과는 이 창 값, 안 고친 학년은 다른 기기 값 (예전엔 학년이 1로 되돌아감)');
+    ok(up.prep.a.q1.memo === '고친 메모' && up.prep.a.q2 && up.prep.a.q2.memo === '다른 기기 메모', '연습 메모는 질문마다 합침');
+    srvNow = { experiences: up.experiences, prep: up.prep, profile: up.profile }; c.StartFlow.exps.push({ id: 'e2', text: '또' }); await P.flush(); ok(ups[ups.length - 1].experiences.map(e => e.id).join() === 'e1,s3,e2', '쓴 뒤에는 쓴 것이 새 기준 (방금 더한 것 그대로)');
+    ok(/PrepSync\.base = null;/.test(fnSrc('function userScopeReset(')), '계정이 바뀌면 기준도 비움');
   }
   done();
 })().catch(e => { console.error(e); process.exit(1); });
