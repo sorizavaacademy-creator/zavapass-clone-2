@@ -932,6 +932,7 @@ const RealReview = {
       if(error){ let msg = error.message || ''; try{ const j = await error.context.json(); if(j && j.error === 'limit') msg = '오늘 쓸 수 있는 AI 횟수를 다 썼어요. 내일 다시 해 주세요.'; else if(j && j.message) msg = j.message; }catch(_){} throw new Error(msg || 'AI가 답하지 못했어요'); }
       if(!data || data.error) throw new Error((data && (data.message || data.error)) || 'AI가 답하지 못했어요');
       const up = await sb.from('real_reviews').update({ ai: data, updated_at: new Date().toISOString() }).eq('id', r.id).select().single(); if(!up.error) r = up.data;
+      else showToast('AI 정리는 받았지만 저장하지 못했어요. 잠시 뒤 다시 눌러 주세요. ' + friendlyErr(up.error), 'warn');   // 2026-12-09 저장 실패면 30초 기다린 뒤 아무 결과·안내 없이 끝나던 것
     }catch(e){ showToast('AI가 답하지 못했어요. ' + errText(e), 'warn'); }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     await this.load(); this.view(r.id);
   },
@@ -992,7 +993,7 @@ const Study = {
       <div class="st-tblw"><table class="st-tbl"><thead><tr><th>질문</th><th>내용 / 전달 / 태도</th><th>의견</th></tr></thead><tbody>${Q.map((q, i)=>{ const r = R[i] || {}; return `<tr><td>${esc(q)}</td><td>${Study.sc(r.content)} / ${Study.sc(r.delivery)} / ${Study.sc(r.attitude)}</td><td>${r.note ? esc(r.note) : '의견 없음'}</td></tr>`; }).join('')}</tbody></table></div>
       <div class="st-last"><small>마지막으로 한마디</small><p>${f.comment ? esc(f.comment) : '남긴 말이 없어요.'}</p></div>
       <p class="hx-fine">점수는 친구가 매긴 1~5점이에요. AI 채점과 섞이지 않아요.</p>`);
-    this.foot(`<button type="button" class="btn btn-solid" onclick="PracticeKit.startReview(${JSON.stringify(Q.map(q=>({ q }))).replace(/"/g, '&quot;')})">이 질문들로 다시 연습</button><button type="button" class="btn btn-outline" onclick="Study.home()">초대 목록으로</button>`);
+    this.foot(`<button type="button" class="btn btn-solid" onclick="PracticeKit.startReview(${escapeHtml(JSON.stringify(Q.map(q=>({ q }))))})">이 질문들로 다시 연습</button><button type="button" class="btn btn-outline" onclick="Study.home()">초대 목록으로</button>`);   // 2026-12-09 " 만 바꾸면 질문 글에 &quot; 같은 글자가 있을 때 버튼 코드가 깨질 수 있어 escapeHtml로 통째로
     try{ document.getElementById('pk-modal').scrollTop = 0; }catch(_){}
   },
   /** 2026-12-02 친구 점수는 링크만 있으면 누구나 보낼 수 있으니 1~5 정수만 화면에 (글자·태그는 버림) */
@@ -1484,7 +1485,8 @@ const Debate = {
       if(left <= 0){
         this.stopTimer(); PracticeKit.stopMic();
         const ta = document.getElementById('pk-ans');
-        setTimeout(()=>{ if(ta && ta.value.trim().length >= 15) this.submit(round); else showToast('시간이 끝났어요. 한두 문장이라도 적거나 말한 뒤 보내 주세요.'); }, 900);
+        setTimeout(()=>{ if(my !== this._rseq || this._sub || !ta || !ta.isConnected) return;   // 2026-12-09 그 0.9초 안에 학생이 직접 보냈으면 다시 보내지 않음 — 같은 답이 두 번 가고 AI·기록도 두 번이던 것
+          if(ta.value.trim().length >= 15) this.submit(round); else showToast('시간이 끝났어요. 한두 문장이라도 적거나 말한 뒤 보내 주세요.'); }, 900);
       }
     }, 1000);
   },
@@ -1507,6 +1509,7 @@ const Debate = {
   async submit(round){
     const ta = document.getElementById('pk-ans'), btn = document.getElementById('dbt-next'); if(!ta) return;
     const text = ta.value.trim(); if(text.length < 15) return showToast('조금 더 말해 주세요 (15자 이상)');
+    if(this._sub) return; this._sub = true;   // 2026-12-09 보내는 중이면 다시 보내지 않음 (시간 끝 자동 보내기와 겹치던 것)
     this.stopTimer(); PracticeKit.stopMic(); btn.disabled = true; btn.textContent = round === 1 ? '듣고 있어요…' : '피드백을 만드는 중…';
     this.s.rounds.push({ role: 'me', text });
     try{
@@ -1517,7 +1520,8 @@ const Debate = {
         this.speak(2);
       }
       else { const d = await this.ask('feedback'); this.result(d); }
-    }catch(e){ this.s.rounds.pop(); btn.disabled = false; btn.textContent = '다시 보내기'; showToast('AI가 답하지 못했어요. ' + errText(e)); }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
+    }catch(e){ this.s.rounds.pop(); btn.disabled = false; btn.textContent = '다시 보내기'; showToast('AI가 답하지 못했어요. ' + errText(e)); }
+    finally{ this._sub = false; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
   },
   result(d, opt){
     const s = this.s, pt = s.kind === 'pt', old = opt && opt.old;
@@ -1535,7 +1539,7 @@ const Debate = {
     this.foot(`${this.closeBtn()}<button type="button" class="pk-btn" onclick="Debate.pickView()">다른 주제</button>${s.topic.id ? `<button type="button" class="pk-btn pri" onclick="Debate.prep('${s.topic.id}')">같은 주제 다시</button>` : ''}`);
     if(old) return;
     sb.from('debate_practice').insert({ talent_id: s.topic.tid || null, org: s.topic.org, kind: s.kind, topic: s.topic.q.slice(0, 300), rounds: s.rounds, feedback: d, score: d.score })
-      .then(r=>{ if(r.error) console.warn('[토론 기록 저장 실패]', r.error.message); else { this.loadLast(); this.renderHist(); } });
+      .then(r=>{ if(r.error){ console.warn('[토론 기록 저장 실패]', r.error.message); showToast('피드백은 볼 수 있지만 지난 연습에 저장하지 못했어요. ' + friendlyErr(r.error), 'warn'); } else { this.loadLast(); this.renderHist(); } });   // 2026-12-09 저장 실패를 알리지 않던 것
     void me;
   },
 };
@@ -1834,7 +1838,7 @@ const QBankAdmin = {
       </section>
       <div id="qb-run">${this.runHtml()}</div>
       ${(this.rows || []).length ? `<section class="qb-card"><h3>올린 기록</h3><div class="qb-scroll"><table class="qb-table"><thead><tr><th>판</th><th>파일</th><th>올린 때</th><th>상태</th><th class="r">질문</th><th class="r">기업</th></tr></thead><tbody>
-        ${this.rows.map(r=>`<tr class="${r.status}"><td>${r.ver}판</td><td>${escapeHtml(r.file_name || '')}</td><td>${formatDateFull(r.created_at)}</td><td><span class="qb-st ${r.status}">${this.STATUS[r.status] || r.status}</span></td><td class="r">${this.fmt(r.counts && r.counts['질문'])}</td><td class="r">${this.fmt(r.counts && r.counts['기업'])}</td></tr>`).join('')}
+        ${this.rows.map(r=>`<tr class="${escapeHtml(r.status)}"><td>${r.ver}판</td><td>${escapeHtml(r.file_name || '')}</td><td>${formatDateFull(r.created_at)}</td><td><span class="qb-st ${r.status}">${this.STATUS[r.status] || escapeHtml(r.status)}</span></td><td class="r">${this.fmt(r.counts && r.counts['질문'])}</td><td class="r">${this.fmt(r.counts && r.counts['기업'])}</td></tr>`).join('')}
         </tbody></table></div></section>` : ''}`;
   },
   /** 진행 막대 또는 방금 올린 판의 검사 결과 */

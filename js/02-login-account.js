@@ -1075,11 +1075,14 @@ const Rejoin = {
       const f = await Approval.shrink(this.file);
       if(f.size > 6*1024*1024) throw new Error('too_big');
       const ext = (f.name.match(/\.(\w+)$/) || [,'jpg'])[1].toLowerCase();
-      const path = `${state.currentUser.id}/${Date.now()}.${ext}`;
-      const up = await sb.storage.from('approval-proof').upload(path, f, { contentType: f.type || undefined, upsert:false });
-      if(up.error) throw up.error;
+      // 2026-12-09 요청 저장이 실패한 뒤 다시 누르면 같은 캡처를 새 이름으로 또 올려, 학생이 지울 수 없고 관리자 화면에도 안 보이는 캡처(개인정보)가 쌓이던 것 → 같은 파일이면 앞서 올린 것을 씀
+      const same = !!(this._up && this._up.file === this.file && this._up.uid === state.currentUser.id);
+      const path = same ? this._up.path : `${state.currentUser.id}/${Date.now()}.${ext}`;
+      if(!same){ const up = await sb.storage.from('approval-proof').upload(path, f, { contentType: f.type || undefined, upsert:false });
+        if(up.error) throw up.error; this._up = { file: this.file, path, uid: state.currentUser.id }; }
       const { error } = await sb.from('approval_requests').insert({ user_id: state.currentUser.id, field_id: field, org: rrFieldName(field), memo: memo || null, proof_path: path, interview_date: date });
       if(error) throw error;
+      this._up = null;
       try{ Activity.log('approval_request', { field, rejoin:true }); }catch(_){}
       this.showForm = false; this.file = null;
       await this.load(); this.render();
@@ -1171,7 +1174,7 @@ const ApprovalAdmin = {
       let q = sb.from('approval_requests').update({ status:'approved', reviewed_at: new Date().toISOString(), reviewed_by: state.currentUser.id }).eq('user_id', userId).eq('status', 'submitted');
       const { error } = await q; if(error) throw error;
       (this.rows||[]).forEach(r=>{ if(ids.includes(r.id)) r.status = 'approved'; });
-    }catch(e){ console.warn('[승인 요청 상태 바꾸기]', (e && e.message) || e); }
+    }catch(e){ console.warn('[승인 요청 상태 바꾸기]', (e && e.message) || e); showToast('권한은 저장했지만 승인 요청을 승인으로 바꾸지 못했어요. 승인 요청 목록에서 다시 확인해 주세요. ' + friendlyErr(e), 'warn'); }   // 2026-12-09 실패해도 '권한이 저장되었습니다'만 떠 요청이 계속 '확인 대기'로 남던 것
     this.approvingId = null;
     if(state.adminView === 'approvals') this.render();
   },

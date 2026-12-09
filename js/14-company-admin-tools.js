@@ -1220,11 +1220,15 @@ function closeAdminUserModal(){ document.getElementById('modal-admin-user').clas
 /* 관리자: AI 면접 횟수 추가 / 사용 기록 초기화 (step7_ai_usage_limit.sql) */
 async function adminAddAiBonus(userId, n){
   const u = (state.adminUsers||[]).find(x=>x.id===userId); if(!u) return;
+  // 2026-12-09 빨리 두 번 누르면 둘 다 저장 전 값에 더해 한 번만 늘던 것(+10 두 번 → +10, 알림은 두 번) → 저장 중에는 받지 않음
+  if(adminAddAiBonus._busy) return showToast('앞서 누른 것을 저장하는 중이에요', 'info'); adminAddAiBonus._busy = true;
+  try{
   const next = (u.ai_bonus||0) + n;
   const { error } = await sb.from('profiles').update({ ai_bonus: next }).eq('id', userId);
   if(error){ showToast('추가에 실패했어요: '+error.message+(/ai_bonus/i.test(error.message||'')?' — step7_ai_usage_limit.sql을 실행해 주세요.':'')); return; }
   u.ai_bonus = next; showToast(`${u.name||'수강생'}님 AI 면접 횟수를 ${n}회 추가했어요 (총 +${next})`, 'ok');
   await renderAdmin(); openAdminUserDetail(userId);
+  }finally{ adminAddAiBonus._busy = false; }
 }
 async function adminResetAiUsage(userId){
   const u = (state.adminUsers||[]).find(x=>x.id===userId); if(!u) return;

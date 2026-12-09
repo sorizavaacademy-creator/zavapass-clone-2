@@ -420,7 +420,7 @@ const School = {
     ]);
     const errs = [[pf, '학생'], [rc, '연습 기록'], [ib, '인바디'], [rs, '서류'], [ps, '준비 현황']].filter(([r])=>r && r.error).map(([r, n])=>`${n}: ${r.error.message || r.error}`);
     const emails = {}; ((em && em.data) || []).forEach(x=>{ emails[x.id] = x.email; });
-    const hideT = this.hideTest; const people = ((pf && pf.data) || []).filter(p=>!(hideT && p.is_test)).map(p=>{ const [c, d] = this.deptOf(p); return Object.assign({}, p, { email: emails[p.id] || '', college: c, dept: d, role: p.role || 'student' }); });
+    const hideT = this.hideTest; const people = ((pf && pf.data) || []).filter(p=>!(hideT && p.is_test)).map(p=>{ const [c, d] = this.deptOf(p); return Object.assign({}, p, { email: emails[p.id] || '', college: c, dept: d, dept0: p.dept || '', role: p.role || 'student' }); });   // 2026-12-09 dept0: 실제 학과 칸 — 과제 대상은 이것만 봄(아래 TaskCalc.pd)
     const by = {}; ((rc && rc.data) || []).forEach(r=>{ (by[r.user_id] = by[r.user_id] || []).push(r); });
     const ibm = {}; ((ib && ib.data) || []).forEach(x=>{ ibm[x.user_id] = x; });
     const rsm = {}; ((rs && rs.data) || []).forEach(x=>{ rsm[x.user_id] = x; });
@@ -454,7 +454,7 @@ const School = {
     try{ AdminPg.subUnder(); }catch(_){}
   },
   /* ── 작은 도우미 ── */
-  ago(iso){ if(!iso) return '–'; const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000); return d <= 0 ? '오늘' : d === 1 ? '어제' : d < 7 ? `${d}일 전` : d < 31 ? `${Math.floor(d / 7)}주 전` : formatDateShort(iso); },
+  ago(iso){ if(!iso) return '–'; const d = Math.round((new Date().setHours(0,0,0,0) - new Date(iso).setHours(0,0,0,0)) / 86400000); return d <= 0 ? '오늘' : d === 1 ? '어제' : d < 7 ? `${d}일 전` : d < 31 ? `${Math.floor(d / 7)}주 전` : formatDateShort(iso); },   // 2026-12-09 24시간 단위로 세 어제 밤 연습이 '오늘', 그제 저녁이 '어제'로 보이던 것 → 기기 날짜로
   fName(id){ const f = FIELDS.find(x=>x.id === id); return f ? f.name : (id || ''); },
   inScope(){ const r = this.role(), u = state.currentUser || {}; if(r !== 'dept') return null; return new Set(u.scopeDepts || []); },
   depts(){ const sc = this.inScope(); const out = []; Object.entries(UNIV_DEPTS).forEach(([c, ds])=>ds.forEach(d=>{ if(!sc || sc.has(d)) out.push([c, d]); })); return out; },
@@ -774,7 +774,7 @@ const School = {
     DB.forEach(r=>{ const k = r.kind || 'debate', o = dk[k] = dk[k] || { n:0, u:new Set(), sc:[] }; o.n++; o.u.add(r.user_id); if(r.score != null) o.sc.push(r.score);
       if(r.org){ const g = dorg[r.org] = dorg[r.org] || { n:0, u:new Set() }; g.n++; g.u.add(r.user_id); }
       const ax = r.feedback && r.feedback.axes; if(ax) Object.entries(ax).forEach(([a, v])=>{ if(+v) (dax[a] = dax[a] || []).push(+v); }); });
-    const D = { n: DB.length, users: new Set(DB.map(r=>r.user_id)).size, avg: avg(dsc), kinds: dk, orgs: dorg, axes: Object.fromEntries(Object.entries(dax).map(([a, v])=>[a, Math.round(v.reduce((x, y)=>x + y, 0) / v.length * 10) / 10])) };
+    const D = { n: DB.length, users: new Set(DB.map(r=>r.user_id)).size, avg: avg(dsc), local: DB.filter(r=>r.score != null && r.feedback && r.feedback.local).length,  kinds: dk, orgs: dorg, axes: Object.fromEntries(Object.entries(dax).map(([a, v])=>[a, Math.round(v.reduce((x, y)=>x + y, 0) / v.length * 10) / 10])) };   // 2026-12-09 local: AI가 없을 때 기기 안 기본 점검으로 매긴 횟수
     return { R, n: R.length, users: users.size, reg: reg.length, joined: joined.length, avg: avg(sc), scN: sc.length, dept, fld, co, multi: multi.length, first, lastS, up, bands, avgF: avg, D };
   },
   rpDelta(cur, prev, unit){ if(cur == null || prev == null || (!prev && unit !== '점')) return '';   // 비교 기간에 기록이 없으면 늘어난 양을 보이지 않음
@@ -842,7 +842,7 @@ const School = {
         <div class="rp-kpis">
           ${kpi('연습한 학생', `${D.users}명`, this.rpDelta(D.users, B.D.users, '명'), A.reg ? `가입 학생의 ${Math.round(D.users / A.reg * 100)}%` : '')}
           ${kpi('연습 횟수', `${D.n}회`, this.rpDelta(D.n, B.D.n, '회'), D.users ? `1인당 ${(D.n / D.users).toFixed(1)}회` : '')}
-          ${kpi('평균 점수', D.avg != null ? `${D.avg}점` : '–', this.rpDelta(D.avg, B.D.avg, '점'), 'AI 피드백 100점 기준')}
+          ${kpi('평균 점수', D.avg != null ? `${D.avg}점` : '–', this.rpDelta(D.avg, B.D.avg, '점'), !D.local ? 'AI 피드백 100점 기준' : D.local >= dsc.length ? '기본 점검(AI 아님) 100점 기준' : `AI 피드백·기본 점검(${D.local}회) 섞인 100점 기준`)}
           ${kpi('많이 한 방식', esc((this.DK[kinds.slice().sort((a, b)=>D.kinds[b].n - D.kinds[a].n)[0]] || '').replace(/ \(.*\)/, '')), '', '')}
         </div>
         <div class="rp-two">
@@ -1634,7 +1634,7 @@ async function renderGrowthPage(){
   const toGoal = a==null ? null : Math.max(0, 75 - a);
   const kp = document.getElementById('gw-kpis');
   if(kp) kp.innerHTML = [
-    ['평균 점수', a==null?'–':a, a==null?'':'점', days?`최근 ${days}일`:'전체 기간', d==null?'':`${d>=0?'▲':'▼'} ${Math.abs(d)}점`, d!=null && d<0],
+    ['평균 점수', a==null?'–':a, a==null?'':'점', days?`최근 ${days}일`:'전체 기간', d==null?'':(d===0?'변화 없음':`${d>0?'▲':'▼'} ${Math.abs(d)}점`), d!=null && d<0],   // 2026-12-09 같으면 '▲ 0점' 대신 '변화 없음'
     ['최고 점수', best==null?'–':best, best==null?'':'점', pool.length?`${pool.length}회 중`:'', '', false],
     ['완료한 연습', (cut && !since && base === all) ? total : pool.length, '회', st.streak?`${st.streak}일 연속`:(st.doneToday?'오늘 완료':'오늘은 아직'), '', false],
     ['목표 75점까지', toGoal==null?'–':(toGoal===0?'달성':toGoal), toGoal?'점':'', toGoal==null?'':(toGoal===0?'목표를 넘었어요':(d&&d>0&&Math.ceil(toGoal*pool.length/(2*d))<=50?`지금 속도면 약 ${Math.ceil(toGoal*pool.length/(2*d))}회 뒤`:'꾸준히 하면 올라가요')), '', false]
@@ -1646,7 +1646,8 @@ async function renderGrowthPage(){
   // 이정표
   const first70 = all.find(h=>h.score>=70), first80 = all.find(h=>h.score>=80), tenth = all[9];
   const setOk = all.find(h=>h.setKind && h.setOvertime === false);
-  const miles = [['첫 70점', first70, first70 ? (cut ? '달성' : first70.dateShort) : (a!=null && a<70 ? `${70-a}점 남음` : '아직')], ['10회 완료', tenth, tenth ? (cut ? '달성' : tenth.dateShort) : `${all.length}/10회`], ['7일 연속', st.streak>=7 ? {dateShort:'달성'} : null, st.streak>=7 ? '달성' : `${st.streak}/7일`], ['첫 80점', first80, first80 ? (cut ? '달성' : first80.dateShort) : (best!=null && best<80 ? `${80-best}점 남음` : '아직')], ['실전 세트 시간 안에', setOk, setOk ? setOk.dateShort : '아직']];
+  const topAll = all.length ? Math.max(...all.map(h=>h.score||0)) : null;   // 2026-12-09 '첫 70점'은 기간 평균, '첫 80점'은 기간 안 최고로 남은 점수를 세 실제보다 많이 남은 것으로 보이던 것
+  const miles = [['첫 70점', first70, first70 ? (cut ? '달성' : first70.dateShort) : (topAll!=null && topAll<70 ? `${70-topAll}점 남음` : '아직')], ['10회 완료', tenth, tenth ? (cut ? '달성' : tenth.dateShort) : `${all.length}/10회`], ['7일 연속', st.streak>=7 ? {dateShort:'달성'} : null, st.streak>=7 ? '달성' : `${st.streak}/7일`], ['첫 80점', first80, first80 ? (cut ? '달성' : first80.dateShort) : (topAll!=null && topAll<80 ? `${80-topAll}점 남음` : '아직')], ['실전 세트 시간 안에', setOk, setOk ? setOk.dateShort : '아직']];
   const mi = document.getElementById('gw-miles'); const got = miles.filter(m=>m[1]).length;
   if(mi){ mi.innerHTML = miles.map(([t,on,dd])=>`<div class="mi${on?'':' off'}"><span class="ic"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg></span><span class="t">${t}</span><span class="d">${escapeHtml(String(dd))}</span></div>`).join(''); const ms = document.getElementById('gw-miles-scope'); if(ms) ms.textContent = `받은 것 ${got} · 남은 것 ${miles.length-got}`; }
   // 항목별 변화 · 문항 종류별 (답변 태그 읽기)
@@ -1863,7 +1864,8 @@ const SchoolGrowth = {
   stuSeries(rr){ const ax = this.ax; return GW_AXES.map(k=>{ const v = rr.map(r=>ax[r.id] && ax[r.id][k] != null ? ax[r.id][k] : null), real = v.filter(x=>x != null); return { k, v, n: real.length, f: real.length >= 2 ? real[0] : null, l: real.length ? real[real.length - 1] : null }; }); },
   stuBody(p, rr){
     const E = s=>this.E(s), ax = this.ax, ser = this.stuSeries(rr), cmp = ser.filter(s=>s.n >= 2), miss = rr.filter(r=>!(r.id in ax)).length;
-    const g = this.last && this.last.depts.find(d=>d.d === (p.dept || this.NONE)), dept = k=>{ const c = g && g.cells[GW_AXES.indexOf(k)]; return c ? c.l : null; };
+    let g = null; try{ g = this.calc(School.d.students, { s: 0, e: Infinity, dept: p.dept || this.NONE }).depts.find(d=>d.d === (p.dept || this.NONE)); }catch(_){}   // 2026-12-09 역량 성장 칸에서 마지막에 고른 기간·분야로 거른 값(this.last)을 '학과 평균'으로 쓰던 것
+    const dept = k=>{ const c = g && g.cells[GW_AXES.indexOf(k)]; return c ? c.l : null; };
     const best = cmp.slice().sort((a, b)=>(b.l - b.f) - (a.l - a.f))[0], low = ser.filter(s=>s.l != null).sort((a, b)=>a.l - b.l)[0];
     const lines = [];
     if(best && best.l - best.f > 0) lines.push(`가장 많이 오른 역량은 <b>${E(best.k)}</b>${this.ie(best.k)} (${best.f} → ${best.l}점).`);
@@ -1943,6 +1945,8 @@ const TaskCalc = {
   hits(t, recs){ const sp = this.span(t); if(!sp) return []; return (recs || []).filter(r=>{ const x = new Date(r.created_at).getTime(); return x >= sp.s && x < sp.e && this.match(t, r); }).sort((a, b)=>new Date(a.created_at) - new Date(b.created_at)); },
   /** 대상인지: 학과가 비어 있으면(null) 모든 학생, 아니면 그 학과 학생만 (학과 미입력 학생은 '모든 학생' 과제만) */
   forMe(t, dept){ return !t.depts || !t.depts.length ? true : !!dept && t.depts.includes(dept); },
+  /** 2026-12-09 과제 대상인지 볼 학과: 학과 칸이 비어 메모("OO대학 OO학과")에서 읽은 학과는 쓰지 않음 — 학생 쪽(홈 카드·DB 정책)은 학과 칸만 봐 과제를 못 받는데, 교직원 화면은 대상·'아직 0회'로 세던 것 */
+  pd(p){ return p && 'dept0' in p ? p.dept0 : ((p && p.dept) || ''); },
   dateK(s){ const d = this.day(s); return d ? `${d.getMonth() + 1}월 ${d.getDate()}일(${'일월화수목금토'[d.getDay()]})` : ''; },
   what(t){ return t.kind === 'job' && t.company_name ? `${t.company_name} 맞춤 면접` : this.KIND[t.kind] || '면접'; },
   /** 2026-12-08 점수 기준(1~100, 없으면 0) — 049 전 과제·DB에는 칸이 없음 */
@@ -1995,7 +1999,7 @@ const SchoolTasks = {
   prog(t, students, by){
     students = students || (School.d ? School.d.students : []); by = by || this.recs || {};
     const avg = a=>a.length ? Math.round(a.reduce((s, v)=>s + v, 0) / a.length) : null;
-    const rows = students.filter(p=>TaskCalc.forMe(t, p.dept)).map(p=>{ const h = TaskCalc.hits(t, by[p.id]); return { p, n: Math.min(h.length, t.need), all: h.length, last: h.length ? h[h.length - 1] : null, sc: h.filter(r=>r.score != null).map(r=>r.score) }; });
+    const rows = students.filter(p=>TaskCalc.forMe(t, TaskCalc.pd(p))).map(p=>{ const h = TaskCalc.hits(t, by[p.id]); return { p, n: Math.min(h.length, t.need), all: h.length, last: h.length ? h[h.length - 1] : null, sc: h.filter(r=>r.score != null).map(r=>r.score) }; });
     const done = rows.filter(x=>x.n >= t.need), doing = rows.filter(x=>x.n > 0 && x.n < t.need), zero = rows.filter(x=>!x.n), dm = {};
     rows.forEach(x=>{ const k = x.p.dept || '(학과 미입력)', o = dm[k] = dm[k] || { d: k, n: 0, done: 0, sc: [] }; o.n++; if(x.n >= t.need) o.done++; o.sc.push(...x.sc); });
     return { rows, n: rows.length, done, doing, zero, pct: rows.length ? Math.round(done.length / rows.length * 100) : 0,
@@ -2074,7 +2078,7 @@ const SchoolTasks = {
   },
   loadCo(){ try{ Promise.resolve(CompanyData.list()).then(l=>{ this.coList = l || []; if(this.form && this.form.kind === 'job') this.repaintForm(); }, ()=>{ this.coList = []; }); }catch(_){ this.coList = []; } },
   repaintForm(){ this.grab(); this.repaint(); },
-  targetN(depts){ const S = School.d; return S ? S.students.filter(p=>TaskCalc.forMe({ depts }, p.dept)).length : 0; },
+  targetN(depts){ const S = School.d; return S ? S.students.filter(p=>TaskCalc.forMe({ depts }, TaskCalc.pd(p))).length : 0; },
   formHtml(){
     const f = this.form, E = s=>this.E(s), all = School.can('manage'), ds = School.depts(), n = this.targetN(f.depts);
     return `<section class="schl-card spt-form" aria-label="${f.id ? '과제 고치기' : '새 연습 과제'}"><h3>${f.id ? '과제 고치기' : '새 연습 과제'}</h3><p class="schl-dim">학생 홈에 과제 카드로 보여요. 진행은 학생의 면접 기록으로 저절로 세어져요.</p>
@@ -2250,7 +2254,7 @@ const SchoolHelp = {
   taskOn(){ const T = SchoolTasks; return !!(T.list && T.recs && !T.recErr); },
   /** 진행 중인 과제(시작한 지 3일 넘었거나 마감 3일 안)를 받고 아직 0회 — 마감 가까운 순 */
   tasks(p){ if(!this.taskOn()) return []; const T = SchoolTasks, today = TaskCalc.ymd(), t0 = TaskCalc.day(today);
-    return T.list.filter(t=>TaskCalc.stateOf(t, today) === 'on' && TaskCalc.forMe(t, p.dept) && (TaskCalc.left(t, today) <= this.TASK_NEAR || (t0 - TaskCalc.day(t.starts_on)) / this.D >= this.TASK_AGE) && !TaskCalc.hits(t, T.recs[p.id]).length)
+    return T.list.filter(t=>TaskCalc.stateOf(t, today) === 'on' && TaskCalc.forMe(t, TaskCalc.pd(p)) && (TaskCalc.left(t, today) <= this.TASK_NEAR || (t0 - TaskCalc.day(t.starts_on)) / this.D >= this.TASK_AGE) && !TaskCalc.hits(t, T.recs[p.id]).length)
       .sort((a, b)=>a.due_on < b.due_on ? -1 : a.due_on > b.due_on ? 1 : 0); },
   unOn(){ return !!this.un; },
   /** 학생 하나의 새 사유들 [[글, 종류]] */
@@ -2279,7 +2283,7 @@ const SchoolHelp = {
   async wait(f, ms){ const t = Date.now(); while(!f() && Date.now() - t < (ms || 10000)) await new Promise(r=>setTimeout(r, 200)); return f(); },
   stuTasks(p, today){ const T = SchoolTasks; today = today || TaskCalc.ymd(); const old = TaskCalc.day(today); if(old) old.setDate(old.getDate() - 30); const lim = old ? TaskCalc.ymd(old) : '';
     const rank = t=>{ const s = TaskCalc.stateOf(t, today); return s === 'on' ? 0 : s === 'soon' ? 1 : 2; };
-    return (T.list || []).filter(t=>TaskCalc.forMe(t, p.dept) && (TaskCalc.stateOf(t, today) !== 'end' || (t.due_on >= lim && t.active)))
+    return (T.list || []).filter(t=>TaskCalc.forMe(t, TaskCalc.pd(p)) && (TaskCalc.stateOf(t, today) !== 'end' || (t.due_on >= lim && t.active)))
       .sort((a, b)=>rank(a) - rank(b) || (rank(a) === 2 ? (a.due_on < b.due_on ? 1 : a.due_on > b.due_on ? -1 : 0) : (a.due_on < b.due_on ? -1 : a.due_on > b.due_on ? 1 : 0))); },
   async paintStu(p){
     const box = document.getElementById('schl-tk'), cur = ()=>School.sel === p.id && box.isConnected; if(!box || !p) return;

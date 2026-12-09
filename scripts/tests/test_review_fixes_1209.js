@@ -366,5 +366,59 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     r = await run([new TypeError('Failed to fetch')]);
     ok(r.n === 1 && r.alerts[0][0] === '로그인하지 못했어요.' && r.alerts[0][1] === '우리말:Failed to fetch' && !r.els['btn-login'].disabled, '다른 오류가 던져져도 버튼이 풀리고 우리말 안내 (저장 공간 아니면 정리하지 않음)');
   }
+  console.log('[23] 세 번째 훑어보기: 두 번 보내기·실패를 알리지 않던 것');
+  { // 토론: 시간 끝 자동 보내기와 학생이 누른 보내기가 겹쳐도 한 번만
+    const d = deferred(); let asks = 0;
+    const els = { 'pk-ans': { value: '저는 이 주제에 찬성합니다. 이유는 두 가지입니다.' }, 'dbt-next': { disabled: false, textContent: '' } };
+    const c = vm.createContext({ console, Promise, document: { getElementById: id => els[id] || null }, showToast() {}, PracticeKit: { stopMic() {} }, errText: e => String(e), friendlyErr: e => String(e) });
+    vm.runInContext(obj('Debate') + '\nthis.D = Debate;', c); const D = c.D;
+    D.s = { kind: 'debate', rounds: [] }; D.stopTimer = () => {}; D.ask = () => { asks++; return d.p; }; D.speak = () => {};
+    const p1 = D.submit(1), p2 = D.submit(1); d.res({ rebut: '반론' }); await p1; await p2;
+    ok(asks === 1 && D.s.rounds.filter(r => r.role === 'me').length === 1 && !D._sub, '보내는 중에 또 부르면 무시 (같은 답·AI·기록 두 번이던 것)');
+    const src = APP.slice(APP.indexOf('const Debate = {'), APP.indexOf('const Debate = {') + 20000);
+    ok(/setTimeout\(\(\)=>\{ if\(my !== this\._rseq \|\| this\._sub \|\| !ta \|\| !ta\.isConnected\) return;/.test(src), '시간 끝 0.9초 뒤 자동 보내기: 이미 보냈거나 화면이 바뀌었으면 안 함');
+    ok(APP.includes("console.warn('[토론 기록 저장 실패]', r.error.message); showToast('피드백은 볼 수 있지만 지난 연습에 저장하지 못했어요"),'토론 기록 저장 실패를 알림');
+  }
+  { // 관리자 AI 횟수 +10 두 번
+    const d = deferred(); const ups = [];
+    const sb = { from: () => ({ update: v => ({ eq: () => { ups.push(v.ai_bonus); return ups.length === 1 ? d.p : Promise.resolve({ error: null }); } }) }) };
+    const toasts = []; const c = vm.createContext({ console, Promise, sb, state: { adminUsers: [{ id: 'u', name: '가', ai_bonus: 0 }] }, showToast: (m) => toasts.push(m), renderAdmin: async () => {}, openAdminUserDetail() {} });
+    vm.runInContext(fnSrc('async function adminAddAiBonus(userId, n){') + '\nthis.go = adminAddAiBonus;', c);
+    const p1 = c.go('u', 10), p2 = c.go('u', 10); d.res({ error: null }); await p1; await p2;
+    ok(ups.length === 1 && /저장하는 중/.test(toasts[0]) && c.state.adminUsers[0].ai_bonus === 10, '저장 중에 또 누르면 받지 않음 — 덮어써 +10만 남고 알림은 두 번이던 것');
+    await c.go('u', 30); ok(ups[1] === 40, '끝난 뒤에는 다시 누를 수 있음');
+  }
+  { // 새 분야 요청: 실패 뒤 다시 보내도 캡처를 또 올리지 않음
+    const uploads = []; let fail = true;
+    const els = { 'pd-rj-field': { value: 'pubcorp', focus() {} }, 'pd-rj-memo': { value: '' }, 'pd-rj-date': { value: '' }, 'pd-rj-send': { disabled: false, textContent: '' } };
+    const sb = { storage: { from: () => ({ upload: (p) => { uploads.push(p); return Promise.resolve({ error: null }); } }) }, from: () => ({ insert: () => Promise.resolve({ error: fail ? { message: 'Failed to fetch' } : null }) }) };
+    const c = vm.createContext({ console: { warn() {} }, Promise, Date, String, sb, document: { getElementById: id => els[id] || null }, state: { currentUser: { id: 'me' } }, showToast() {}, rrFieldName: x => x, Activity: { log() {} }, Approval: { shrink: async f => f } });
+    vm.runInContext(obj('Rejoin') + '\nthis.R = Rejoin;', c); const R = c.R; R.load = async () => {}; R.render = () => {};
+    const file = { name: 'a.png', size: 1000, type: 'image/png' }; R.file = file;
+    await R.submit(); await R.submit(); ok(uploads.length === 1, '요청 저장이 두 번 실패해도 같은 캡처는 한 번만 올림 (예전엔 누를 때마다 새로 올려 지울 수 없는 캡처가 쌓임)');
+    fail = false; await R.submit(); ok(uploads.length === 1 && R._up === null, '세 번째에 요청이 저장되면 앞서 올린 캡처를 씀');
+    R.file = { name: 'b.png', size: 1000, type: 'image/png' }; fail = true; await R.submit(); ok(uploads.length === 2, '다른 파일을 고르면 새로 올림');
+  }
+  ok(APP.includes("showToast('권한은 저장했지만 승인 요청을 승인으로 바꾸지 못했어요.") && APP.includes("else showToast('AI 정리는 받았지만 저장하지 못했어요."), '관리자 승인 상태 바꾸기 실패·실제 면접 복기 AI 정리 저장 실패를 알림');
+  ok(APP.includes('onclick="PracticeKit.startReview(${escapeHtml(JSON.stringify(Q.map(q=>({ q }))))})"') && APP.includes('<tr class="${escapeHtml(r.status)}">'), '친구와 함께 연습: 질문 글을 버튼 코드에 넣을 때 통째로 escapeHtml');
+
+  console.log('[24] 세 번째 훑어보기: 잘못 세던 숫자·이름');
+  { const c = vm.createContext({ console }); vm.runInContext(obj('TaskCalc') + '\nthis.T = TaskCalc;', c); const T = c.T;
+    ok(T.pd({ dept: '경영학과', dept0: '' }) === '' && T.pd({ dept: '경영학과', dept0: '경영학과' }) === '경영학과' && T.pd({ dept: '심리학과' }) === '심리학과', '과제 대상 학과: 학과 칸이 빈 학생(메모에서 읽은 학과)은 학과 과제 대상이 아님 — 학생 쪽은 과제를 못 받음');
+    ok((APP.match(/TaskCalc\.forMe\(t, TaskCalc\.pd\(p\)\)/g) || []).length === 3 && APP.includes('TaskCalc.forMe({ depts }, TaskCalc.pd(p))') && !/TaskCalc\.forMe\([^)]*, p\.dept\)/.test(APP), '교직원 화면의 과제 대상 셈 4곳 모두 같은 기준');
+    ok(APP.includes("dept: d, dept0: p.dept || '', role:"), '학교 관리가 읽을 때 실제 학과 칸을 남겨 둠');
+  }
+  { const fixed = new Date(2026, 11, 9, 10, 0, 0).getTime(); class FD extends Date { constructor(...a) { if (a.length) super(...a); else super(fixed); } static now() { return fixed; } }
+    const c = vm.createContext({ Date: FD, Math, formatDateShort: () => 'x' }); vm.runInContext(L.find(l => l.startsWith('  ago(iso){')).replace(/^\s*ago\(iso\)\{/, 'function ago(iso){').replace(/\},\s*(\/\/.*)?$/, '}') + '\nthis.a = ago;', c);
+    ok(c.a(new Date(2026, 11, 8, 23, 30).toISOString()) === '어제' && c.a(new Date(2026, 11, 7, 20, 0).toISOString()) === '2일 전' && c.a(new Date(2026, 11, 9, 0, 5).toISOString()) === '오늘', "'오늘·어제'를 날짜로 셈 (어제 밤 11시 반이 '오늘', 그제 저녁이 '어제'로 보이던 것)");
+  }
+  { const rs = APP.slice(APP.indexOf('  rpStats('), APP.indexOf('  rpStats(') + 9000);
+    ok(/local: DB\.filter\(r=>r\.score != null && r\.feedback && r\.feedback\.local\)\.length/.test(APP) && APP.includes("!D.local ? 'AI 피드백 100점 기준' : D.local >= dsc.length ? '기본 점검(AI 아님) 100점 기준'"), '이용 보고서 토론 평균: 기본 점검(AI 아님) 점수를 AI 점수로 부르지 않음');
+    void rs;
+    ok(/let g = null; try\{ g = this\.calc\(School\.d\.students, \{ s: 0, e: Infinity, dept: p\.dept \|\| this\.NONE \}\)/.test(APP), "학생 상세 '학과 평균': 역량 성장 칸에서 고른 기간·분야와 상관없이 그 학생 학과");
+    const gp = fnSrc('async function renderGrowthPage(){');
+    ok(/const topAll = all\.length \? Math\.max\(\.\.\.all\.map\(h=>h\.score\|\|0\)\) : null;/.test(gp) && gp.includes('`${70-topAll}점 남음`') && gp.includes('`${80-topAll}점 남음`') && !gp.includes('${70-a}점') && !gp.includes('${80-best}점'), "이정표 '첫 70점·첫 80점' 남은 점수: 지금까지 가장 높은 점수 기준");
+    ok(gp.includes("d==null?'':(d===0?'변화 없음':"), "평균이 그대로면 '▲ 0점' 대신 '변화 없음'");
+  }
   done();
 })().catch(e => { console.error(e); process.exit(1); });
