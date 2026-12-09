@@ -45,7 +45,7 @@ function mk(o = {}) {
   const slot = { hidden: true, innerHTML: '', querySelectorAll: () => slot._btns || [] };
   let made = false;
   const home = { insertAdjacentHTML() { made = true; } };
-  const ctx = vm.createContext({ Promise, console, Set, Date, Math, JSON, Object, Array, String, Number, isFinite, Proxy, setTimeout,
+  const ctx = vm.createContext({ friendlyErr: e => String((e && e.message) || e), Promise, console, Set, Date, Math, JSON, Object, Array, String, Number, isFinite, Proxy, setTimeout,
     state: { currentUser: o.user === null ? null : Object.assign({ id: 'me', role: o.role || 'staff', name: '담당', dept: '' }, o.user || {}), adminView: 'sch-tasks' },
     School, sb: fakeSb(o.sb || (() => ({ data: [], error: null }))),
     document: { getElementById: id => id === 'hz-tasks' ? (made ? slot : null) : id === 'd3-home' ? (o.noHome ? null : home) : null },

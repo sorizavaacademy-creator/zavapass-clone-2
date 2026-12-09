@@ -57,7 +57,7 @@ html.hz-open{overflow:hidden}
 #d3-home .hz-pop{position:fixed;inset:0;z-index:2900;display:flex;align-items:center;justify-content:center;padding:24px}
 #d3-home .hz-pop[hidden]{display:none}
 #d3-home .hz-pop-bg{position:absolute;inset:0;background:rgba(20,22,28,.42);animation:hzFade .2s ease}
-#d3-home .hz-panel{position:relative;width:min(940px,100%);max-height:calc(100dvh - 48px);display:flex;flex-direction:column;background:#fff;border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.25);overflow:hidden;animation:hzUp .24s cubic-bezier(.2,.7,.2,1)}
+#d3-home .hz-panel{position:relative;width:min(940px,100%);max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);display:flex;flex-direction:column;background:#fff;border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.25);overflow:hidden;animation:hzUp .24s cubic-bezier(.2,.7,.2,1)} /* 2026-12-09 dvh를 모르는 예전 브라우저(크롬 107 이하)는 그 높이 값을 버려 창 높이 제한이 빠지던 것 — vh를 먼저 둠 */
 #d3-home .hz-pop-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:22px 26px 16px;border-bottom:1px solid var(--c-line,#e6e4e0)}
 #d3-home .hz-pop-hd h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-.02em}
 #d3-home .hz-pop-hd p{margin:6px 0 0;font-size:14.5px;color:var(--c-ink-3,#66666c)}
@@ -69,11 +69,11 @@ html.hz-open{overflow:hidden}
 @keyframes hzFade{from{opacity:0}} @keyframes hzUp{from{opacity:0;transform:translateY(14px)}}
 /* 오른쪽 옆 패널 (HOME_MORE = 'side') */
 body.hz-side #d3-home .hz-pop{justify-content:flex-end;padding:0}
-body.hz-side #d3-home .hz-panel{width:min(560px,94vw);height:100dvh;max-height:none;border-radius:18px 0 0 18px;animation:hzSide .28s cubic-bezier(.2,.7,.2,1)}
+body.hz-side #d3-home .hz-panel{width:min(560px,94vw);height:100vh;height:100dvh;max-height:none;border-radius:18px 0 0 18px;animation:hzSide .28s cubic-bezier(.2,.7,.2,1)} /* 2026-12-09 dvh를 모르는 예전 브라우저(크롬 107 이하)는 그 높이 값을 버려 창 높이 제한이 빠지던 것 — vh를 먼저 둠 */
 body.hz-side #d3-home .hz-panel .hm-tiles{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
 body.hz-side #d3-home .hz-panel .g4-top{flex-direction:column;align-items:stretch}
 @keyframes hzSide{from{transform:translateX(40px);opacity:0}}
-@media(max-width:640px){ #d3-home .hz-pop{align-items:flex-end;padding:0} #d3-home .hz-panel,body.hz-side #d3-home .hz-panel{width:100%;height:auto;max-height:90dvh;border-radius:18px 18px 0 0;animation:hzUp .24s ease} #d3-home .hz-panel .hm-tiles{grid-template-columns:repeat(2,minmax(0,1fr)) !important} #d3-home .hz-pop-hd{padding:18px 18px 12px} #d3-home .hz-panel .hz-more{padding:14px 16px 20px} }
+@media(max-width:640px){ #d3-home .hz-pop{align-items:flex-end;padding:0} #d3-home .hz-panel,body.hz-side #d3-home .hz-panel{width:100%;height:auto;max-height:90vh;max-height:90dvh;border-radius:18px 18px 0 0;animation:hzUp .24s ease} #d3-home .hz-panel .hm-tiles{grid-template-columns:repeat(2,minmax(0,1fr)) !important} #d3-home .hz-pop-hd{padding:18px 18px 12px} #d3-home .hz-panel .hz-more{padding:14px 16px 20px} } /* 2026-12-09 dvh를 모르는 예전 브라우저(크롬 107 이하)는 그 높이 값을 버려 창 높이 제한이 빠지던 것 — vh를 먼저 둠 */
 #d3-home .hz-more .d3-hero{display:block;flex:none;margin-top:6px}
 #d3-home .hz-more #d3-stats,#d3-home .hz-more .g4-top-txt > #d3-greet-meta,#d3-home .hz-more #hero-greeting,#d3-home .hz-more #hero-sub,#d3-home .hz-more .hm-first{display:none !important}
 #d3-home .hz-more .d3-greet .dq-bar{margin-top:0}

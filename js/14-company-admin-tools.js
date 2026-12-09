@@ -869,7 +869,7 @@ async function loopStart(){
 function loopStop(){ StenoLoop.stop(); }
 function loopCopy(){
   const txt = StenoLoop.transcript.map(t=>(t.role==='candidate'?'면접자: ':'면접관: ')+t.text).join('\n');
-  if(navigator.clipboard){ navigator.clipboard.writeText(txt).then(()=>showToast('대화 기록을 복사했어요')); } else { showToast('복사를 지원하지 않는 브라우저예요'); }
+  if(navigator.clipboard){ navigator.clipboard.writeText(txt).then(()=>showToast('대화 기록을 복사했어요')).catch(()=>showToast('복사하지 못했어요. 화면을 한 번 누른 뒤 다시 해 주세요','warn')); }   // 2026-12-09 창이 뒤에 있거나 권한이 없으면 복사가 거절돼 아무 말 없이 끝나던 것 else { showToast('복사를 지원하지 않는 브라우저예요'); }
 }
 // 'speaking' 이벤트에 role을 실어주기 위한 작은 보정: say()가 role을 emit하도록 래핑
 (function(){ const orig = StenoLoop.run.bind(StenoLoop); StenoLoop.run = function(opt, onEvent){ const wrapped = (type,d)=>{ if(type==='speaking'){ const last=this.transcript[this.transcript.length-1]; d.role = last ? last.role : 'interviewer'; } onEvent && onEvent(type,d); }; return orig(opt, wrapped); }; })();
@@ -991,7 +991,9 @@ function pipeStop(){ if(StenoLoop.running) StenoLoop.stop(); StenoDialog.stopSpe
 
 /* ---------------- 관리자: CSV 내보내기 (엑셀에서 바로 열림) ---------------- */
 function csvCell(v){
-  const s = (v == null) ? '' : String(v);
+  let s = (v == null) ? '' : String(v);
+  // 2026-12-09 글이 = + - @ (또는 탭·줄 바꿈)으로 시작하면 엑셀이 수식으로 읽음 — 학생 이름을 '=HYPERLINK(…)'로 가입하면 교직원이 연습기록 엑셀을 열 때 다른 학생 이메일을 밖으로 보내는 링크가 되고, '- 분위기 편함'처럼 쓴 팁은 #NAME?으로 보이던 것. 글자 값만 앞에 ' 를 붙여 글로 읽게 함 (숫자는 그대로)
+  if(typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
 }
 function downloadCsv(filename, rows){

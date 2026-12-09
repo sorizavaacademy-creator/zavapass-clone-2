@@ -343,7 +343,7 @@ const PracticeKit = {
       showToast(`받아쓴 말을 고치고 다시 채점했어요 (${before != null ? before + '점 → ' : ''}${after}점)` + (saved === false ? ' · 기록에는 아직 반영하지 못했어요' : ''), saved === false ? 'warn' : 'ok');
       try{ Activity.log('answer_fix', { q: i, before, after }); }catch(_){}
     }catch(e){
-      console.warn('[받아쓴 말 고치기]', e); showToast('다시 채점하지 못했어요. ' + (e.message || e), 'warn');
+      console.warn('[받아쓴 말 고치기]', e); showToast('다시 채점하지 못했어요. ' + errText(e), 'warn');   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
       if(btn){ btn.disabled = false; btn.textContent = '고치고 다시 채점'; } if(ta) ta.readOnly = false;
     }finally{ this._fixing = false; }
   },
@@ -591,16 +591,19 @@ const AnswerNote = {
   catOf(q){ let t = 'general'; try{ t = Rubric.detectType(q); }catch(_){} return t in this.TYPE ? this.TYPE[t] : 'job'; },   // 마무리 말은 노트에 안 넣음
   async load(){
     const uid = PracticeKit.uid(); if(!uid) return null;
-    const q = p=>Promise.resolve(p).then(r=>r && !r.error ? (r.data || []) : [], ()=>[]);
-    const recs = await q(sb.from('interview_records').select('id,created_at').eq('user_id', uid).order('created_at', { ascending:false }).limit(60));
+    // 2026-12-09 면접 기록·정해 둔 답(answer_notes)을 못 읽으면 빈 노트로 보이던 것 → loadErr에 남겨 노트 화면은 '불러오지 못했어요' (다른 곳은 예전처럼 빈 것으로 계속)
+    let hard = null;
+    const q = (p, must)=>Promise.resolve(p).then(r=>{ if(r && r.error){ if(must && !hard) hard = r.error; return []; } return (r && r.data) || []; }, e=>{ if(must && !hard) hard = e; return []; });
+    const recs = await q(sb.from('interview_records').select('id,created_at').eq('user_id', uid).order('created_at', { ascending:false }).limit(60), true);
     const ids = recs.map(r=>r.id), rAt = Object.fromEntries(recs.map(r=>[r.id, r.created_at]));
     const [ans, ret, rw, mine, saved] = await Promise.all([
       ids.length ? q(sb.from('interview_answers').select('record_id,question_text,answer_text,answer_raw,score,created_at').in('record_id', ids).limit(800)) : [],
       q(sb.from('answer_retries').select('question,answer,score,created_at').eq('user_id', uid).order('created_at', { ascending:false }).limit(300)),
       q(sb.from('answer_rewrites').select('question,rewrite,created_at').eq('user_id', uid).order('created_at', { ascending:false }).limit(200)),
       q(sb.from('practice_notes').select('q_text,my_answer,updated_at').eq('user_id', uid).limit(300)),
-      q(sb.from('answer_notes').select('*').eq('user_id', uid)),
+      q(sb.from('answer_notes').select('*').eq('user_id', uid), true),
     ]);
+    this.loadErr = hard;
     const C = []; const add = (src, qq, a, sc, at)=>{ a = String(a || '').trim(); qq = String(qq || '').trim(); if(a.length < 30 || !qq) return; const cat = this.catOf(qq); if(cat) C.push({ cat, q: qq, a, score: sc == null ? null : +sc, src, at }); };
     ans.forEach(r=>add('interview', r.question_text, r.answer_text || r.answer_raw, r.score, rAt[r.record_id] || r.created_at));
     ret.forEach(r=>add('retry', r.question, r.answer, r.score, r.created_at));
@@ -619,7 +622,7 @@ const AnswerNote = {
   async open(){
     PracticeKit.pgOpen('growth');
     PracticeKit.modal(PracticeKit.head('나만의 답변 노트', '기존 7개 유형을 유지하고, 한 번에 한 유형만 확인해요.') + `<div class="pk-b an-b" id="an-b"><div class="pk-wait"><i></i>그동안 한 답을 모으고 있어요</div></div>`, 'wide');
-    try{ await this.load(); }catch(e){ const b = document.getElementById('an-b'); if(b) b.innerHTML = `<p class="pk-err">노트를 불러오지 못했어요. (${escapeHtml(e.message || e)})</p>`; return; }
+    try{ await this.load(); if(this.loadErr) throw this.loadErr; }catch(e){ this.data = null; const b = document.getElementById('an-b'); if(b) b.innerHTML = `<p class="pk-err">노트를 불러오지 못했어요. ${escapeHtml(friendlyErr(e))}</p>`; return; }   // 2026-12-09 못 읽었으면 빈 노트 대신 안내(다음에 다시 읽게 data 비움), 영어 원문 대신 우리말
     this.check = null; this.edit = null; this.render();
   },
   render(){
@@ -685,7 +688,7 @@ const AnswerNote = {
       if(error){ let msg = error.message || ''; try{ const j = await error.context.json(); if(j && j.error === 'limit') msg = '오늘 쓸 수 있는 AI 횟수를 다 썼어요. 내일 다시 해 주세요.'; else if(j && j.message) msg = j.message; }catch(_){} throw new Error(msg || 'AI가 답하지 못했어요'); }
       if(!d || d.error) throw new Error((d && (d.message || d.error)) || 'AI가 답하지 못했어요');
       this.check = d; this.render(); const b = document.getElementById('an-b'); if(b) b.scrollTop = 0; try{ document.getElementById('pk-modal').scrollTop = 0; }catch(_){}
-    }catch(e){ showToast(e.message || '맞춰 보지 못했어요', 'warn'); }
+    }catch(e){ showToast('맞춰 보지 못했어요. ' + errText(e), 'warn'); }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     if(btn){ btn.disabled = false; btn.textContent = '자소서와 맞춰 보기'; }
   },
   checkHtml(d){
@@ -929,7 +932,7 @@ const RealReview = {
       if(error){ let msg = error.message || ''; try{ const j = await error.context.json(); if(j && j.error === 'limit') msg = '오늘 쓸 수 있는 AI 횟수를 다 썼어요. 내일 다시 해 주세요.'; else if(j && j.message) msg = j.message; }catch(_){} throw new Error(msg || 'AI가 답하지 못했어요'); }
       if(!data || data.error) throw new Error((data && (data.message || data.error)) || 'AI가 답하지 못했어요');
       const up = await sb.from('real_reviews').update({ ai: data, updated_at: new Date().toISOString() }).eq('id', r.id).select().single(); if(!up.error) r = up.data;
-    }catch(e){ showToast(e.message || 'AI가 답하지 못했어요', 'warn'); }
+    }catch(e){ showToast('AI가 답하지 못했어요. ' + errText(e), 'warn'); }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     await this.load(); this.view(r.id);
   },
   view(id){
@@ -1309,7 +1312,7 @@ const Debate = {
     this.renderHist();
     if(this.s && !tid && this.topics){ this.pickView(); return; }   // 다시 들어오면 고르던 화면 그대로
     this.body('<div class="pk-wait"><i></i>주제를 불러오고 있어요</div>'); this.foot('');
-    try{ await Promise.all([this.loadOrgs(), this.loadTopics()]); }catch(e){ this.body(`<p class="pk-tip">주제를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요. (${escapeHtml(e.message || e)})</p>`); return; }
+    try{ await Promise.all([this.loadOrgs(), this.loadTopics()]); }catch(e){ this.body(`<p class="pk-tip">주제를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요. ${escapeHtml(friendlyErr(e))}</p>`); return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     this.s = { tid: tid || '', kind: 'debate', seed: Math.random(), real: this.realPref() };
     this.pickView();
   },
@@ -1344,7 +1347,7 @@ const Debate = {
   async openModal(tid){
     this.stopTimer(); this.page = false; const pb = document.querySelector('#d3-debate #dbt-b'); if(pb) pb.innerHTML = '';
     PracticeKit.modal(PracticeKit.head('토론·PT 면접 연습', '주제 고르기') + `<div class="pk-b" id="dbt-b"><div class="pk-wait"><i></i>주제를 불러오고 있어요</div></div><footer class="pk-f" id="dbt-f"><button type="button" class="pk-btn ghost" onclick="Debate.close()">닫기</button></footer>`, 'wide');
-    try{ await Promise.all([this.loadOrgs(), this.loadTopics()]); }catch(e){ this.body(`<p class="pk-tip">주제를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요. (${escapeHtml(e.message || e)})</p>`); return; }
+    try{ await Promise.all([this.loadOrgs(), this.loadTopics()]); }catch(e){ this.body(`<p class="pk-tip">주제를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요. ${escapeHtml(friendlyErr(e))}</p>`); return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     this.s = { tid: tid || '', kind: 'debate', seed: Math.random(), real: this.realPref() };
     this.pickView();
   },
@@ -1423,7 +1426,7 @@ const Debate = {
       try{
         const d = await this.ask('open'); if(this.s !== s || s.rounds.length) return;   // 2026-12-08 AI가 없거나 꺼져도 기기 안 예시 의견으로 이어 감
         (d.members || []).forEach(x=>s.rounds.push({ role: 'ai', who: x.who, view: x.view, text: x.text, local: !!d.local || undefined }));
-      }catch(e){ this.body(`${topicBox}<p class="pk-err">${escapeHtml(e.message || 'AI가 답하지 못했어요')}</p>`); this.foot(`<button type="button" class="pk-btn ghost" onclick="Debate.pickView()">주제 고르기</button><button type="button" class="pk-btn pri" onclick="Debate.speak(1)">다시 시도</button>`); return; }
+      }catch(e){ this.body(`${topicBox}<p class="pk-err">AI가 답하지 못했어요. ${escapeHtml(errText(e))}</p>`); this.foot(`<button type="button" class="pk-btn ghost" onclick="Debate.pickView()">주제 고르기</button><button type="button" class="pk-btn pri" onclick="Debate.speak(1)">다시 시도</button>`); return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     }
     const lastMe = s.rounds.map(r=>r.role).lastIndexOf('me'), ais = s.rounds.slice(lastMe + 1).filter(r=>r.role === 'ai');
     const aiHtml = !ais.length ? '' : grp
@@ -1514,7 +1517,7 @@ const Debate = {
         this.speak(2);
       }
       else { const d = await this.ask('feedback'); this.result(d); }
-    }catch(e){ this.s.rounds.pop(); btn.disabled = false; btn.textContent = '다시 보내기'; showToast(e.message || 'AI가 답하지 못했어요'); }
+    }catch(e){ this.s.rounds.pop(); btn.disabled = false; btn.textContent = '다시 보내기'; showToast('AI가 답하지 못했어요. ' + errText(e)); }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
   },
   result(d, opt){
     const s = this.s, pt = s.kind === 'pt', old = opt && opt.old;
@@ -1552,7 +1555,7 @@ const QBrowse = {
     Debate.stopTimer();
     PracticeKit._nextPg = true;
     PracticeKit.modal(PracticeKit.head('어떤 질문부터 연습할까요?', '불러오는 중') + `<div class="pk-b" id="qbr-b"><div class="pk-wait"><i></i>불러오고 있어요</div></div><footer class="pk-f"><button type="button" class="pk-btn ghost" onclick="PracticeKit.close()">닫기</button></footer>`, 'wide');
-    try{ await Debate.loadOrgs(); }catch(e){ this.body(`<p class="pk-tip">기관 목록을 불러오지 못했어요. (${escapeHtml(e.message || e)})</p>`); return; }
+    try{ await Debate.loadOrgs(); }catch(e){ this.body(`<p class="pk-tip">기관 목록을 불러오지 못했어요. ${escapeHtml(friendlyErr(e))}</p>`); return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     if(tid) return this.list(tid);
     this.pick();
   },
@@ -1569,7 +1572,7 @@ const QBrowse = {
     if(!this.cache.has(tid)){
       this.body('<div class="pk-wait"><i></i>질문을 불러오고 있어요</div>');
       const { data, error } = await sb.rpc('list_review_questions', { p_talent_id: tid, p_debate: false });
-      if(error){ this.body(`<p class="pk-tip">질문을 불러오지 못했어요. (${escapeHtml(error.message)})</p>`); return; }
+      if(error){ this.body(`<p class="pk-tip">질문을 불러오지 못했어요. ${escapeHtml(friendlyErr(error))}</p>`); return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
       this.cache.set(tid, data || []);
     }
     const all = this.cache.get(tid), cnt = {}; all.forEach(r=>{ cnt[r.qtype] = (cnt[r.qtype] || 0) + 1; });
@@ -1757,7 +1760,7 @@ const ExpCoach = {
       if(error){ let msg = error.message || String(error); try{ const bd = await error.context.json(); if(bd && bd.error === 'limit') msg = '오늘 쓸 수 있는 AI 횟수를 다 썼어요. 내일 다시 해 주세요.'; else if(bd && bd.error) msg = bd.error; }catch(_){} throw new Error(msg); }
       if(!data || !data.rewrite) throw new Error('다듬은 답변을 받지 못했어요');
       this.v.rw = { rewrite: data.rewrite, points: data.points || [] }; this.render();
-    }catch(e){ showToast(String(e.message || e), 'warn'); if(b){ b.disabled = false; b.textContent = '✎ AI로 말하기 좋게 다듬기'; } }
+    }catch(e){ showToast(errText(e), 'warn'); if(b){ b.disabled = false; b.textContent = '✎ AI로 말하기 좋게 다듬기'; } }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
   },
   practice(i){
     const v = this.v, q = (v._qs || [])[i]; if(!q) return;

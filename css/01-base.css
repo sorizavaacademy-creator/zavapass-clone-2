@@ -3780,7 +3780,7 @@
   .zp-foot-top{justify-content:center;}
   @media(max-width:560px){
     #modal-policy.modal-overlay{padding:10px;}
-    #modal-policy .modal-box{max-height:calc(100dvh - 20px);}
+    #modal-policy .modal-box{max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);} /* 2026-12-09 dvh를 모르는 예전 브라우저(크롬 107 이하)는 그 높이 값을 버려 창 높이 제한이 빠지던 것 — vh를 먼저 둠 */
     #modal-policy .modal-head{padding:14px 16px 12px;}
     #modal-policy .pp-head-row h2{font-size:18px;}
     #modal-policy .modal-body{padding:16px 18px 20px;}
@@ -3823,7 +3823,7 @@
   .ur-done-ic{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#E9F6EF;color:#137A4B;margin-bottom:14px;}
   @media(max-width:560px){
     #modal-usage-review.modal-overlay{padding:10px;align-items:flex-end;}
-    #modal-usage-review .modal-box{max-height:calc(100dvh - 20px);}
+    #modal-usage-review .modal-box{max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);} /* 2026-12-09 dvh를 모르는 예전 브라우저(크롬 107 이하)는 그 높이 값을 버려 창 높이 제한이 빠지던 것 — vh를 먼저 둠 */
     .ur-body{padding:24px 20px 4px;} .ur-foot{padding:12px 20px 18px;}
     .ur-title{font-size:19px;} .ur-desc{font-size:14px;margin-bottom:18px;}
     .ur-ta{font-size:16px;min-height:88px;}

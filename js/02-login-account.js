@@ -186,7 +186,19 @@ async function handleLogin(){
   const btn=document.getElementById('btn-login');
   btn.textContent='로그인 중…'; btn.disabled=true;
 
-  const { data, error } = await sb.auth.signInWithPassword({ email, password: pw });
+  // 2026-12-09 로그인 정보를 기기에 저장하다 실패하면(공용 PC 저장 공간이 가득 참 등) supabase-js가 오류를 결과로 주지 않고 던져
+  //   버튼이 '로그인 중…'에서 멈추던 것 → 받아서 안내. 저장 공간이 찼으면 지워도 되는 작은 기록만 정리하고 한 번 더 해 봄 (LoginStore, 이 파일 끝)
+  let data, error;
+  try{ ({ data, error } = await sb.auth.signInWithPassword({ email, password: pw })); }
+  catch(e){
+    let again = null;
+    if(LoginStore.isQuota(e) && LoginStore.tidy() > 0){ try{ ({ data, error } = await sb.auth.signInWithPassword({ email, password: pw })); }catch(e2){ again = e2; } } else again = e;
+    if(again){ console.warn('[로그인 중 오류]', again);
+      btn.textContent='로그인'; btn.disabled=false;
+      if(LoginStore.isQuota(again)) showLoginAlert('이 브라우저의 저장 공간이 가득 차 로그인하지 못했어요.', '다른 브라우저(크롬·엣지)로 로그인하거나 담당자에게 알려 주세요.');
+      else showLoginAlert('로그인하지 못했어요.', friendlyErr(again));
+      return; }
+  }
   if(error){
     btn.textContent='로그인'; btn.disabled=false;
     { const m = authErrorMessage(error, 'login'); showLoginAlert(m, /확인|문의/.test(m) ? '' : '입력한 내용을 확인한 뒤 다시 시도해 주세요.'); }
@@ -366,7 +378,7 @@ async function endInterviewForKick(){
 function userScopeReset(nextUid){
   if(nextUid && userScopeReset._uid === nextUid) return;   // 같은 학생이 다시 들어오면 그대로
   userScopeReset._uid = nextUid || null;
-  try{ clearTimeout(PrepSync._t); PrepSync._t = 0; PrepSync._p = null; PrepSync.loaded = false; PrepSync.profile = {}; }catch(_){}
+  try{ clearTimeout(PrepSync._t); PrepSync._t = 0; PrepSync._p = null; PrepSync.loaded = false; PrepSync.profile = {}; PrepSync.ok = false; PrepSync._dirty = false; }catch(_){}   // 2026-12-09 ok·_dirty도 계정마다
   try{ StartFlow.s = null; StartFlow.exps = []; }catch(_){}
   try{ Inbody.d = null; Inbody.peers = null; Inbody.loaded = false; Inbody._p = null; }catch(_){}
   try{ DocBox._loaded = false; DocBox.share = null; DocBox.busy = ''; DocBox.msg = null; }catch(_){}   // 2026-12-08 같은 창에서 다른 학생이 들어오면 앞 학생의 '교직원과 서류 함께 보기' 동의가 보이고, 저장된 서류도 다시 읽지 않아 '아직 없어요'로 보이던 것 (공용 PC)
@@ -500,8 +512,8 @@ const RealReport = {
     try{
       const { data, error } = await sb.from('interview_reports').select('*').eq('user_id', state.currentUser.id).order('created_at', { ascending:false }).limit(50);   // 본인 후기만 (담당자가 전화로 받아 이 사람에게 연결한 후기 포함)
       if(error) throw error;
-      this.mine = (data || []).filter(r=>!r.hidden || r.created_by === state.currentUser.id); this.loaded = true;
-    }catch(e){ console.warn('[면접 후기 불러오기]', (e && e.message) || e); this.mine = []; }
+      this.mine = (data || []).filter(r=>!r.hidden || r.created_by === state.currentUser.id); this.loaded = true; this.err = false;
+    }catch(e){ console.warn('[면접 후기 불러오기]', (e && e.message) || e); this.mine = []; this.err = true; }   // 2026-12-09 err: 못 읽었으면 '남긴 질문이 없어요' 대신 안내
     return this.mine;
   },
   latest(){ return this.mine[0] || null; },
@@ -753,7 +765,7 @@ const RealReport = {
       return `<article class="rr-dr-item"><div class="rr-dr-meta"><span>${meta}</span><span class="ra-res ${rrRes(r.result)}">${RR_RESULT[rrRes(r.result)]||''}</span></div>
         <ol>${(r.questions||[]).map(q=>`<li>${escapeHtml(q.q||'')}${(q.follow||[]).length ? `<ul>${q.follow.map(f=>`<li>${escapeHtml(f)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ol>
         ${r.added_count ? `<p class="rr-dr-added">연습 문항이 된 질문 ${r.added_count}개</p>` : ''}</article>`;
-    }).join('') : '<p class="rr-dr-empty">아직 남긴 질문이 없어요. 면접을 보고 나면 기억나는 질문을 남겨 주세요.</p>';
+    }).join('') : this.err ? '<p class="rr-dr-empty">남긴 질문을 불러오지 못했어요. 인터넷 연결을 확인한 뒤 다시 열어 주세요.</p>' : '<p class="rr-dr-empty">아직 남긴 질문이 없어요. 면접을 보고 나면 기억나는 질문을 남겨 주세요.</p>';   // 2026-12-09 못 읽은 것과 없는 것을 나눔
   },
   async setResult(id, result){
     try{
@@ -902,8 +914,8 @@ const Approval = {
   file:null, last:null, showForm:false,
   async load(){
     if(!state.currentUser) return null;
-    try{ const { data, error } = await sb.from('approval_requests').select('*').eq('user_id', state.currentUser.id).order('created_at', { ascending:false }).limit(1); if(error) throw error; this.last = (data && data[0]) || null; }
-    catch(e){ console.warn('[승인 요청 불러오기]', (e && e.message) || e); this.last = null; }
+    try{ const { data, error } = await sb.from('approval_requests').select('*').eq('user_id', state.currentUser.id).order('created_at', { ascending:false }).limit(1); if(error) throw error; this.last = (data && data[0]) || null; this.err = false; }
+    catch(e){ console.warn('[승인 요청 불러오기]', (e && e.message) || e); this.last = null; this.err = true; }   // 2026-12-09 err: 못 읽었으면 '보낸 요청 없음'으로 보고 다시 보내게 하지 않음
     return this.last;
   },
   render(){
@@ -927,6 +939,7 @@ const Approval = {
     if(f1){ f1.className = pending ? 'done' : 'on'; } if(f2){ f2.className = pending ? 'on' : ''; }
     if($('pd-after')) $('pd-after').hidden = !pending;
     const note = $('pd-note'); if(note){ note.className = 'pd-note'; note.textContent = pending ? '승인 전에는 면접 연습과 자기소개 코치를 쓸 수 없어요.' : '카카오톡으로 보냈다면 기다리시면 돼요. 승인되면 이 화면이 저절로 바뀌어요.'; }
+    if(note && this.err && !r) note.textContent = '보낸 요청을 불러오지 못했어요(인터넷 연결을 확인해 주세요). 이미 보냈다면 다시 보내지 않아도 돼요 — 승인되면 이 화면이 저절로 바뀌어요.';   // 2026-12-09 못 읽었을 때 새로 보내라는 화면만 보이던 것
     if(pending){
       sent.hidden = false; form.hidden = true;
       const at = new Date(r.created_at);
@@ -1357,7 +1370,7 @@ const ReportAdmin = {
   /** 지금 보고 있는 후기를 CSV(엑셀)로 */
   exportCsv(){
     const rows = this.view === 'detail' ? this.current() : this.periodRows(); if(!rows.length){ showToast('내려받을 후기가 없어요'); return; }
-    const esc = v=>{ const t = String(v==null?'':v).replace(/"/g,'""'); return /[",\n]/.test(t) ? `"${t}"` : t; };
+    const esc = csvCell;   // 2026-12-09 엑셀 수식으로 읽히는 글을 막는 공용 칸 만들기 (js/14) — 예전 것은 맨 앞 = + - @를 그대로 둠
     const lines = [['이름','분야','기관','면접일','결과','받은 방법','질문','꼬리질문','면접 형식','분위기·팁','등록일'].join(',')];
     rows.forEach(r=>{ const qs = r.questions||[];
       lines.push([this.who(r), rrFieldName(r.field_id), r.org||'', r.interview_date||'', RR_RESULT[rrRes(r.result)]||'', r.source==='phone'?'전화':'직접',
@@ -1580,3 +1593,12 @@ const AuthWatch = {
   reset(){ this.lost = false; if(this._iv){ clearInterval(this._iv); this._iv = null; } const b = document.getElementById('auth-banner'); if(b) b.hidden = true; },
 };
 AuthWatch.init();
+/* 2026-12-09 공용 PC에서 브라우저 저장 공간이 가득 차 로그인 정보를 저장하지 못할 때 (handleLogin에서 씀)
+   지우는 것은 다시 만들어지는 작은 기록뿐: 이미 쓴 질문 표시·최근 질문·공지 읽음·후기 알림 봄·면접관 사진 없음 기억.
+   못 올린 면접 기록(stenotalk_pending_rec_)·이어하기 답변(stenotalk_iv_draft_)·연습 메모(stenotalk_pnotes_·zp_prep_)·내 문장은 지우지 않음 */
+const LoginStore = {
+  SAFE: /^(zp_ibq_used:|zp_univq_recent_|stenotalk_notice_seen_|stenotalk_rr_seen_|zp_pz_miss$)/,
+  isQuota(e){ return !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014 || /quota/i.test(String(e.message || ''))); },
+  /** 지운 개수 */
+  tidy(){ let n = 0; try{ const ks = []; for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(k && this.SAFE.test(k)) ks.push(k); } ks.forEach(k=>{ try{ localStorage.removeItem(k); n++; }catch(_){} }); }catch(_){} return n; },
+};

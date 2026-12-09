@@ -446,7 +446,7 @@ const School = {
     const main = this.G('schl-main'); if(!main || !this.d) return;
     try{ AdminPg.subHome(); }catch(_){}
     const fn = this.view === 'roles' && this.edit ? 'vRoleEdit' : ({ overview:'vOverview', report:'vReport', students:'vStudents', records:'vRecords', growth:'vGrowth', tasks:'vTasks', talk:'vTalk', roles:'vRoles' }[this.view] || 'vOverview');
-    main.innerHTML = (this.d.errs.length ? `<p class="schl-warn">일부 자료를 읽지 못했어요 (${escapeHtml(this.d.errs.join(' · '))}). supabase/clone/007~010 적용을 확인해 주세요.</p>` : '') + this[fn]();
+    main.innerHTML = (this.d.errs.length ? `<p class="schl-warn">일부 자료를 읽지 못했어요 (${escapeHtml(this.d.errs.map(x=>String(x).split(':')[0]).join(' · '))}). ${state.currentUser && state.currentUser.isAdmin ? '(' + escapeHtml(this.d.errs.join(' · ')) + ') supabase/clone/007~010 적용을 확인해 주세요.' : '인터넷 연결을 확인한 뒤 다시 열어 주세요. 계속되면 담당자에게 알려 주세요.'}</p>` : '') + this[fn]();   // 2026-12-09 교직원에게 영어 원문·개발자용 SQL 안내가 보이던 것 → 무엇을 못 읽었는지만 (SQL 안내는 관리자에게만)
     this.bind(main);
     if(this.view === 'talk') this.loadTalk();
     if(this.view === 'roles' && !this.edit) this.loadRoleLog();
@@ -583,7 +583,7 @@ const School = {
     dr.querySelectorAll('[data-doc]').forEach(b=>b.onclick = async ()=>{ const pre = this.G('schl-doc'); pre.hidden = false; pre.textContent = '불러오는 중…';
       const col = b.dataset.doc === 'cv' ? 'cv_text' : 'resume_text';
       const r = await sb.from('user_resumes').select(col).eq('user_id', p.id).maybeSingle();
-      pre.textContent = r.error ? '불러오지 못했어요: ' + r.error.message : (r.data && r.data[col] ? DocQ.clean(r.data[col]).slice(0, 6000) : '내용이 없어요.');
+      pre.textContent = r.error ? '불러오지 못했어요. ' + friendlyErr(r.error) : (r.data && r.data[col] ? DocQ.clean(r.data[col]).slice(0, 6000) : '내용이 없어요.');   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
       try{ Activity.log('school_doc_view', { student: p.id, doc: b.dataset.doc }); }catch(_){} });
     const add = dr.querySelector('[data-noteadd]'); if(add) add.onclick = ()=>this.addNote(p);
   },
@@ -597,7 +597,7 @@ const School = {
     const box = this.G('schl-notes'); if(!box) return;
     const r = await sb.from('staff_notes').select('id,author_id,body,created_at').eq('student_id', p.id).order('created_at', { ascending:false }).limit(50);
     if(this.sel !== p.id) return;
-    if(r.error){ box.innerHTML = `<p class="schl-warn">메모를 불러오지 못했어요: ${escapeHtml(r.error.message)}</p>`; return; }
+    if(r.error){ box.innerHTML = `<p class="schl-warn">메모를 불러오지 못했어요. ${escapeHtml(friendlyErr(r.error))}</p>`; return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     const me = state.currentUser.id, adm = this.can('admin');
     box.innerHTML = (r.data || []).length ? `<ul class="schl-notes">${r.data.map(n=>{ const a = this.d.pMap[n.author_id]; return `<li><p>${escapeHtml(n.body)}</p><small>${escapeHtml(a ? `${a.name} (${SC_ROLE[a.role] || ''})` : '알 수 없음')} · ${formatDateFull(n.created_at)}${(n.author_id === me || adm) ? ` · <button type="button" class="fl-del" data-ndel="${n.id}">지우기</button>` : ''}</small></li>`; }).join('')}</ul>` : '<p class="schl-dim">아직 남긴 메모가 없어요.</p>';
     box.querySelectorAll('[data-ndel]').forEach(b=>b.onclick = async ()=>{ if(!confirm('이 메모를 지울까요?')) return; const { error } = await sb.from('staff_notes').delete().eq('id', b.dataset.ndel); if(error) return showToast('지우지 못했어요. ' + friendlyErr(error), 'warn'); this.loadNotes(p); });
@@ -629,7 +629,7 @@ const School = {
         return `<tr class="schl-click" data-rec="${r.id}" tabindex="0"><td>${formatDateShort(r.created_at)}</td><td><b>${escapeHtml(p.name || '')}</b></td><td>${escapeHtml(p.dept || '–')}</td><td>${escapeHtml(r.company_name ? `${r.company_name}` : (r.field_name || ''))}${r.company_name ? `<small>${escapeHtml(r.field_name || '')}</small>` : ''}</td><td>${this.modeName(r)}</td><td class="r">${r.question_count || 0}</td><td class="r">${r.score != null ? `<b class="${r.score < 60 ? 'schl-low' : ''}">${r.score}</b>` : '–'}</td><td class="r">${escapeHtml(r.duration_label ? durText(r.duration_label) : '–')}</td></tr>`; }).join('')}</tbody></table>${rows.length > f.shown ? `<button type="button" class="schl-btn ghost wide" data-more="1">${Math.min(200, rows.length - f.shown)}건 더 보기 (남은 ${rows.length - f.shown}건)</button>` : ''}` : '<p class="schl-empty pad">조건에 맞는 기록이 없어요.</p>'}</section><div class="schl-acts schl-bottom"><button type="button" class="btn btn-outline" onclick="School.open('report')">보고서 만들기</button></div>`;
   },
   csv(){
-    const rows = this.recRows(), M = this.d.sMap, esc = v=>{ const t = String(v == null ? '' : v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+    const rows = this.recRows(), M = this.d.sMap, esc = csvCell;   // 2026-12-09 엑셀 수식으로 읽히는 글을 막는 공용 칸 만들기 (js/14) — 예전 것은 학생 이름 맨 앞 = + - @를 그대로 둠
     const head = ['날짜', '이름', '이메일', '단과대학', '학과', '분야', '기업·기관', '방식', '문항 수', '점수', '걸린 시간'];
     const lines = [head].concat(rows.map(r=>{ const p = M[r.user_id] || {}; return [formatDateFull(r.created_at), p.name, p.email, p.college, p.dept, r.field_name, r.company_name, this.modeName(r), r.question_count, r.score, r.duration_label ? durText(r.duration_label) : '']; }));
     const blob = new Blob(['﻿' + lines.map(l=>l.map(esc).join(',')).join('\r\n')], { type:'text/csv;charset=utf-8' });
@@ -652,7 +652,7 @@ const School = {
     const [fb, nt] = await Promise.all([sb.from('feedback').select('id,user_id,kind,message,screen,status,created_at,reply,replied_at,auto').order('created_at', { ascending:false }).limit(200), sb.from('notices').select('*').order('created_at', { ascending:false }).limit(50)]);
     if(this.view !== 'talk') return;
     const fbBox = this.G('schl-fb'), ntBox = this.G('schl-nt'); if(!fbBox) return;
-    if(fb.error) fbBox.innerHTML = `<p class="schl-warn">의견을 불러오지 못했어요: ${escapeHtml(fb.error.message)}</p>`;
+    if(fb.error) fbBox.innerHTML = `<p class="schl-warn">의견을 불러오지 못했어요. ${escapeHtml(friendlyErr(fb.error))}</p>`;   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     else { const list = (fb.data || []).filter(x=>!x.auto && (this.fbAll || !x.reply)); this.fbNew = (fb.data || []).filter(x=>x.status === '새 글' && !x.auto).length; this.paintSide();
       fbBox.innerHTML = list.length ? `<ul class="schl-fbl">${list.map(x=>{ const p = this.d.pMap[x.user_id]; return `<li><div class="schl-fb-h"><span class="schl-tag ${x.reply ? 'ok' : 'new'}">${x.reply ? '답장함' : escapeHtml(x.status || '새 글')}</span><b>${escapeHtml(p ? p.name : '알 수 없음')}</b><small>${escapeHtml(p && p.dept ? p.dept : '')} · ${escapeHtml(x.kind || '의견')} · ${formatDateFull(x.created_at)}</small></div>
         <p class="schl-fb-m">${escapeHtml(x.message)}</p>${x.reply ? `<p class="schl-fb-r"><b>답장</b> ${escapeHtml(x.reply)}</p>` : ''}
@@ -660,7 +660,7 @@ const School = {
       fbMarkSeen(fb.data); this.fbNew = 0;
       fbBox.querySelectorAll('[data-reply]').forEach(b=>b.onclick = async ()=>{ const t = this.G('schl-rp-' + b.dataset.reply).value.trim(); if(!t) return showToast('답장 내용을 적어 주세요');
         const { error } = await sb.rpc('reply_feedback', { p_id: +b.dataset.reply, p_reply: t, p_status: '답장함' }); if(error) return showToast('보내지 못했어요. ' + friendlyErr(error), 'warn'); showToast('답장을 보냈어요', 'ok'); this.loadTalk(); }); }
-    if(nt.error) ntBox.innerHTML = `<p class="schl-warn">공지를 불러오지 못했어요: ${escapeHtml(nt.error.message)}</p>`;
+    if(nt.error) ntBox.innerHTML = `<p class="schl-warn">공지를 불러오지 못했어요. ${escapeHtml(friendlyErr(nt.error))}</p>`;   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     else { const now = Date.now(); ntBox.innerHTML = (nt.data || []).length ? `<ul class="schl-ntl">${nt.data.map(n=>{ const ended = n.ends_at && new Date(n.ends_at) < now, on = n.active && !ended;
         return `<li><div><b>${escapeHtml(n.title)}</b><small>${formatDateFull(n.created_at)}${n.ends_at ? ` ~ ${formatDateShort(n.ends_at)}` : ''}</small></div><span class="schl-tag ${on ? 'ok' : 'mute'}">${on ? '보이는 중' : ended ? '기간 끝' : '꺼짐'}</span>${!ended ? `<button type="button" class="fl-del" data-ntog="${n.id}" data-on="${n.active ? 1 : 0}">${n.active ? '끄기' : '켜기'}</button>` : ''}<button type="button" class="fl-del" data-ntdel="${n.id}">지우기</button></li>`; }).join('')}</ul>` : '<p class="schl-empty">올린 공지가 없어요.</p>';
       ntBox.querySelectorAll('[data-ntog]').forEach(b=>b.onclick = async ()=>{ const { error } = await sb.from('notices').update({ active: b.dataset.on !== '1', updated_at: new Date().toISOString() }).eq('id', b.dataset.ntog); if(error) return showToast('바꾸지 못했어요. ' + friendlyErr(error), 'warn'); this.loadTalk(); });
@@ -723,7 +723,7 @@ const School = {
   async loadRoleLog(){
     const box = this.G('schl-rlog'); if(!box) return;
     const r = await sb.from('role_log').select('*').order('created_at', { ascending:false }).limit(30);
-    if(r.error){ box.innerHTML = `<p class="schl-warn">기록을 불러오지 못했어요: ${escapeHtml(r.error.message)}</p>`; return; }
+    if(r.error){ box.innerHTML = `<p class="schl-warn">기록을 불러오지 못했어요. ${escapeHtml(friendlyErr(r.error))}</p>`; return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     const nm = id=>{ const p = this.d && this.d.pMap[id]; return p ? p.name : (id ? '알 수 없음' : '시스템'); };
     box.innerHTML = (r.data || []).length ? `<ul class="schl-log">${r.data.map(l=>`<li><time>${formatDateFull(l.created_at)}</time><span><b>${escapeHtml(nm(l.user_id))}</b> ${escapeHtml(SC_ROLE[l.old_role] || l.old_role || '')} → <b>${escapeHtml(SC_ROLE[l.new_role] || l.new_role || '')}</b>${(l.new_scope || []).length ? ` (${escapeHtml(l.new_scope.join(', '))})` : ''}${l.old_status !== l.new_status ? ` · ${escapeHtml(l.new_status === '이용 중지' ? '이용 중지' : '이용 중으로')}` : ''}${l.reason ? ` <em>“${escapeHtml(l.reason)}”</em>` : ''}</span><small>바꾼 사람 ${escapeHtml(nm(l.changed_by))}</small></li>`).join('')}</ul>` : '<p class="schl-dim">아직 바꾼 기록이 없어요.</p>';
   },
@@ -1640,7 +1640,8 @@ async function renderGrowthPage(){
     ['목표 75점까지', toGoal==null?'–':(toGoal===0?'달성':toGoal), toGoal?'점':'', toGoal==null?'':(toGoal===0?'목표를 넘었어요':(d&&d>0&&Math.ceil(toGoal*pool.length/(2*d))<=50?`지금 속도면 약 ${Math.ceil(toGoal*pool.length/(2*d))}회 뒤`:'꾸준히 하면 올라가요')), '', false]
   ].map(([l,v,u,n,dd,down])=>`<div class="gw-kpi"><div class="l">${l}</div><div class="v"><b>${v}</b><span>${u}</span>${dd?`<span class="d${down?' down':''}">${dd}</span>`:''}</div><div class="n">${n}</div></div>`).join('');
   const line = document.getElementById('gw-line');
-  if(line) line.innerHTML = pool.length >= 2 ? gwLineSvg(pool.slice(-12)) : `<div class="d3-empty"><p class="d3-empty-title">${pool.length===1?'비교할 기록이 더 필요해요':'아직 연습 기록이 없어요'}</p><p class="d3-empty-desc">${days?'기간을 "전체"로 바꾸면 더 많은 기록이 보여요.':'첫 모의면접을 마치면 여기에 점수 흐름이 쌓여요.'}</p></div>`;
+  if(line && !all.length && state.historyError) line.innerHTML = `<div class="d3-empty"><p class="d3-empty-title">면접 기록을 불러오지 못했어요</p><p class="d3-empty-desc">인터넷 연결을 확인한 뒤 다시 불러와 주세요. 기록은 지워지지 않았어요.</p><button type="button" class="d3-btn d3-btn-ghost zs-btn" onclick="renderDashboard()">다시 불러오기</button></div>`;   // 2026-12-09 기록을 못 읽었는데 '아직 연습 기록이 없어요'로 보이던 것 (renderDashboard가 성장 화면도 다시 그림)
+  else if(line) line.innerHTML = pool.length >= 2 ? gwLineSvg(pool.slice(-12)) : `<div class="d3-empty"><p class="d3-empty-title">${pool.length===1?'비교할 기록이 더 필요해요':'아직 연습 기록이 없어요'}</p><p class="d3-empty-desc">${days?'기간을 "전체"로 바꾸면 더 많은 기록이 보여요.':'첫 모의면접을 마치면 여기에 점수 흐름이 쌓여요.'}</p></div>`;
   try{ renderActivityCalendar(); }catch(_){}
   // 이정표
   const first70 = all.find(h=>h.score>=70), first80 = all.find(h=>h.score>=80), tenth = all[9];
@@ -2136,7 +2137,7 @@ const SchoolTasks = {
     if(this.saving) return; this.saving = true; School.render();
     let r; try{ r = await sb.from('practice_tasks').update({ active: !t.active, updated_at: new Date().toISOString() }).eq('id', t.id).select().single(); }catch(e){ r = { error: e }; }
     this.saving = false;
-    if(!r || r.error || !r.data){ try{ showToast(`바꾸지 못했어요 (${(r && r.error && r.error.message) || '인터넷 연결을 확인해 주세요'}).`, 'warn'); }catch(_){} School.render(); return; }
+    if(!r || r.error || !r.data){ try{ showToast(`바꾸지 못했어요 (${r && r.error ? friendlyErr(r.error) : '인터넷 연결을 확인해 주세요'}).`, 'warn'); }catch(_){} School.render(); return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     Object.assign(t, r.data); try{ showToast(t.active ? '과제를 다시 열었어요.' : '과제를 닫았어요. 학생 홈에서 사라져요.'); }catch(_){} School.render();
   },
   csv(t){   // 2026-12-09 '마지막 연습'을 기기 날짜로 (예전엔 UTC 날짜라 아침 9시 전 연습이 전날로 적힘)

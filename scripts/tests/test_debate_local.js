@@ -15,7 +15,7 @@ const SRC = [fnSrc('function escapeHtml(s)'), obj('Debate'), obj('DebateLocal'),
 function mk(o = {}) {
   const out = { toasts: [], invokes: [], html: '', inserts: [] };
   const ta = { value: o.text || '', focus() {} }, btn = { disabled: false, textContent: '' };
-  const ctx = vm.createContext({ Promise, console: o.quiet === false ? console : { log() {}, warn() {}, error() {} }, Set, Date, Math, JSON, Object, Array, String, Number, setTimeout, clearInterval, setInterval: () => 1,
+  const ctx = vm.createContext({ errText: e => String((e && e.message) || e), Promise, console: o.quiet === false ? console : { log() {}, warn() {}, error() {} }, Set, Date, Math, JSON, Object, Array, String, Number, setTimeout, clearInterval, setInterval: () => 1,
     PracticeKit: { aiOn: o.aiOn || (async () => !!o.ai), stopMic() {}, _mic: null },
     DebateVoice: { stop() {} }, showToast: m => out.toasts.push(m),
     sb: { functions: { invoke: (n, a) => { out.invokes.push([n, a.body.action]); return (o.invoke || (() => Promise.resolve({ data: null, error: { message: 'Edge Function returned a non-2xx status code', context: { json: async () => ({}) } } })))(a.body); } },

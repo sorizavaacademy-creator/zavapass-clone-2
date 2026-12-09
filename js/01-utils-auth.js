@@ -26,7 +26,9 @@ function friendlyErr(e){
   const raw = String((e && (e.message || e.error_description || e.msg)) || e || '');
   let t;
   if((typeof navigator!=='undefined' && navigator.onLine === false) || /Failed to fetch|NetworkError|Load failed|network|ERR_/i.test(raw)) t = '인터넷 연결이 불안정해요. 연결을 확인한 뒤 다시 시도해 주세요.';
-  else if(/JWT|expired|401|not authenticated|invalid claim|refresh token/i.test(raw)) t = '로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요.';
+  else if(/JWT|expired|401|not authenticated|invalid claim|refresh token|Auth session missing/i.test(raw)) t = '로그인이 만료됐어요. 다시 로그인한 뒤 시도해 주세요.';   // 2026-12-09 로그인이 끊긴 채 누르면 오는 'Auth session missing!'이 '잠시 후 다시'로 나오던 것
+  else if(/schema cache|does not exist|PGRST20[245]|42P01|42703|42883/i.test(raw + ' ' + ((e && e.code) || ''))) t = '아직 준비되지 않은 기능이에요. 담당자에게 알려 주세요.';   // 2026-12-09 표·칸·DB 함수가 아직 없으면(SQL 실행 전) 원인 모를 '잠시 후 다시'로 나와 계속 다시 누르던 것
+  else if(/Edge Function/i.test(raw)) t = '서버 기능이 지금 응답하지 않아요. 잠시 후 다시 시도해 주세요.';   // 2026-12-09 서버 함수가 없거나 실패한 것(영어 원문만 오던 곳)
   else if(/timeout|timed out|AbortError|시간 초과/i.test(raw)) t = '응답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.';
   else if(/quota|429|rate limit|too many/i.test(raw)) t = '요청이 몰려 잠시 쉬어야 해요. 1분 뒤 다시 시도해 주세요.';
   else if(/permission|policy|403|row-level|not allowed/i.test(raw)) t = '권한이 없어 처리하지 못했어요. 담당자에게 문의해 주세요.';
@@ -34,6 +36,8 @@ function friendlyErr(e){
   const admin = !!(typeof state!=='undefined' && state.currentUser && state.currentUser.isAdmin);
   return admin && raw ? t + ' (' + raw.slice(0, 80) + ')' : t;
 }
+/** 2026-12-09 앱이 직접 만든 우리말 오류(예: 'AI 사용 횟수를 다 썼어요')는 그대로, 영어 원문은 friendlyErr로 — 학생·교직원 화면에 영어 오류가 그대로 보이던 것 */
+function errText(e){ const m = String((e && (e.message || e.error_description || e.msg)) || e || ''); return /[가-힣]/.test(m) ? m : friendlyErr(e); }
 /** 창(모달)이 열리거나 닫히면, 그 전에 떠 있던 안내(0.8초 넘은 것)는 정리 — 새 창의 버튼·내용을 가리지 않게 */
 function clearOldToasts(ms){ try{ const now = Date.now(); document.querySelectorAll('#toast-container .toast').forEach(t=>{ if(now - (+t.dataset.t||0) > (ms||800) && !t.classList.contains('out')){ t.classList.add('out'); setTimeout(()=>t.remove(), 260); } }); }catch(_){} }
 try{ new MutationObserver(muts=>{ if(muts.some(m=>m.target.classList && m.target.classList.contains('modal-overlay') && (m.oldValue||'').includes('active') !== m.target.classList.contains('active'))) clearOldToasts(); })

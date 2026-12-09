@@ -2022,7 +2022,7 @@ const MyProf = {
   async render(quick){
     const box = document.getElementById('mp-prof'); if(!box) return; const esc = escapeHtml;
     if(!quick){   // '바꾸기'·'취소'·'저장' 뒤에는 다시 불러오지 않고 바로 그림 (입력칸이 늦게 바뀌지 않게)
-      try{ if(!PrepSync.loaded) await Promise.race([PrepSync.pull(), new Promise(r=>setTimeout(r, 3000))]); }catch(_){}
+      try{ if(!PrepSync.ok) await Promise.race([PrepSync.pull(), new Promise(r=>setTimeout(r, 3000))]); }catch(_){}   // 2026-12-09 loaded → ok: 읽기에 실패했으면 열 때마다 다시 읽음
       try{ if(!PracticeKit.plan) await PracticeKit.loadPlan(); }catch(_){} }
     const pr = PrepSync.profile || {}, pl = PracticeKit.plan || {};
     const org = pl.company_name || pr.org || '', job = pl.job || pr.job || '';
@@ -2062,7 +2062,7 @@ const MyProf = {
         if(!dept) return showToast('전공을 적어 주세요'); if(!grade) return showToast('학년을 골라 주세요');
         PrepSync.profile = Object.assign({}, PrepSync.profile, { dept, grade });
         try{ if(StartFlow.s && StartFlow.s.major){ StartFlow.s.major.dept = dept; StartFlow.s.major.grade = grade; } }catch(_){}   // 저장할 때 면접 준비 화면 값이 덮어쓰지 않게
-        await PrepSync.flush();
+        const r = await PrepSync.flush(); if(r && !r.ok) return showToast(PrepSync.notSaved(r), 'warn');   // 2026-12-09 서버에 못 써도 '저장했어요'가 뜨던 것 (고치던 칸은 열어 둠)
       } else {
         const pl = PracticeKit.plan;
         const val = k === 'org' ? v('mp-ed-org') : v('mp-ed-job'), oid = k === 'org' ? (v('mp-ed-orgid') || null) : null;
@@ -2074,10 +2074,10 @@ const MyProf = {
         }
         // 면접 날짜가 없어도 저장 (D-day를 처음 만들 때 이 값이 미리 채워짐)
         PrepSync.profile = Object.assign({}, PrepSync.profile, k === 'org' ? { org: val, org_id: oid || '' } : { job: val });
-        await PrepSync.flush();
+        const r = await PrepSync.flush(); if(r && !r.ok) return showToast(PrepSync.notSaved(r), 'warn');   // 2026-12-09 위와 같음
       }
       this.edit = ''; await this.render(true); showToast('저장했어요', 'ok');
-    }catch(e){ showToast('저장하지 못했어요. ' + (e && e.message || ''), 'warn'); }
+    }catch(e){ showToast('저장하지 못했어요. ' + errText(e), 'warn'); }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
   },
 };
 
@@ -2088,7 +2088,7 @@ async function renderMyPageResume(){
   const { data, error } = await sb.from('user_resumes').select('file_name, resume_text, updated_at')
     .eq('user_id', state.currentUser.id).maybeSingle();
   if(error){
-    box.innerHTML = `<span style="color:var(--danger);">불러오지 못했습니다: ${escapeHtml(error.message)}</span>`;
+    box.innerHTML = `<span style="color:var(--danger);">불러오지 못했어요. ${escapeHtml(friendlyErr(error))}</span>`;   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     delBtn.style.display = 'none';
     return;
   }
@@ -2127,7 +2127,7 @@ async function handleMyPageResumeUpload(event){
     { const lbl = document.getElementById('resume-drop-label'); if(lbl) lbl.textContent = file.name; }
     await renderMyPageResume();
   }catch(err){
-    s.className='resume-status warn'; s.textContent = err && err.friendly ? err.message : '파일 내용을 읽지 못했어요: '+(err.message||err);
+    s.className='resume-status warn'; s.textContent = err && err.friendly ? err.message : '파일 내용을 읽지 못했어요. 파일이 열리는지 확인한 뒤 다시 올려 주세요.';   // 2026-12-09 읽기 도구의 영어 원문 대신 할 일을 알려 줌
   }
 }
 async function deleteSavedResumeFromMyPage(){
@@ -2199,7 +2199,7 @@ async function renderMyPageCv(){
   const box = document.getElementById('mp-cv'), del = document.getElementById('mp-cv-delete'); if(!box) return;
   box.innerHTML = '<span style="color:var(--slate-400);">불러오는 중…</span>';
   const { data, error } = await sb.from('user_resumes').select('cv_file_name, cv_text, cv_updated_at').eq('user_id', state.currentUser.id).maybeSingle();
-  if(error){ box.innerHTML = `<span style="color:var(--danger);">불러오지 못했습니다: ${escapeHtml(error.message)}</span>`; if(del) del.style.display='none'; return; }
+  if(error){ box.innerHTML = `<span style="color:var(--danger);">불러오지 못했어요. ${escapeHtml(friendlyErr(error))}</span>`; if(del) del.style.display='none'; return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
   if(!data || !data.cv_text){ box.innerHTML = '<span style="color:var(--slate-400);">저장된 이력서가 없어요. 올리면 이력서에 적힌 경력·활동으로 맞춤 질문과 꼬리질문이 나와요.</span>'; if(del) del.style.display='none'; return; }
   const cleanC = DocQ.clean(data.cv_text);
   box.innerHTML = `<div class="mp-resume-name">${escapeHtml(data.cv_file_name || '이력서')}</div><div class="mp-resume-meta">${data.cv_updated_at ? formatDateFull(data.cv_updated_at) + ' 저장 · ' : ''}약 ${cleanC.length.toLocaleString()}자 · 질문 후보 ${DocQ.fromCv(cleanC).length}개</div><p class="mp-resume-preview">${escapeHtml(cleanC.slice(0, 300))}</p>`;

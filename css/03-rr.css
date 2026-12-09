@@ -74,7 +74,7 @@
 .nt-who .nt-new{ margin:0 0 0 6px; }
 .nt-empty{ display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; padding:28px 8px; color:var(--rr-ink3, #66666c); font-size:13.5px; } .nt-empty b{ color:var(--rr-ink, #1c1c1e); font-size:15px; }
 @media(max-width:640px){
-  .nt-panel{ position:fixed; left:12px; right:12px; top:64px; width:auto; max-height:calc(100dvh - 88px); }
+  .nt-panel{ position:fixed; left:12px; right:12px; top:64px; width:auto; max-height:calc(100vh - 88px); max-height:calc(100dvh - 88px); } /* 2026-12-09 dvh를 모르는 예전 브라우저(크롬 107 이하)는 그 높이 값을 버려 창 높이 제한이 빠지던 것 — vh를 먼저 둠 */
   .nt-bubble{ right:-44px; } .nt-bubble::before{ right:59px; }
 }
 
@@ -597,9 +597,9 @@ body.rr-drawer-open #fb-fab, body.rr-drawer-open #help-fab{ display:none !import
 /* ===== 2026-10-21o 휴대폰(아이폰·갤럭시) 점검 수정 ===== */
 @keyframes toastInTop{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:none;}}
 /* 아이폰 사파리: 100vh가 아래 주소창 높이까지 포함해서, 창 아래쪽 버튼이 가려지던 곳은 실제 보이는 높이(dvh)로 */
-.hs-sheet{ max-height:calc(100dvh - 32px); }
-#screen-pending.pd-locked .pd-card{ max-height:calc(100dvh - 48px); }
-#screen-pending.pd-locked .pd{ min-height:100dvh; }
+.hs-sheet{ max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); }
+#screen-pending.pd-locked .pd-card{ max-height:calc(100vh - 48px); max-height:calc(100dvh - 48px); }
+#screen-pending.pd-locked .pd{ min-height:100vh; min-height:100dvh; } /* 2026-12-09 dvh를 모르는 예전 브라우저(크롬 107 이하)는 그 높이 값을 버려 창 높이 제한이 빠지던 것 — vh를 먼저 둠 */
 /* '준비되셨나요?' 창: 안내가 길면 안내만 스크롤하고 '시작' 버튼은 항상 보이게 (작은 휴대폰에서 버튼이 잘리던 문제) */
 .modal-box > .ready-steps{ flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
 /* 면접 준비 창: 마이크·카메라 이름이 길면(블루투스 이어폰 등) 칸이 창 밖으로 밀려나던 문제 */

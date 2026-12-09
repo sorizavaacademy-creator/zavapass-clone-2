@@ -126,7 +126,7 @@ function slowSb() {
   { const mk = () => { const sb = slowSb(), els = {}, mounts = [];
       const el = id => (els[id] = els[id] || { id, textContent: '', innerHTML: '', style: {}, dataset: {}, classList: { _on: false, add() { this._on = true; }, remove() { this._on = false; }, contains() { return this._on; } } });
       const st = { currentUser: { id: 'staff1', isAdmin: true }, historyRecords: [], recordViewOther: true };
-      const c = vm.createContext({ console, Promise, String, state: st, sb, escapeHtml: esc, durText: x => x, setReviewMiniHtml: () => '', nonverbalMiniHtml: () => '',
+      const c = vm.createContext({ friendlyErr: e => String((e && e.message) || e), console, Promise, String, state: st, sb, escapeHtml: esc, durText: x => x, setReviewMiniHtml: () => '', nonverbalMiniHtml: () => '',
         RecordPdf: { nameOf: () => 'n', ctx: null }, RecordComments: { mountStaff: (b, rid) => mounts.push(rid), mountStudent: (b, rid) => mounts.push(rid) },
         document: { getElementById: el } });
       vm.runInContext(fnSrc('async function openRecordDetailOld(recordId, fromList){') + '\nthis.open = openRecordDetailOld;', c);

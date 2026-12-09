@@ -853,9 +853,10 @@ function renderHomeExtras(history, isAdmin, expired){
   if(!wk || !reco || !repSec) return;
   if(isAdmin){ wk.style.display = 'none'; reco.style.display = 'none'; repSec.style.display = 'none'; return; }
   // 2026-11-02l 대학 데모 홈: 첫 이용 안내 · 성장 요약 (실제 기록만 씀. 비교는 같은 분야 기록끼리)
-  { const fg = document.getElementById('hm-first'); if(fg) fg.hidden = history.length > 0; }
+  { const fg = document.getElementById('hm-first'); if(fg) fg.hidden = history.length > 0 || !!state.historyError; }   // 2026-12-09 기록을 못 읽었으면 '처음 쓰는 분' 안내를 띄우지 않음
   { const box = document.getElementById('hm-sum'); if(box){
-    if(!history.length) box.innerHTML = '<p class="qa-empty">아직 면접 기록이 없어요. 첫 면접을 마치면 점수와 변화가 여기에 보여요.</p>';
+    if(!history.length && state.historyError) box.innerHTML = '<p class="qa-empty">면접 기록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요. 기록은 지워지지 않았어요.</p><button type="button" class="d3-btn d3-btn-ghost zs-btn" onclick="renderDashboard()">다시 불러오기</button>';   // 2026-12-09 못 읽었는데 '아직 기록이 없어요'로 보이던 것
+    else if(!history.length) box.innerHTML = '<p class="qa-empty">아직 면접 기록이 없어요. 첫 면접을 마치면 점수와 변화가 여기에 보여요.</p>';
     else { const last = history[0], same = history.filter(h=>h.fieldId === last.fieldId && h.score != null); const prev = same[1];
       const avg = Math.round(history.filter(h=>h.score != null).reduce((a,h)=>a+h.score,0) / Math.max(1, history.filter(h=>h.score != null).length));
       const diff = prev && last.score != null ? last.score - prev.score : null;
@@ -1091,35 +1092,55 @@ const FLOW_DIFFS = { '하':{ t:'기본 질문 위주', d:'쉬운 직무 질문 �
    이 기기 저장(localStorage)은 빠른 표시용으로 함께 씀. DB를 못 쓰면 지금처럼 이 기기에만 남음 */
 const PrepSync = {
   loaded:false, profile:{}, _t:0, _p:null,
+  // 2026-12-09 ok: 서버 것을 실제로 읽었는지. 읽기에 실패했는데도 다 읽은 것으로 두고 저장하면, 이 기기에 있는 것만 서버에 덮어써
+  //   다른 기기에서 쓴 경험·메모·학년/학과가 지워지던 것 → 못 읽었으면 저장 전에 다시 읽고, 끝내 못 읽으면 서버에 쓰지 않음(_dirty: 읽으면 그때 저장)
+  ok:false, _dirty:false,
   prefix(){ return `zp_prep_${(state.currentUser && state.currentUser.id) || 'me'}_`; },
   pull(){
     if(this._p) return this._p;
     if(!state.currentUser){ return Promise.resolve(); }
-    this._p = (async ()=>{
+    const uid = state.currentUser.id;
+    const p = this._p = (async ()=>{
       try{
-        const { data, error } = await sb.from('prep_state').select('experiences,prep,profile').eq('user_id', state.currentUser.id).maybeSingle();
+        const { data, error } = await sb.from('prep_state').select('experiences,prep,profile').eq('user_id', uid).maybeSingle();
         if(error) throw error;
+        if(uid !== (state.currentUser && state.currentUser.id)) return;   // 2026-12-09 읽는 사이 계정이 바뀌면 앞 사람 경험을 새 계정에 넣지 않음
         if(data){
-          if(Array.isArray(data.experiences) && !StartFlow.exps.length) StartFlow.exps = data.experiences.filter(e=>e && e.id && e.text).slice(0, 30);
+          // 2026-12-09 늦게 읽혔으면(3~4초 기다리다 먼저 진행) 그사이 이 기기에서 더한 경험을 버리지 않고 서버 것 뒤에 붙임 (전엔 이 기기에 하나라도 있으면 서버 것을 버림)
+          if(Array.isArray(data.experiences)){ const got = data.experiences.filter(e=>e && e.id && e.text), have = new Set(got.map(e=>e.id));
+            StartFlow.exps = got.concat((StartFlow.exps || []).filter(e=>e && e.id && !have.has(e.id))).slice(-30); }
           const pre = this.prefix();
           Object.entries(data.prep || {}).forEach(([k, v])=>{ try{ const cur = JSON.parse(localStorage.getItem(pre + k) || '{}'); const m = Object.assign({}, v || {});
             Object.entries(cur).forEach(([qid, r])=>{ m[qid] = Object.assign({}, m[qid] || {}, r || {}); }); localStorage.setItem(pre + k, JSON.stringify(m)); }catch(_){} });
-          this.profile = data.profile || {};
+          // 2026-12-09 읽기 전에 이 기기에서 고친 값(빈 값 아닌 것)은 남김 — 전엔 서버 값으로 통째로 바꿔 방금 고친 학년·학과가 사라짐
+          const mine = {}; Object.entries(this.profile || {}).forEach(([k, v])=>{ if(v !== '' && v != null) mine[k] = v; });
+          this.profile = Object.assign({}, data.profile || {}, mine);
         }
-      }catch(e){ console.warn('[연습 준비 불러오기 실패 — 이 기기 기록만 씀]', e.message || e); }
-      this.loaded = true;
+        this.ok = true;
+        if(this._dirty){ this._dirty = false; this.save(); }   // 2026-12-09 못 읽어 미뤄 둔 저장을 이제 함
+      }catch(e){ console.warn('[연습 준비 불러오기 실패 — 이 기기 기록만 씀]', e.message || e); if(this._p === p) this._p = null; }   // 2026-12-09 다음에 다시 읽음
+      if(uid === (state.currentUser && state.currentUser.id)) this.loaded = true;
     })();
-    return this._p;
+    return p;
   },
   save(){ clearTimeout(this._t); this._t = setTimeout(()=>this.flush(), 800); },
+  /** 2026-12-09 저장 못 했을 때 알림 글 */
+  notSaved(r){ return r && r.local ? '지금은 저장된 내용을 불러오지 못해 서버에 저장하지 않았어요. 연결을 확인한 뒤 다시 저장해 주세요' : '서버에 저장하지 못했어요. 잠시 후 다시 저장해 주세요'; },
+  /** 2026-12-09 결과를 돌려줌: { ok } — ok가 아니면 서버에 못 씀(local: 서버 것을 못 읽어 일부러 안 씀) */
   async flush(){
-    if(!state.currentUser) return;
+    if(!state.currentUser) return { ok:false };
+    const uid = state.currentUser.id;
+    if(!this.ok){   // 2026-12-09 서버 것을 아직 못 읽었으면 먼저 읽고 합친 뒤 씀 — 못 읽으면 덮어쓰지 않음
+      try{ await Promise.race([this.pull(), new Promise(r=>setTimeout(r, 4000))]); }catch(_){}
+      if(uid !== (state.currentUser && state.currentUser.id)) return { ok:false };
+      if(!this.ok){ this._dirty = true; console.warn('[연습 준비 저장 미룸 — 서버 것을 못 읽어 덮어쓰지 않음, 이 기기에는 남아 있음]'); return { ok:false, local:true }; }
+    }
     const pre = this.prefix(), prep = {};
     try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(k && k.startsWith(pre)) prep[k.slice(pre.length)] = JSON.parse(localStorage.getItem(k) || '{}'); } }catch(_){}
     const s = StartFlow.s; if(s && s.major){ this.profile = Object.assign({}, this.profile, { grade: s.major.grade || this.profile.grade || '', dept: s.major.dept || this.profile.dept || '' }); }
-    try{ const { error } = await sb.from('prep_state').upsert({ user_id: state.currentUser.id, experiences: StartFlow.exps.slice(0, 30), prep, profile: this.profile, updated_at: new Date().toISOString() });
-      if(error) throw error; }
-    catch(e){ console.warn('[연습 준비 저장 실패 — 이 기기에는 남아 있음]', e.message || e); }
+    try{ const { error } = await sb.from('prep_state').upsert({ user_id: uid, experiences: StartFlow.exps.slice(0, 30), prep, profile: this.profile, updated_at: new Date().toISOString() });
+      if(error) throw error; return { ok:true }; }
+    catch(e){ console.warn('[연습 준비 저장 실패 — 이 기기에는 남아 있음]', e.message || e); return { ok:false }; }
   },
 };
 /* 2026-11-02r 질문 미리 연습: 본 면접 전에 나올 수 있는 질문을 모아 보고, 질문마다 '이 질문이 보는 것·답변 구성·내 경험·피할 말'을 참고해

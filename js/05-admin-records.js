@@ -841,7 +841,7 @@ async function renderReviewPanel(history){
   }
   const { data, error } = await sbAllIn(()=>sb.from('interview_answers').select('question_text, score, created_at').order('created_at'), 'record_id', recordIds);
   if(error){
-    listEl.innerHTML = `<div class="qa-empty" style="color:var(--danger);">답변 기록을 불러오지 못했습니다: ${escapeHtml(error.message)}</div>`;
+    listEl.innerHTML = `<div class="qa-empty" style="color:var(--danger);">답변 기록을 불러오지 못했어요. ${escapeHtml(friendlyErr(error))}</div>`;   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     return;
   }
   const lookup = getBankLookup();
@@ -905,7 +905,7 @@ async function renderActivityCalendar(){
     .gte('created_at', start.toISOString());
   if(scope) cq = cq.in('field_id', scope.length ? scope : ['__none__']);   // 2026-10-23i
   const { data, error } = await cq;
-  if(error){ calEl.innerHTML = ''; noteEl.textContent = '활동 기록을 불러오지 못했습니다: '+error.message; return; }
+  if(error){ calEl.innerHTML = ''; noteEl.textContent = '활동 기록을 불러오지 못했어요. '+friendlyErr(error); return; }   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
   const keyOf = d=>`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
   const counts = {};
   (data || []).forEach(r=>{ const k = keyOf(new Date(r.created_at)); counts[k] = (counts[k]||0)+1; });
@@ -1043,7 +1043,7 @@ async function openRecordDetailOld(recordId, fromList){
   const setHead = ((setRow && setRow.set_kind) ? setReviewMiniHtml(setRow) : '') + (setRow && setRow.nonverbal ? nonverbalMiniHtml(setRow.nonverbal) : '');
 
   if(error){
-    body.innerHTML = `<div class="qa-empty" style="color:var(--danger);">답변 기록을 불러오지 못했습니다: ${escapeHtml(error.message)}</div>`;
+    body.innerHTML = `<div class="qa-empty" style="color:var(--danger);">답변 기록을 불러오지 못했어요. ${escapeHtml(friendlyErr(error))}</div>`;   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     return;
   }
   if(!data || !data.length){
