@@ -380,7 +380,7 @@ function userScopeReset(nextUid){
   if(nextUid && userScopeReset._uid === nextUid) return;   // 같은 학생이 다시 들어오면 그대로
   userScopeReset._uid = nextUid || null;
   try{ clearTimeout(PrepSync._t); PrepSync._t = 0; PrepSync._p = null; PrepSync.loaded = false; PrepSync.profile = {}; PrepSync.ok = false; PrepSync._dirty = false; PrepSync.base = null; PrepSync.mem = {}; PrepSync._srvPrep = null; }catch(_){}   // 2026-12-09 ok·_dirty도 계정마다
-  try{ StartFlow.s = null; StartFlow.exps = []; }catch(_){}
+  try{ StartFlow.s = null; StartFlow.exps = []; StartFlow.oldRec = state.savedRecordId || null; }catch(_){}   // 2026-12-10 oldRec: 공용 PC에서 앞 사람이 방금 저장한 면접을 다음 사람의 '첫 면접 아님'으로 세지 않게
   try{ Inbody.d = null; Inbody.peers = null; Inbody.loaded = false; Inbody._p = null; }catch(_){}
   try{ DocBox._loaded = false; DocBox.share = null; DocBox.busy = ''; DocBox.msg = null; }catch(_){}   // 2026-12-08 같은 창에서 다른 학생이 들어오면 앞 학생의 '교직원과 서류 함께 보기' 동의가 보이고, 저장된 서류도 다시 읽지 않아 '아직 없어요'로 보이던 것 (공용 PC)
   try{ if(typeof Imv !== 'undefined' && Imv.rec){ const u = Imv.rec.url; Imv.rec = null; if(u) URL.revokeObjectURL(u); } const b = document.getElementById('imv-review'); if(b) b.remove(); }catch(_){}   // 2026-12-09 앞 사람의 몰입형 녹화를 다음 사람에게 남기지 않음 (메모리도 비움)

@@ -805,6 +805,9 @@ const School = {
     const D = { n: DB.length, users: new Set(DB.map(r=>r.user_id)).size, avg: avg(dsc), local: DB.filter(r=>r.score != null && r.feedback && r.feedback.local).length, scN: dsc.length /* 2026-12-09 rpDebate가 rpStats 안의 dsc를 읽어 기본 점검 토론이 있으면 보고서가 통째로 멈추던 것 → 점수 난 수를 D에 담음 */,  kinds: dk, orgs: dorg, axes: Object.fromEntries(Object.entries(dax).map(([a, v])=>[a, Math.round(v.reduce((x, y)=>x + y, 0) / v.length * 10) / 10])) };   // 2026-12-09 local: AI가 없을 때 기기 안 기본 점검으로 매긴 횟수
     return { R, n: R.length, users: users.size, reg: reg.length, joined: joined.length, avg: avg(sc), scN: sc.length, dept, fld, co, multi: multi.length, first, lastS, up, bands, avgF: avg, D };
   },
+  // 2026-12-10 여러 칸 %를 반올림하면 합이 99·101이 됨 → 내림한 뒤 남은 1%씩을 소수점이 큰 칸부터 더함(합 100, 0회 칸은 0%)
+  rpPcts(ns, tot){ if(!tot) return ns.map(()=>0); const raw = ns.map(n=>n / tot * 100), out = raw.map(Math.floor); let left = 100 - out.reduce((a, b)=>a + b, 0);
+    raw.map((r, i)=>[r - out[i], i]).filter(x=>x[0] > 0).sort((a, b)=>b[0] - a[0] || a[1] - b[1]).forEach(([, i])=>{ if(left > 0){ out[i]++; left--; } }); return out; },
   rpDelta(cur, prev, unit){ if(cur == null || prev == null || (!prev && unit !== '점')) return '';   // 비교 기간에 기록이 없으면 늘어난 양을 보이지 않음
     const d = cur - prev; if(!d) return `<span class="rp-d same">같음</span>`;
     return `<span class="rp-d ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d)}${unit || ''}</span>`; },
@@ -827,6 +830,7 @@ const School = {
     const bAll = Object.keys(B.fld).length || Object.keys(B.co).length;
     const fldRows = Object.entries(A.fld).sort((a, b)=>b[1].n - a[1].n), coRows = Object.entries(A.co).sort((a, b)=>b[1].n - a[1].n).slice(0, 10);
     const bandMax = Math.max(1, ...A.bands.map(x=>x[1]));
+    const bandPct = this.rpPcts(A.bands.map(x=>x[1]), A.scN);   // 2026-12-10 점수 분포 % 합이 반올림으로 99·101%가 되던 것: 합이 100이 되게 나눔
     const now = new Date();
     return `<article class="rp-doc" id="rp-doc">
       <header class="rp-top"><div><p class="rp-brand">ZAVAPASS · AI 모의면접</p><h1>이용 보고서 · ${esc(P.label)}</h1>
@@ -845,7 +849,7 @@ const School = {
         <tr class="rp-total"><td colspan="2">합계</td><td class="r">${A.reg}</td><td class="r">${A.users}</td><td class="r">${pct(A.users, A.reg)}%</td><td class="r">${A.n}</td><td class="r">${this.rpDelta(A.n, B.n, '회') || '–'}</td><td class="r">${A.avg != null ? A.avg + '점' : '–'}</td></tr></tbody></table>` : '<p class="rp-empty">학과 정보가 있는 학생이 없어요.</p>'}</section>
       <div class="rp-two">
         <section class="rp-sec"><h2>분야별 연습</h2>${fldRows.length ? `<table class="rp-t"><thead><tr><th>분야</th><th class="r">횟수</th><th class="r">학생</th><th class="r">평균</th></tr></thead><tbody>${fldRows.map(([k, o])=>`<tr><td>${esc(k)}</td><td class="r">${o.n}${bAll ? ` ${this.rpDelta(o.n, B.fld[k] ? B.fld[k].n : 0, '')}` : ''}</td><td class="r">${o.u.size}</td><td class="r">${A.avgF(o.sc) != null ? A.avgF(o.sc) + '점' : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="rp-empty">기록 없음</p>'}</section>
-        <section class="rp-sec"><h2>점수 분포</h2>${A.scN ? `<ul class="rp-bands">${A.bands.map(([l, n])=>`<li><span>${l}</span><i><em style="width:${Math.round(n / bandMax * 100)}%"></em></i><b>${n}회</b><small>${pct(n, A.scN)}%</small></li>`).join('')}</ul>` : '<p class="rp-empty">점수가 나온 연습이 없어요.</p>'}
+        <section class="rp-sec"><h2>점수 분포</h2>${A.scN ? `<ul class="rp-bands">${A.bands.map(([l, n], bi)=>`<li><span>${l}</span><i><em style="width:${Math.round(n / bandMax * 100)}%"></em></i><b>${n}회</b><small>${bandPct[bi]}%</small></li>`).join('')}</ul>` : '<p class="rp-empty">점수가 나온 연습이 없어요.</p>'}
           ${A.multi ? `<p class="rp-grow">두 번 이상 연습한 학생 <b>${A.multi}명</b> · 첫 연습 평균 ${A.first}점 → 마지막 연습 평균 <b>${A.lastS}점</b> (${A.lastS - A.first >= 0 ? '+' : ''}${A.lastS - A.first}점) · 점수 오른 학생 ${A.up}명</p>` : ''}</section>
       </div>
       <section class="rp-sec"><h2>많이 연습한 기업·기관 TOP 10</h2>${coRows.length ? `<table class="rp-t"><thead><tr><th class="r" style="width:36px">순위</th><th>기업·기관</th><th class="r">횟수</th><th class="r">학생</th><th class="r">평균 점수</th></tr></thead><tbody>${coRows.map(([k, o], i)=>`<tr><td class="r">${i + 1}</td><td>${esc(k)}</td><td class="r">${o.n}</td><td class="r">${o.u.size}</td><td class="r">${A.avgF(o.sc) != null ? A.avgF(o.sc) + '점' : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="rp-empty">기업·직무 맞춤 면접 기록이 없어요.</p>'}</section>
@@ -985,7 +989,7 @@ const StartFlow = {
     if(!state.currentUser){ showToast('먼저 로그인해 주세요.'); return; }
     if(isAccessExpired(state.currentUser)){ showToast('이용 기간이 종료되어 면접 연습을 시작할 수 없어요. 연장은 관리자에게 문의해 주세요.'); return; }
     const note = String((state.currentUser && state.currentUser.note) || ''); const dept = (note.match(/(\S+(학과|학부|스쿨|과))\s*$/) || [])[1] || '';
-    const f = this.field(state.dashField); const first = !((state.historyRecords || []).length);
+    const f = this.field(state.dashField); const first = !((state.historyRecords || []).length) && !(state.saveDone && state.savedRecordId && state.savedRecordId !== this.oldRec);   // 2026-12-10 결과 화면 '다시 연습하기'로 열면 홈 목록을 아직 다시 읽지 않아 첫 면접 직후에도 난이도 '하'로 시작하던 것 → 이 창에서 방금 저장한 면접이 있으면 첫 면접이 아님 (oldRec: 계정이 바뀔 때 남아 있던 앞 사람 기록 id는 세지 않음)
     const prev = this.s || {};
     this.s = { step: kind ? 1 : 0, kind: kind || null, mode: mode || null, count:2, people:['hr','lead'], spk:0, diff: first ? '하' : '중', showSet:false, fromKind: !!kind, sub:'', openMy:false,
       qcount: (prev.review ? prev.qkeep : prev.qcount) || (+(((document.querySelector('#chip-count .chip.sel') || {}).dataset || {}).val) || 5), cap: !!prev.cap, pip: !!prev.pip, rec: prev.rec !== false, cam: prev.cam != null ? prev.cam !== false : !this.camOff(), typed:false, expText: prev.expText || '', expId: prev.expId || '',   // 2026-12-09 복습(1~3문항) 뒤 보통 면접이 그 문항 수로 진행되던 것 → 복습 전 질문 수(qkeep)로 되돌림

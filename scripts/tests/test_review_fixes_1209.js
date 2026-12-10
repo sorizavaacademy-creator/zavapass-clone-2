@@ -13,6 +13,7 @@
 //  [59]~[63] 일곱째 훑어보기 (같은 문서 13절): 이용 보고서 토론 절·한마디 다시 읽기·인쇄, 공용 PC 조건·답변 노트, 엑셀 시간, 관리자 서버 함수 시간 제한
 //  [64]~[68] 13-2절 T~Z (사용자 "다고쳐"), [69]~[71] 여덟째 훑어보기 (같은 문서 14절)
 //  [79]~[81] 열째 훑어보기 (같은 문서 16절): 입력 값·긴 글과 빈 값·저장 뒤 남는 예전 값, [82] 16-2 a~c (사용자 "a~c 다고 쳐줘")
+//  [83] 12-10 그대로 둔 것 다시 보기 (같은 문서 18절): 이용 보고서 점수 분포 % 합 100, [84] 결과 화면 다시 연습하기 난이도 (사용자 "고쳐줘")
 //  [72]~[78] 아홉째 훑어보기 (같은 문서 15절, 사용자 "다고쳐"): 관리자 4가지, 면접 8가지(목소리 시간 제한·인터넷 끊김·멈췄다 이어 듣기·화면 잠김 등), 한글 입력 칸 3가지
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
@@ -1049,6 +1050,30 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     const r = c.SS.ok1(); ok(r.name === '김학생' && r.pw === 'abcd123 ' && r.pw2 === 'abcd123 ', '이름은 예전처럼 빈칸을 지우고 비밀번호는 그대로 ' + JSON.stringify(r));
     ok(APP.includes("avoid: ['.record-item', '.rec-pdf-head', '.record-q', '.record-a', '.rec-rubric']") && APP.includes('.rec-pdf .record-q,.rec-pdf .record-a,.rec-pdf .rec-rubric{break-inside:avoid;page-break-inside:avoid;}'), '기록 PDF: 한 쪽보다 긴 문항은 질문·답변·피드백 사이에서 끊김 (예전엔 글줄 가운데가 잘림)');
     ok(APP.includes('#modal-record .record-a-t{white-space:pre-wrap;}'), '기록 창(+PDF) 답변 문단 그대로');
+  }
+  console.log('[83] 12-10 이용 보고서 점수 분포 %: 합이 100');
+  { const c = vm.createContext({ Math }); vm.runInContext('const S = {' + fnSrc('  rpPcts(ns, tot){') + '\n}; this.S = S;', c);
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    const a = c.S.rpPcts([1, 1, 1, 0, 0], 3); ok(sum(a) === 100 && a.join() === '34,33,33,0,0', '1·1·1회 → 34·33·33% (예전 반올림은 33·33·33 = 99%) ' + a.join());
+    const b = c.S.rpPcts([1, 1, 1, 1, 1, 1], 6); ok(sum(b) === 100, '1회씩 6칸 → 합 100 (예전 17×6 = 102%) ' + b.join());
+    const d = c.S.rpPcts([5, 0, 3, 0, 2], 10); ok(d.join() === '50,0,30,0,20', '나누어떨어지면 그대로, 0회 칸은 0%');
+    ok(c.S.rpPcts([0, 0], 0).join() === '0,0', '점수 기록 0건이면 모두 0 (나누기 0 없음)');
+    let worst = 0; for (let n = 1; n <= 60; n++) for (let k = 0; k < 40; k++) { const ns = [0, 0, 0, 0, 0]; for (let i = 0; i < n; i++) ns[(i * 7 + k * 3 + (i * i) % 5) % 5]++; const p = c.S.rpPcts(ns, n); if (sum(p) !== 100 || p.some((x, i) => Math.abs(x - ns[i] / n * 100) >= 1 || (!ns[i] && x))) worst++; }
+    ok(worst === 0, '1~60회 여러 나뉨 2,400가지 모두 합 100·칸마다 1% 안쪽·0회 칸 0% (틀린 것 ' + worst + ')');
+    ok(APP.includes('<small>${bandPct[bi]}%</small>') && !APP.includes('<small>${pct(n, A.scN)}%</small>'), '보고서 점수 분포가 새 % 를 씀');
+  }
+  console.log('[84] 12-10 결과 화면 다시 연습하기: 첫 면접 직후 난이도');
+  { const line = fnSrc('  open(mode, kind){').split('\n').find(l => l.includes('const first = '));
+    const expr = (line || '').replace(/^.*const first = /, '').replace(/;\s*\/\/.*$/, '').replace(/;$/, '');
+    const run = (st, oldRec) => vm.runInNewContext('(function(){ return ' + expr + '; }).call(T)', { state: st, T: { oldRec } });
+    ok(expr && run({ historyRecords: [], saveDone: false, savedRecordId: null }, undefined) === true, '기록이 없고 방금 저장도 없으면 첫 면접 → 하');
+    ok(run({ historyRecords: [], saveDone: true, savedRecordId: 'r1' }, undefined) === false, '홈 목록이 아직 비어도 이 창에서 방금 저장했으면 첫 면접 아님 → 중 (예전엔 하)');
+    ok(run({ historyRecords: [{}], saveDone: false, savedRecordId: null }, undefined) === false, '홈 목록에 기록이 있으면 예전처럼 중');
+    ok(run({ historyRecords: [], saveDone: true, savedRecordId: 'rA' }, 'rA') === true, '공용 PC: 앞 사람이 저장한 기록(계정 바뀔 때 남은 id)은 세지 않음 → 다음 사람 첫 면접은 하');
+    ok(run({ historyRecords: [], saveDone: true, savedRecordId: 'rB' }, 'rA') === false, '다음 사람이 직접 저장하면 첫 면접 아님');
+    ok(run({ historyRecords: [], saveDone: false, savedRecordId: 'r1' }, undefined) === true, '저장이 끝나지 않았으면(실패·보관) 예전처럼 홈 목록으로');
+    ok(/StartFlow\.s = null; StartFlow\.exps = \[\]; StartFlow\.oldRec = state\.savedRecordId \|\| null;/.test(APP), '계정이 바뀔 때 남은 기록 id를 적어 둠 (userScopeReset)');
+    ok(/diff: first \? '하' : '중'/.test(fnSrc('  open(mode, kind){')), '난이도 기본값은 그대로 first로 정함');
   }
   done();
 })().catch(e => { console.error(e); process.exit(1); });
