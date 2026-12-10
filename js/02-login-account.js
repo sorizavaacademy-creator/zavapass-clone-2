@@ -1149,11 +1149,12 @@ const ApprovalAdmin = {
     if(!shown.length){ list.innerHTML = `<div class="qa-empty">${this.filter==='submitted' ? '확인할 승인 요청이 없어요.' : '해당하는 요청이 없어요.'}</div>`; return; }
     list.innerHTML = shown.map(r=>{
       const u = users[r.user_id] || {}; const url = r.proof_path ? this.urls[r.proof_path] : null;
-      const isPdf = /\.pdf$/i.test(r.proof_path||'');
+      const isPdf = /\.pdf$/i.test(r.proof_path||''), isHeic = /\.(heic|heif)$/i.test(r.proof_path||'');   // 2026-12-09 아이폰 사진(HEIC)은 크롬·엣지가 그리지 못해 깨진 그림으로 보이던 것 → 파일 열기 링크로
       const thumb = r.proof_deleted_at ? '<div class="ap-thumb none">캡처 지움</div>'
         : !r.proof_path ? '<div class="ap-thumb none">캡처 없이<br>요청</div>'
         : !url ? '<div class="ap-thumb none">캡처를 열 수 없음</div>'
         : isPdf ? `<a class="ap-thumb pdf" href="${url}" target="_blank" rel="noopener">PDF 열기</a>`
+        : isHeic ? `<a class="ap-thumb pdf" href="${url}" target="_blank" rel="noopener">HEIC 사진 열기<br>(내려받기)</a>`
         : `<a class="ap-thumb" href="${url}" target="_blank" rel="noopener" title="크게 보기"><img src="${url}" alt="${escapeHtml(u.name||'')} 합격 증빙" loading="lazy"></a>`;
       const st = r.status === 'submitted' ? '<span class="tag tag-warn">확인 대기</span>' : r.status === 'approved' ? '<span class="tag tag-ok">승인</span>' : '<span class="tag tag-danger">반려</span>';
       const at = new Date(r.created_at); const when = `${at.getMonth()+1}/${at.getDate()} ${String(at.getHours()).padStart(2,'0')}:${String(at.getMinutes()).padStart(2,'0')}`;

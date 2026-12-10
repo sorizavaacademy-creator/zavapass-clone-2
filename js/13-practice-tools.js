@@ -1266,7 +1266,7 @@ const OrgSheet = {
     w.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>목표 기관 한 장 요약</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><style>body{font-family:Pretendard,system-ui,sans-serif;color:#1c1c1e;margin:0;padding:18px;font-size:12.5px;line-height:1.6;} ${OrgSheet.CSS} @page{size:A4;margin:12mm;}</style><\/head><body><div class="os-doc">${this.html}</div><script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script><\/body><\/html>`);
     w.document.close();
   },
-  CSS: `.os-doc section{border-top:1px solid #e6e3dd;padding:10px 0;break-inside:avoid;} .os-doc h3{margin:0 0 4px;font-size:13px;color:#c8441c;} .os-doc p{margin:2px 0;} .os-h h2{margin:2px 0 0;font-size:20px;} .os-h small{color:#8a8a90;font-weight:700;} .os-h span{font-size:12px;color:#6b6b72;}
+  CSS: `.os-doc{-webkit-print-color-adjust:exact;print-color-adjust:exact;} .os-doc section{border-top:1px solid #e6e3dd;padding:10px 0;break-inside:avoid;} .os-doc h3{margin:0 0 4px;font-size:13px;color:#c8441c;} .os-doc p{margin:2px 0;} .os-h h2{margin:2px 0 0;font-size:20px;} .os-h small{color:#8a8a90;font-weight:700;} .os-h span{font-size:12px;color:#6b6b72;}
     .os-kw i{display:inline-block;font-style:normal;background:#FBEDE7;color:#a8381a;border-radius:999px;padding:1px 9px;margin:2px 4px 2px 0;font-weight:700;font-size:12px;} .os-dim{color:#6b6b72;font-size:12.5px;}
     .os-q,.os-t{margin:4px 0 0;padding-left:20px;} .os-q li span{display:inline-block;font-size:11px;font-weight:700;color:#2f5bd3;background:#EEF3FF;border-radius:999px;padding:0 7px;margin-right:6px;} .os-c{list-style:none;margin:4px 0 0;padding:0;columns:2;} .os-fine{color:#8a8a90;font-size:11px;margin-top:8px;}`,
 };
@@ -1733,7 +1733,7 @@ const ExpCoach = {
   /** 상황 문장에서 이름을 만듦: "…아르바이트를 했습니다" → "…아르바이트" (종류는 목록에 따로 보이므로 붙이지 않음) */
   autoTitle(){ const f = this.v.f; let t = String(f.s || '').replace(/\s+/g, ' ').trim().replace(/[.。!]+$/, '')
       .replace(/\s*(을|를)?\s*(했|하였|맡았|진행했|참여했|준비했)(습니다|어요)$/, '').replace(/\s*(이|가)?\s*(있었|였|이었|됐|되었)(습니다|어요)$/, '').replace(/(습니다|어요)$/, '');
-    if(t.length > 50) t = t.slice(0, 48) + '…'; return t || ((this.cat() || {}).n || '내 경험'); },
+    if(t.length > 50) t = cutChars(t, 48) + '…'; return t || ((this.cat() || {}).n || '내 경험'); },   // 2026-12-09 cutChars: 48번째 자리의 이모지를 반으로 자르면 연습 준비 저장(prep_state)을 DB가 통째로 거절하던 것
   strengths(){ const f = this.v.f, all = [f.s, f.t, f.a, f.a, f.r, f.l].join(' ');   /* 내가 한 행동은 두 번 셈 (강점은 행동에서 드러남) */ return EC_STRENGTH.map(([n, re, q])=>({ n, q, c: (all.match(re) || []).length })).filter(x=>x.c > 0).sort((a, b)=>b.c - a.c).slice(0, 2); },
   checks(){ const f = this.v.f, all = Object.values(f).join(' ');
     return [
@@ -1787,7 +1787,7 @@ const ExpCoach = {
   save(quiet){
     const v = this.v; const title = String(v.title || '').trim() || this.autoTitle(); const c = this.cat();
     // 2026-12-09 정리 글 1,500자 자르기를 글자 단위로(cutChars) — 이모지 반쪽이 남으면 그 경험을 지울 때까지 연습 준비 저장이 매번 실패했음
-    const row = { id: v.id || ('e' + Date.now().toString(36)), type: c ? c.n : '활동', text: title.slice(0, 120), star: Object.assign({ cat: v.cat }, v.f), draft: cutChars(v.rw ? v.rw.rewrite : this.draft(), 1500), strengths: this.strengths().map(s=>s.n), at: new Date().toISOString() };
+    const row = { id: v.id || ('e' + Date.now().toString(36)), type: c ? c.n : '활동', text: cutChars(title, 120), star: Object.assign({ cat: v.cat }, v.f), draft: cutChars(v.rw ? v.rw.rewrite : this.draft(), 1500), strengths: this.strengths().map(s=>s.n), at: new Date().toISOString() };
     const i = StartFlow.exps.findIndex(x=>x.id === row.id);
     if(i >= 0) StartFlow.exps[i] = row; else StartFlow.exps.push(row);
     if(StartFlow.exps.length > 30) StartFlow.exps = StartFlow.exps.slice(-30);

@@ -994,7 +994,10 @@ const HistoryPage = {
     }catch(e){ showToast('지우지 못했어요. ' + friendlyErr(e), 'warn'); } }
 };
 function openAllHistory(){
-  if(state.currentUser && !state.currentUser.isAdmin){ HistoryPage.open(); return; }
+  if(state.currentUser && !state.currentUser.isAdmin){ HistoryPage.open();
+    // 2026-12-09 결과 화면에서 '면접 기록으로'를 누르면 방금 저장한 면접이 목록에 없던 것(목록은 홈을 그릴 때만 읽음) → 홈이 아닌 곳에서 열면 다시 읽은 뒤 다시 그림
+    try{ const home = document.getElementById('screen-dashboard'); if(!(home && home.classList.contains('active'))) Promise.resolve(renderDashboard()).then(()=>HistoryPage.render(), ()=>{}); }catch(_){}
+    return; }
   state.recordBackFn = null;
   const list = state.historyRecords || [];
   document.getElementById('record-modal-title').textContent = '리포트';
@@ -1106,6 +1109,7 @@ const RecordPdf = {
 .rec-pdf-head .meta{font-size:13px;color:#45454a;}
 .rec-pdf-head .meta b{color:#1c1c1e;}
 .rec-pdf .record-item{break-inside:avoid;page-break-inside:avoid;}
+.rec-pdf .record-q,.rec-pdf .record-a,.rec-pdf .rec-rubric{break-inside:avoid;page-break-inside:avoid;}
 .rec-pdf *{box-sizing:border-box;max-width:100%;} .rec-pdf .record-a,.rec-pdf .record-q span{overflow-wrap:anywhere;word-break:keep-all;}
 .rec-pdf details{display:none;}
 .rec-pdf-foot{margin-top:14px;font-size:11px;color:#8a8a90;text-align:right;}`;
@@ -1141,7 +1145,7 @@ const RecordPdf = {
         image: { type:'jpeg', quality:0.92 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
         jsPDF: { unit:'mm', format:'a4', orientation:'portrait' },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['.record-item', '.rec-pdf-head'] },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['.record-item', '.rec-pdf-head', '.record-q', '.record-a', '.rec-rubric'] },   // 2026-12-09 문항 통째 피하기는 한 쪽 이하일 때만 들어, 답이 긴 문항은 쪽 경계에서 글줄 가운데가 잘리던 것 → 질문·답변·피드백 덩어리마다 피함 (한 덩어리가 한 쪽보다 길면 그 안은 여전히 잘림)
       }).from(el).save();
       showToast('PDF를 내려받았어요.', 'ok');
     }catch(e){
@@ -1301,7 +1305,7 @@ const RecordComments = {
     if(!r || r.error || !r.data){ const e = (r && r.error) || {};
       const m = e.code === '42501' || /row-level security/i.test(e.message || '') ? '이 학생에게는 한마디를 남길 수 없어요. (맡은 학과 학생에게만 남길 수 있어요)' : this.missing(e) ? '한마디 기능이 아직 준비되지 않았어요. (DB 준비 전)' : `남기지 못했어요 (${errText(e) || '인터넷 연결을 확인해 주세요'}). 적은 내용은 그대로 있어요.`;   /* 2026-12-09 영어 원문 → 우리말(errText) */
       return this.paintStaff(box, rid, sid, L, qs, m, draft); }
-    L.push(r.data); this.paintStaff(box, rid, sid, L, qs); try{ showToast('한마디를 남겼어요. 학생이 이 기록에서 볼 수 있어요.'); }catch(_){}
+    L.push(r.data); this.stale(); this.paintStaff(box, rid, sid, L, qs); try{ showToast('한마디를 남겼어요. 학생이 이 기록에서 볼 수 있어요.'); }catch(_){}
     try{ Activity.log('record_comment_add', { record: rid, student: sid }); }catch(_){}
   },
   async del(box, rid, sid, L, qs, id){
@@ -1309,7 +1313,7 @@ const RecordComments = {
     let r; try{ r = await sb.from('record_comments').delete().eq('id', id).select('id'); }catch(e){ r = { error: e }; }
     box._busy = false;
     if(!r || r.error || !(r.data || []).length) return this.paintStaff(box, rid, sid, L, qs, r && r.error ? `지우지 못했어요 (${errText(r.error) || '인터넷 연결을 확인해 주세요'})` : '지우지 못했어요. (내가 쓴 한마디만 지울 수 있어요)', this.keep(box));
-    const i = L.findIndex(c=>String(c.id) === String(id)); if(i >= 0) L.splice(i, 1);
+    const i = L.findIndex(c=>String(c.id) === String(id)); if(i >= 0) L.splice(i, 1); this.stale();
     this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); try{ showToast('한마디를 지웠어요.'); }catch(_){}   // 2026-12-08 새로 쓰던 한마디는 그대로
   },
   /** 2026-12-08 한마디 고치기(사용자 요청): 쓴 사람만, 글만 고침(051 정책·칸 권한). 고친 때는 DB가 채움 → 학생에게 '고침'으로 보임 */
@@ -1326,9 +1330,11 @@ const RecordComments = {
     if(!row){ const e = (r && r.error) || null;   // 0줄 = 정책이 막음(내가 쓴 것이 아니거나 이제 볼 수 없는 학생) · 그사이 지워진 글
       ed.msg = !e || e.code === '42501' || /row-level security|permission denied/i.test(e.message || '') ? '고치지 못했어요. (내가 쓴 한마디만, 볼 수 있는 학생 것만 고칠 수 있어요)' : `고치지 못했어요 (${e.message || '인터넷 연결을 확인해 주세요'}). 고친 내용은 그대로 있어요.`;
       return this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); }
-    L[i] = row; box._edit = null; this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); try{ showToast('한마디를 고쳤어요. 학생에게는 "고침"으로 보여요.'); }catch(_){}
+    L[i] = row; box._edit = null; this.stale(); this.paintStaff(box, rid, sid, L, qs, null, this.keep(box)); try{ showToast('한마디를 고쳤어요. 학생에게는 "고침"으로 보여요.'); }catch(_){}
     try{ Activity.log('record_comment_edit', { record: rid, student: sid }); }catch(_){}
   },
+  /** 2026-12-09 남기기·지우기·고치기 뒤 보고서 '교직원 피드백' 절과 '다음 상담에 참고'의 안 읽은 한마디가 학교 자료를 다시 읽을 때(15분)까지 예전 그대로이던 것 → 다음에 그릴 때 다시 읽음 */
+  stale(){ this._rp = null; try{ SchoolHelp.key = ''; }catch(_){} },
   /** 학생이 보는 내 지난 기록: 받은 한마디만 (없으면 아무것도 안 보임) */
   async mountStudent(host, rid){
     if(!host || !rid || !state.currentUser) return;

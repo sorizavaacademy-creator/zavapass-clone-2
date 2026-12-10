@@ -1810,7 +1810,7 @@
   #modal-record .record-item{padding:16px;border:1px solid #E1E9F4;border-radius:14px;margin-bottom:12px;background:#fff;}
   #modal-record .record-item:last-child{margin-bottom:0;}
   #modal-record .record-q{font-weight:700;color:#1B2740;}
-  #modal-record .record-a{border-radius:10px;}
+  #modal-record .record-a{border-radius:10px;} #modal-record .record-a-t{white-space:pre-wrap;}   /* 2026-12-09 '글로 답하기'로 나눈 문단이 지난 기록·교직원 기록 창(+PDF)에서 한 덩어리로 붙던 것 (결과 화면은 문단대로) */
   .record-fb{background:#F0F5FF !important;white-space:pre-line;}
   .record-fb b{color:#2C55D6;}
   .record-fb-text{display:block;white-space:pre-line;} .q-fb-text{white-space:pre-line;}
@@ -2368,7 +2368,7 @@
   @media(max-width:860px){ .amb-desc{display:none;} #screen-admin.v3 .admin-menu-btn{min-height:0;} }
   .admin-menu-btn.active .menu-badge{background:#fff;color:#2C55D6;}
   .fb-stats{grid-template-columns:repeat(5,1fr) !important;margin:0 0 12px !important;} @media(max-width:860px){ .fb-stats{grid-template-columns:repeat(2,1fr) !important;} }
-  .fb-list{display:grid;gap:10px;}
+  .fb-list{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);}   /* 2026-12-09 긴 주소가 든 자동 오류 글이면 카드가 화면 밖으로 넓어져 상태·삭제 칸이 밀리던 것 */
   .fb-card{background:#fff;border:1px solid #E1E9F4;border-radius:16px;padding:14px 18px;box-shadow:0 4px 12px rgba(27,39,64,.04);border-left:4px solid #C9D4E5;}
   .fb-card.idea{border-left-color:#3D6BF0;} .fb-card.q{border-left-color:#0E7C5C;} .fb-card.bug{border-left-color:#E39B19;} .fb-card.err{border-left-color:#D92D20;}
   .fb-card.new{background:#FFFDF7;}
@@ -2378,7 +2378,7 @@
   .fb-who b{font-size:13.5px;color:#1B2740;} .fb-who small{margin-left:6px;font-family:var(--font-mono);font-size:11.5px;color:#7C879B;}
   .fb-when{font-size:12px;color:#7C879B;margin-left:auto;white-space:nowrap;}
   .fb-status{width:auto !important;flex:0 0 auto;padding:5px 28px 5px 10px !important;font-size:12.5px;font-weight:700;border-radius:999px !important;} .fb-status.done{color:#0E7C5C;background:#E6F7F1;} .fb-status.mid{color:#B45309;background:#FFF4E5;}
-  .fb-msg{font-size:14px;line-height:1.65;color:#1B2740;white-space:pre-wrap;word-break:keep-all;}
+  .fb-msg{font-size:14px;line-height:1.65;color:#1B2740;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;}
   .fb-meta{margin-top:6px;font-size:11.5px;color:#7C879B;}
   .fb-detail{margin-top:6px;} .fb-detail summary{font-size:11.5px;color:#7C879B;cursor:pointer;} .fb-detail pre{margin:6px 0 0;font-size:11px;background:#F7F9FC;border-radius:8px;padding:8px 10px;max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-all;}
   .fb-note-row{display:flex;gap:8px;margin-top:10px;align-items:center;} .fb-note-row .pipe-input{flex:1;font-size:12.5px;} .fb-note-row .btn-delete-user{padding:7px 10px;font-size:12px;}

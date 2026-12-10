@@ -585,7 +585,8 @@ const School = {
     const ib = p.ib, dv = p.docs && (p.docs.file_name || p.docs.cv_file_name), adm = this.can('admin');
     const ibRows = ib ? [['목표', [this.fName(ib.target_field), ib.target_role].filter(Boolean).join(' · ')], ['학년', ib.grade ? (ib.grade === '졸업' ? '졸업(예정)' : ib.grade + '학년') : ''], ['학점', ib.gpa != null ? `${ib.gpa} / ${ib.gpa_max}${ib.major_gpa != null ? ` (전공 ${ib.major_gpa})` : ''}` : ''], ['어학', [ib.toeic ? `TOEIC ${ib.toeic}` : '', ib.toeic_speaking ? `토익스피킹 ${ib.toeic_speaking}` : '', ib.opic ? `OPIc ${ib.opic}` : '', ib.other_lang || ''].filter(Boolean).join(' · ')],
       ['자격', (ib.certs || []).map(c=>c.name).join(', ')], ['경험', [ib.intern_months ? `인턴 ${ib.intern_months}개월` : '', ib.projects ? `프로젝트 ${ib.projects}` : '', ib.activities ? `대외활동 ${ib.activities}` : '', ib.awards ? `수상 ${ib.awards}` : '', ib.volunteer_hours ? `봉사 ${ib.volunteer_hours}시간` : ''].filter(Boolean).join(' · ')]].filter(r=>r[1]) : [];
-    return `<header class="schl-dr-h"><div><h2>${escapeHtml(p.name)}${p.is_test ? ' <span class="schl-test">테스트</span>' : ''}</h2><p>${escapeHtml([p.college, p.dept].filter(Boolean).join(' '))}${p.email ? ` · ${escapeHtml(LoginId.label(p.email))}` : ''}${p.phone ? ` · ${escapeHtml(p.phone)}` : ''}</p></div><button type="button" class="schl-dr-close" aria-label="닫기">✕</button></header>
+    // 2026-12-09 단과대학·학과가 빈 학생은 머리 줄이 " · 아이디"처럼 구분점부터 시작하던 것 → 있는 값만 이어 붙임 (아래 학교 의견 목록도)
+    return `<header class="schl-dr-h"><div><h2>${escapeHtml(p.name)}${p.is_test ? ' <span class="schl-test">테스트</span>' : ''}</h2><p>${escapeHtml([[p.college, p.dept].filter(Boolean).join(' '), p.email ? LoginId.label(p.email) : '', p.phone || ''].filter(Boolean).join(' · '))}</p></div><button type="button" class="schl-dr-close" aria-label="닫기">✕</button></header>
       <div class="schl-dr-body">
         <div class="schl-mini">${this.kpi('연습', `${p.n}회`)}${this.kpi('평균', p.avg != null ? `${p.avg}점` : '–')}${this.kpi('최근 3회', p.recent3 != null ? `${p.recent3}점` : '–')}${this.kpi('마지막 연습', this.ago(p.lastAt))}</div>
         <section><h3>점수 추이 <small>최근 15번</small></h3>${this.trendChart(p)}</section>
@@ -679,7 +680,7 @@ const School = {
     const fbBox = this.G('schl-fb'), ntBox = this.G('schl-nt'); if(!fbBox) return;
     if(fb.error) fbBox.innerHTML = `<p class="schl-warn">의견을 불러오지 못했어요. ${escapeHtml(friendlyErr(fb.error))}</p>`;   // 2026-12-09 영어 원문 오류 대신 우리말(friendlyErr — 관리자에게는 원문을 덧붙임)
     else { const list = (fb.data || []).filter(x=>!x.auto && (this.fbAll || !x.reply)); this.fbNew = (fb.data || []).filter(x=>x.status === '새 글' && !x.auto).length; this.paintSide();
-      fbBox.innerHTML = list.length ? `<ul class="schl-fbl">${list.map(x=>{ const p = this.d.pMap[x.user_id]; return `<li><div class="schl-fb-h"><span class="schl-tag ${x.reply ? 'ok' : 'new'}">${x.reply ? '답장함' : escapeHtml(x.status || '새 글')}</span><b>${escapeHtml(p ? p.name : '알 수 없음')}</b><small>${escapeHtml(p && p.dept ? p.dept : '')} · ${escapeHtml(x.kind || '의견')} · ${formatDateFull(x.created_at)}</small></div>
+      fbBox.innerHTML = list.length ? `<ul class="schl-fbl">${list.map(x=>{ const p = this.d.pMap[x.user_id]; return `<li><div class="schl-fb-h"><span class="schl-tag ${x.reply ? 'ok' : 'new'}">${x.reply ? '답장함' : escapeHtml(x.status || '새 글')}</span><b>${escapeHtml(p ? p.name : '알 수 없음')}</b><small>${p && p.dept ? escapeHtml(p.dept) + ' · ' : ''}${escapeHtml(x.kind || '의견')} · ${formatDateFull(x.created_at)}</small></div>
         <p class="schl-fb-m">${escapeHtml(x.message)}</p>${x.reply ? `<p class="schl-fb-r"><b>답장</b> ${escapeHtml(x.reply)}</p>` : ''}
         <div class="schl-fb-a"><label class="sr" for="schl-rp-${x.id}">답장</label><textarea id="schl-rp-${x.id}" rows="2" maxlength="1000" placeholder="${x.reply ? '답장 고치기' : '답장 쓰기'}">${escapeHtml(x.reply || '')}</textarea><button type="button" class="schl-btn" data-reply="${x.id}">${x.reply ? '고치기' : '답장 보내기'}</button></div></li>`; }).join('')}</ul>` : `<p class="schl-empty">${this.fbAll ? '받은 의견이 없어요.' : '답장할 의견이 없어요.'}</p>`;
       fbMarkSeen(fb.data); this.fbNew = 0;
@@ -744,6 +745,7 @@ const School = {
     const { error } = await sb.rpc('set_user_role', { p_user: uid, p_role: role, p_scope: scope, p_status: st, p_reason: why || null });
     if(error) return showToast('바꾸지 못했어요. ' + friendlyErr(error), 'warn');
     showToast(`${p.name}님 권한을 바꿨어요. 그 사람이 다시 로그인하면 적용돼요.`, 'ok');
+    try{ const u = (state.adminUsers || []).find(x=>x.id === uid); if(u) Object.assign(u, { role, scope_depts: scope, status: st }); }catch(_){}   // 2026-12-09 운영 설정 › 사용자 목록·창이 바꾸기 전 역할·상태로 남던 것 (같은 창)
     this.edit = null; this.d = null; await this.load();
   },
   async loadRoleLog(){

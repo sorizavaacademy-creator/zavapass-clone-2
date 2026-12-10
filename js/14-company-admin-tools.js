@@ -1140,7 +1140,8 @@ function openAdminUserDetail(userId){
 
   // 상태 · 메모
   const statusSel = document.getElementById('au-status');
-  statusSel.innerHTML = USER_STATUSES.map(s=>`<option value="${s}"${(u.status||'준비 중')===s?' selected':''}>${s}</option>`).join('');
+  // 2026-12-09 학교 관리에서 '이용 중지'한 사람은 목록에 그 값이 없어 '준비 중'으로 잡혀, 메모만 고쳐 저장해도 이용 중지가 기록 없이 풀리던 것 → 지금 값을 목록에 넣어 그대로 둠
+  statusSel.innerHTML = USER_STATUSES.concat(u.status && !USER_STATUSES.includes(u.status) ? [u.status] : []).map(s=>`<option value="${s}"${(u.status||'준비 중')===s?' selected':''}>${s}</option>`).join('');
   document.getElementById('au-note').value = u.note || '';
   document.getElementById('au-phone').value = u.phone || '';
   document.getElementById('au-until').value = u.access_until ? String(u.access_until).slice(0,10) : '';

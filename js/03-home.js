@@ -847,16 +847,17 @@ const GW_AXES = ['내용','구조','구체성','분량','태도·언어','전달
 const GW_SHORT = { '태도·언어':'태도' };
 /* 기록 id 목록의 항목별 평균 (답변 태그 기반). 캐시: 한 세션에 한 번만 읽음 */
 const GrowthData = { cache:{}, async axesFor(records){
-  const need = records.filter(r=>!this.cache[r.id]);
+  const need = records.filter(r=>!this.cache[r.id]), tmp = {};
   if(need.length){
     const ans = await Growth.answersFor(need.map(r=>r.id));
     if(ans.err) return records.map(r=>this.cache[r.id] || { axes:{}, answers:[] });   // 2026-12-09 잠깐 끊겨 못 읽으면 "항목 점수 없음"으로 기억해 새로고침 전까지 계속 비어 보이던 것 → 기억하지 않고 다음에 다시 읽음
     const by = {}; ans.forEach(a=>{ if(a.kind === 'followup') return; const ax = axesFromFeedback(a.feedback); if(!ax) return; (by[a.record_id] = by[a.record_id] || []).push(ax); });
     need.forEach(r=>{ const list = by[r.id] || []; const avg = {}; GW_AXES.forEach(k=>{ const vs = list.map(x=>x[k]).filter(v=>v!=null); if(vs.length) avg[k] = Math.round(vs.reduce((s,v)=>s+v,0)/vs.length); });
       const nv = nvScore(r.nonverbal); if(nv!=null) avg['표정·시선'] = nv;
-      this.cache[r.id] = { axes: avg, answers: ans.filter(a=>a.record_id === r.id) }; });
+      const mine = ans.filter(a=>a.record_id === r.id), v = { axes: avg, answers: mine };
+      if(mine.length) this.cache[r.id] = v; else tmp[r.id] = v; });   // 2026-12-09 답변 저장이 늦어진(기기 보관함이 나중에 올리는) 면접을 "항목 점수 없음"으로 기억해 새로고침 전까지 비어 보이던 것 → 답변이 하나도 없으면 기억하지 않음
   }
-  return records.map(r=>this.cache[r.id] || { axes:{}, answers:[] });
+  return records.map(r=>this.cache[r.id] || tmp[r.id] || { axes:{}, answers:[] });
 } };
 /* ---- 홈: 이번 주 목표 링 · 오늘의 추천 세트 · 최근 리포트 ---- */
 function renderHomeExtras(history, isAdmin, expired){

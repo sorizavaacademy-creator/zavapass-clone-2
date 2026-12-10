@@ -12,6 +12,7 @@
 //  [56]~[58] 12-2절 Q~S (사용자 "q~S 다고쳐"): 결과 화면 다듬기 AI 두 번, 첫 로그인 안내 Enter, 끊긴 면접관 문장 메모리
 //  [59]~[63] 일곱째 훑어보기 (같은 문서 13절): 이용 보고서 토론 절·한마디 다시 읽기·인쇄, 공용 PC 조건·답변 노트, 엑셀 시간, 관리자 서버 함수 시간 제한
 //  [64]~[68] 13-2절 T~Z (사용자 "다고쳐"), [69]~[71] 여덟째 훑어보기 (같은 문서 14절)
+//  [79]~[81] 열째 훑어보기 (같은 문서 16절): 입력 값·긴 글과 빈 값·저장 뒤 남는 예전 값, [82] 16-2 a~c (사용자 "a~c 다고 쳐줘")
 //  [72]~[78] 아홉째 훑어보기 (같은 문서 15절, 사용자 "다고쳐"): 관리자 4가지, 면접 8가지(목소리 시간 제한·인터넷 끊김·멈췄다 이어 듣기·화면 잠김 등), 한글 입력 칸 3가지
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
@@ -998,6 +999,56 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     let c3 = mkA(); let a = await c3.G.answersFor([1], ['"갈등" 경험']);
     ok(!calls.includes('question_text') && a.length === 1 && a[0].question_text === '"갈등" 경험', '질문에 큰따옴표가 있으면 서버에서 거르지 않고 기기에서 (예전엔 요청이 깨져 "불러오지 못했어요")');
     calls.length = 0; c3 = mkA(); a = await c3.G.answersFor([1], ['다른 질문']); ok(calls.includes('question_text') && a.length === 2, '보통 질문은 예전처럼 서버에서 거름');
+  }
+  console.log('[79] 입력: 경험 이름 이모지 반쪽 · 승인 캡처 HEIC');
+  { const c = vm.createContext({ cutChars: (s, n) => { const t = String(s == null ? '' : s); if (t.length <= n) return t; return Array.from(t).slice(0, n).join(''); } });
+    vm.runInContext('const E = {' + fnSrc('  autoTitle(){') + '\n cat(){ return null; } }; this.E = E;', c);
+    c.E.v = { f: { s: 'ㄱ'.repeat(47) + '😀😀 아르바이트를 하며 손님 응대' } }; const t = c.E.autoTitle();
+    ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(t) && t.endsWith('…'), '이모지가 48번째에 걸려도 반쪽 글자가 남지 않음 (예전엔 연습 준비 저장을 DB가 통째로 거절)');
+    ok(APP.includes('text: cutChars(title, 120), star:'), '저장할 때 120자 자르기도 글자 단위');
+    ok(/isHeic = \/\\\.\(heic\|heif\)\$\/i\.test/.test(APP) && APP.includes('HEIC 사진 열기'), 'HEIC 캡처는 깨진 그림 대신 열기 링크 (크롬·엣지가 그리지 못함)');
+  }
+  console.log('[80] 긴 글·빈 값: 상담 참고 이름 칸·한마디 목록·의견함·기관 요약 인쇄·학과 없는 학생');
+  { ok(APP.includes('.schl-help li{grid-template-columns:minmax(9em,1fr) minmax(0,auto) auto;}') && APP.includes('.schl-help .schl-link{flex-wrap:wrap;min-width:0;}'), "'다음 상담에 참고' 이름 칸은 최소 9em (예전엔 사유 칩이 둘이면 0에 가깝게 줄어 이름이 겹침)");
+    ok(APP.includes('.rc-stu-list .schl-link{grid-template-columns:70px minmax(10em,1fr) minmax(0,auto) 64px}'), "'학생에게 남긴 한마디' 글 칸 최소 10em");
+    ok(APP.includes('.fb-list{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);}') && /\.fb-msg\{[^}]*overflow-wrap:anywhere;/.test(APP), '의견함 긴 주소가 카드를 화면 밖으로 넓히지 않음');
+    ok(/CSS: `\.os-doc\{-webkit-print-color-adjust:exact;print-color-adjust:exact;\}/.test(APP), '기관 한 장 요약 인쇄에 칩 배경');
+    const dr = fnSrc('  drawer(p){'); const hl = dr.split('\n').find(l => l.includes('<header class="schl-dr-h">'));
+    const c = vm.createContext({ escapeHtml: s => String(s), LoginId: { label: e => e.split('@')[0] } }); const head = p => { c.p = p; return vm.runInContext('(' + JSON.stringify(hl.trim().replace(/^return /, '').replace(/;\s*$/, '')) + ')', c); };
+    const m = hl.match(/<p>(\$\{escapeHtml\(\[\[p\.college[^<]*)<\/p>/); ok(!!m, '머리 줄은 있는 값만 이어 붙임');
+    if (m) { const f = new vm.Script('`' + m[1] + '`'); c.p = { college: '', dept: '', email: 'abc@x.invalid', phone: '' }; ok(f.runInContext(c) === 'abc', '학과가 빈 학생 머리 줄이 " · abc"가 아님 ' + f.runInContext(c));
+      c.p = { college: '경영대학', dept: '경영학과', email: 'abc@x.invalid', phone: '010' }; ok(f.runInContext(c) === '경영대학 경영학과 · abc · 010', '있으면 예전처럼'); }
+    ok(APP.includes("<small>${p && p.dept ? escapeHtml(p.dept) + ' · ' : ''}${escapeHtml(x.kind || '의견')}"), '학교 의견 목록도 학과가 없으면 구분점 없이');
+  }
+  console.log('[81] 저장 뒤 예전 값: 면접 기록 목록·이용 중지·한마디 보고서·실력 변화');
+  { const log = []; const home = { classList: { contains: () => false } };
+    const c = vm.createContext({ state: { currentUser: { isAdmin: false } }, Promise, document: { getElementById: id => id === 'screen-dashboard' ? home : null },
+      HistoryPage: { open: () => log.push('open'), render: () => log.push('render') }, renderDashboard: async () => { log.push('dash'); } });
+    vm.runInContext(fnSrc('function openAllHistory(){') + '\nthis.f = openAllHistory;', c); c.f(); await ticks();
+    ok(log.join() === 'open,dash,render', '결과 화면에서 열면 목록을 다시 읽어 다시 그림 (예전엔 방금 저장한 면접이 없음) ' + log.join());
+    log.length = 0; home.classList.contains = () => true; c.f(); await ticks(); ok(log.join() === 'open', '홈에서 열면 예전처럼 (홈이 이미 읽은 목록)');
+    ok(/USER_STATUSES\.concat\(u\.status && !USER_STATUSES\.includes\(u\.status\) \? \[u\.status\] : \[\]\)/.test(APP), "사용자 창 상태 목록에 지금 값('이용 중지')을 넣어 메모만 저장해도 풀리지 않음");
+    ok(/if\(u\) Object\.assign\(u, \{ role, scope_depts: scope, status: st \}\);/.test(fnSrc('  async saveRole(uid){')), '학교 관리에서 역할·상태를 바꾸면 운영 설정 사용자 목록 값도');
+    const rc = vm.createContext({ SchoolHelp: { key: 'k' } }); vm.runInContext('const R = { _rp: { key: 1 },' + fnSrc('  stale(){') + '\n}; this.R = R;', rc); rc.R.stale();
+    ok(rc.R._rp === null && rc.SchoolHelp.key === '', '한마디 쓰기 뒤 보고서 절·안 읽은 한마디를 다시 읽음');
+    ['L.push(r.data); this.stale();', 'if(i >= 0) L.splice(i, 1); this.stale();', 'L[i] = row; box._edit = null; this.stale();'].forEach(x => ok(APP.includes(x), '남기기·지우기·고치기 성공 뒤 stale: ' + x.slice(0, 18)));
+    let calls = 0; let rows = [];
+    const g = vm.createContext({ Growth: { answersFor: async () => { calls++; return rows; } }, axesFromFeedback: () => ({ 논리: 70 }), GW_AXES: ['논리'], nvScore: () => null, Math });
+    vm.runInContext(fnSrc('const GrowthData = {') + '\nthis.G = GrowthData;', g);
+    let a = await g.G.axesFor([{ id: 'r1' }]); a = await g.G.axesFor([{ id: 'r1' }]);
+    ok(calls === 2 && !a[0].answers.length, '답변이 아직 없는 기록은 기억하지 않고 다음에 다시 읽음 (예전엔 새로고침 전까지 "항목 점수 없음")');
+    rows = [{ record_id: 'r1', kind: 'main', feedback: 'x' }]; a = await g.G.axesFor([{ id: 'r1' }]); await g.G.axesFor([{ id: 'r1' }]);
+    ok(calls === 3 && a[0].axes['논리'] === 70, '답변이 생기면 읽고 그 뒤로는 기억');
+  }
+  console.log('[82] 16-2 a~c: 가입 비밀번호 빈칸 · 기록 PDF 쪽 나눔 · 기록 창 문단');
+  { const su = L.filter(l => /signup-pw2?'\)\.value/.test(l) || l.includes("v('signup-pw"));
+    ok(su.length >= 3 && !su.some(l => /signup-pw2?'\)\.value\.trim\(\)/.test(l) || l.includes("this.v('signup-pw")), '가입 비밀번호 두 칸은 앞뒤 빈칸을 지우지 않음 (예전엔 지운 채 가입 → 같은 비밀번호로 로그인 안 됨) ' + su.length);
+    const els = { 'signup-name': { value: ' 김학생 ' }, 'signup-pw': { value: 'abcd123 ' }, 'signup-pw2': { value: 'abcd123 ' } };
+    const c = vm.createContext({ document: { getElementById: id => els[id] || null } });
+    vm.runInContext('const SS = {' + fnSrc('  v(id){') + '\n' + fnSrc('  ok1(){').replace(/^(\s*ok1\(\)\{[^\n]*?pw2 = raw\('signup-pw2'\);)[\s\S]*$/, '$1 return { name, pw, pw2 }; },') + '\n}; this.SS = SS;', c);
+    const r = c.SS.ok1(); ok(r.name === '김학생' && r.pw === 'abcd123 ' && r.pw2 === 'abcd123 ', '이름은 예전처럼 빈칸을 지우고 비밀번호는 그대로 ' + JSON.stringify(r));
+    ok(APP.includes("avoid: ['.record-item', '.rec-pdf-head', '.record-q', '.record-a', '.rec-rubric']") && APP.includes('.rec-pdf .record-q,.rec-pdf .record-a,.rec-pdf .rec-rubric{break-inside:avoid;page-break-inside:avoid;}'), '기록 PDF: 한 쪽보다 긴 문항은 질문·답변·피드백 사이에서 끊김 (예전엔 글줄 가운데가 잘림)');
+    ok(APP.includes('#modal-record .record-a-t{white-space:pre-wrap;}'), '기록 창(+PDF) 답변 문단 그대로');
   }
   done();
 })().catch(e => { console.error(e); process.exit(1); });

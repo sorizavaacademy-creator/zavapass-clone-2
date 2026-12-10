@@ -49,7 +49,8 @@ const SignupSteps = {
     const b = document.getElementById('su-back'); if(b) b.textContent = n === 1 ? '로그인으로' : '이전';
     const x = document.getElementById('su-next'); if(x && !x.disabled) x.textContent = n === 3 ? '가입하기' : '다음 단계';
     m.scrollTop = 0; const bd = m.querySelector('.modal-body'); if(bd) bd.scrollTop = 0; },
-  ok1(){ const name = this.v('signup-name'), pw = this.v('signup-pw'), pw2 = this.v('signup-pw2');
+  // 2026-12-09 비밀번호는 앞뒤 빈칸을 지우지 않음(로그인·새 비밀번호 정하기와 같게) — 지우고 가입하면 같은 비밀번호(끝에 빈칸)로 로그인이 안 되고, 7자 + 빈칸이면 규칙은 초록인데 여기서 막히던 것
+  ok1(){ const raw = id=>{ const e = document.getElementById(id); return e ? String(e.value || '') : ''; }; const name = this.v('signup-name'), pw = raw('signup-pw'), pw2 = raw('signup-pw2');
     validateSignupField('pw', true); validateSignupField('pw2', true); validateSignupField('email', true);
     const n = document.getElementById('signup-name'); if(n) n.classList.toggle('invalid', !name);
     if(!name) return '이름을 입력해 주세요.'; if(!isValidEmail(this.v('signup-email'))) return '이메일 주소를 확인해 주세요.';
@@ -83,7 +84,7 @@ function checkPassword(pw){
 function toggleSignupPwVisible(on){ ['signup-pw','signup-pw2'].forEach(id=>{ const el = document.getElementById(id); if(el) el.type = on ? 'text' : 'password'; }); document.querySelectorAll('#modal-signup .su-eye').forEach(b=>{ b.classList.toggle('on', !!on); b.setAttribute('aria-label', on ? '비밀번호 숨기기' : '비밀번호 표시'); }); }
 function validateSignupField(which, force){
   if(which === 'pw2' || which === 'pw'){
-    const pw = document.getElementById('signup-pw').value.trim(), pw2 = document.getElementById('signup-pw2').value.trim();
+    const pw = document.getElementById('signup-pw').value, pw2 = document.getElementById('signup-pw2').value;   // 2026-12-09 빈칸을 지우지 않음 (ok1 위 주석)
     const err = document.getElementById('signup-pw2-err'), in2 = document.getElementById('signup-pw2');
     let msg = '';
     if(force && !pw2) msg = '비밀번호를 한 번 더 입력해 주세요';
@@ -141,7 +142,7 @@ function agreePrivacy(){ const c=document.getElementById('signup-consent'); if(c
 const DEMO_AUTO_APPROVE = true;
 async function submitSignup(){
   const name = document.getElementById('signup-name').value.trim();
-  const pw = document.getElementById('signup-pw').value.trim();
+  const pw = document.getElementById('signup-pw').value;   // 2026-12-09 빈칸을 지우지 않음 — 로그인이 받는 비밀번호와 같게
   const college = document.getElementById('signup-college').value, dept = document.getElementById('signup-dept').value;
   const note = college && dept ? `${college} ${dept}` : '';
   const phone = formatPhone(document.getElementById('signup-phone').value);
@@ -183,7 +184,7 @@ async function submitSignup(){
     showToast('비밀번호는 영문과 숫자를 모두 넣어 8자 이상으로 만들어 주세요');
     return;
   }
-  { const pw2 = document.getElementById('signup-pw2').value.trim();
+  { const pw2 = document.getElementById('signup-pw2').value;
     if(pw2 !== pw){ validateSignupField('pw2', true); document.getElementById('signup-pw2').focus(); showToast(pw2 ? '비밀번호 확인이 서로 달라요. 같은 비밀번호를 두 번 입력해 주세요' : '비밀번호를 한 번 더 입력해 주세요'); return; } }
   if(!document.getElementById('signup-consent').checked){
     validateSignupField('consent', true);
