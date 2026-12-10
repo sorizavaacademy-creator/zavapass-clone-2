@@ -455,6 +455,29 @@ const School = {
     if(this.view === 'roles' && this.edit) this.bindRoleEdit(main);
     try{ AdminPg.subUnder(); }catch(_){}
   },
+  /** 2026-12-09 찾기 칸에 한글을 치다 0.2초 쉬면 화면 전체를 다시 그리며 칸을 새로 만들어, 조합 중이던 글자가 쪼개지던 것('이수' → '잇ㅜ') →
+      새 화면을 따로 그린 뒤 찾기 칸은 그대로 두고 나머지만 바꿔 끼움 (칸이 한 번도 화면에서 빠지지 않아 조합·커서가 이어짐). 모양이 다르면 예전처럼 다시 그림 */
+  renderKeep(id){
+    const main = this.G('schl-main'), live = this.G(id);
+    const full = ()=>{ const pos = live ? live.selectionStart : null; this.render(); const n = this.G(id); if(n){ n.focus(); try{ if(pos != null) n.setSelectionRange(pos, pos); }catch(_){} } };
+    if(!main || !live || !main.contains(live) || !this.d) return full();
+    const tmp = document.createElement('div'), G0 = this.G;
+    try{ this.G = k=>k === 'schl-main' ? tmp : (tmp.querySelector('#' + k) || G0.call(this, k)); this.render(); }catch(e){ this.G = G0; console.warn('[찾기 다시 그리기]', e); return full(); } finally{ this.G = G0; }
+    const neu = tmp.querySelector('#' + id); if(!neu) return full();
+    const mk = document.createComment('keep'); neu.replaceWith(mk);
+    try{ AdminPg.subHome(); }catch(_){}   // 하위 메뉴 줄을 main 밖으로 옮긴 뒤 바꿔 끼움 (안 그러면 앞 화면 조각과 함께 지워짐)
+    const graft = (L, T)=>{
+      let lc = live; while(lc.parentNode !== L) lc = lc.parentNode;
+      let tc = mk; while(tc.parentNode !== T) tc = tc.parentNode;
+      [...L.childNodes].forEach(n=>{ if(n !== lc) L.removeChild(n); });
+      let before = true; [...T.childNodes].forEach(n=>{ if(n === tc){ before = false; return; } if(before) L.insertBefore(n, lc); else L.appendChild(n); });
+      if(tc === mk) return;
+      [...lc.attributes].forEach(a=>{ if(!tc.hasAttribute(a.name)) lc.removeAttribute(a.name); }); [...tc.attributes].forEach(a=>lc.setAttribute(a.name, a.value));
+      graft(lc, tc);
+    };
+    try{ graft(main, tmp); }catch(e){ console.warn('[찾기 다시 그리기]', e); return full(); }
+    try{ AdminPg.subUnder(); }catch(_){}
+  },
   /* ── 작은 도우미 ── */
   ago(iso){ if(!iso) return '–'; const d = Math.round((new Date().setHours(0,0,0,0) - new Date(iso).setHours(0,0,0,0)) / 86400000); return d <= 0 ? '오늘' : d === 1 ? '어제' : d < 7 ? `${d}일 전` : d < 31 ? `${Math.floor(d / 7)}주 전` : formatDateShort(iso); },   // 2026-12-09 24시간 단위로 세 어제 밤 연습이 '오늘', 그제 저녁이 '어제'로 보이던 것 → 기기 날짜로
   fName(id){ const f = FIELDS.find(x=>x.id === id); return f ? f.name : (id || ''); },
@@ -900,13 +923,13 @@ const School = {
     on('[data-godept]', 'click', e=>{ const d = e.currentTarget.dataset.godept, x = this.depts().find(y=>y[1] === d); this.f = { q:'', college: x ? x[0] : '', dept: d, chip:'' }; this.open('students'); });
     on('[data-gochip]', 'click', e=>{ this.f = { q:'', college:'', dept:'', chip: e.currentTarget.dataset.gochip }; this.open('students'); });
     on('[data-hrec]', 'click', e=>{ e.stopPropagation(); this.openRecord(e.currentTarget.dataset.hrec, null); });   // 2026-12-08 '다음 상담에 참고' 줄의 최근 기록 → 기록 창(한마디 남기기), 닫으면 현황 그대로
-    const sq = this.G('schl-q'); if(sq) sq.oninput = ()=>{ clearTimeout(this._t); this._t = setTimeout(()=>{ const pos = sq.selectionStart; this.f.q = sq.value; this.render(); const n = this.G('schl-q'); n.focus(); try{ n.setSelectionRange(pos, pos); }catch(_){} }, 200); };
+    const sq = this.G('schl-q'); if(sq) sq.oninput = ()=>{ clearTimeout(this._t); this._t = setTimeout(()=>{ this.f.q = sq.value; this.renderKeep('schl-q'); }, 200); };   // 2026-12-09 찾기 칸은 그대로 두고 다시 그림 (renderKeep)
     const sc = this.G('schl-col'); if(sc) sc.onchange = ()=>{ this.f.college = sc.value; this.f.dept = ''; this.render(); };
     const sd = this.G('schl-dept'); if(sd) sd.onchange = ()=>{ this.f.dept = sd.value; this.render(); };
     on('[data-chip]', 'click', e=>{ this.f.chip = e.currentTarget.dataset.chip; this.render(); });
     on('tr[data-rec]', 'click', e=>this.openRecord(e.currentTarget.dataset.rec, null));
     [['schl-rdays', 'days', true], ['schl-rfield', 'field'], ['schl-rdept', 'dept']].forEach(([id, k, n])=>{ const el = this.G(id); if(el) el.onchange = ()=>{ this.rf[k] = n ? +el.value : el.value; this.rf.shown = 200; this.render(); }; });
-    const rq = this.G('schl-rq'); if(rq) rq.oninput = ()=>{ clearTimeout(this._t); this._t = setTimeout(()=>{ const pos = rq.selectionStart; this.rf.q = rq.value; this.rf.shown = 200; this.render(); const n = this.G('schl-rq'); n.focus(); try{ n.setSelectionRange(pos, pos); }catch(_){} }, 200); };
+    const rq = this.G('schl-rq'); if(rq) rq.oninput = ()=>{ clearTimeout(this._t); this._t = setTimeout(()=>{ this.rf.q = rq.value; this.rf.shown = 200; this.renderKeep('schl-rq'); }, 200); };
     on('[data-more]', 'click', ()=>{ this.rf.shown += 200; this.render(); });
     on('[data-csv]', 'click', ()=>this.csv());
     on('[data-rpcsv]', 'click', ()=>this.rpCsv()); on('[data-rpprint]', 'click', ()=>this.rpPrint());
@@ -1971,7 +1994,7 @@ const SchoolTasks = {
   isMissing(e){ const c = e && e.code, m = String((e && e.message) || ''); return c === '42P01' || c === 'PGRST205' || /relation "?(public\.)?practice_tasks"? does not exist|Could not find the table '?public\.practice_tasks/i.test(m); },
   uid(){ return (state.currentUser && state.currentUser.id) || ''; },
   canEdit(t){ return School.can('manage') || (!!t.created_by && t.created_by === this.uid()); },
-  repaint(){ try{ if(School.d && !School.sel && ((state.adminView === 'sch-tasks' && School.view === 'tasks') || (state.adminView === 'sch-report' && School.view === 'report'))) School.render(); }catch(e){ console.warn('[연습 과제]', e); } try{ SchoolHelp.repaint(); }catch(_){} },   // 2026-12-08 현황 '다음 상담에 참고'·학생 목록도 (SchoolHelp) · 2026-12-07 보고서의 '연습 과제' 절도 다 읽으면 다시 그림
+  repaint(){ try{ if(School.d && !School.sel && ((state.adminView === 'sch-tasks' && School.view === 'tasks') || (state.adminView === 'sch-report' && School.view === 'report'))){ const a = document.activeElement, fid = this.form && a && /^spt-/.test(a.id || '') ? a.id : ''; if(this.form) this.grab(); School.render(); if(fid){ const n = document.getElementById(fid); if(n){ n.focus(); } } } }catch(e){ console.warn('[연습 과제]', e); } try{ SchoolHelp.repaint(); }catch(_){} },   // 2026-12-08 현황 '다음 상담에 참고'·학생 목록도 (SchoolHelp) · 2026-12-07 보고서의 '연습 과제' 절도 다 읽으면 다시 그림 · 2026-12-09 새 과제 양식을 쓰는 사이 과제·기록을 다 읽어 다시 그리면 적던 제목·메모가 지워지던 것: 그리기 전에 양식 값을 받아 둠(grab), 쓰던 칸으로 돌아감
   /** 학교 관리 자료를 새로 읽었거나 계정이 바뀌었으면 과제를 처음부터 (목록 화면·보고서 절이 같이 씀) */
   sync(){
     const S = School;

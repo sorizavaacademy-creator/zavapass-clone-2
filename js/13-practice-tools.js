@@ -1577,7 +1577,7 @@ const QBrowse = {
     const sec = (t, L)=>L.length ? `<h4 class="qbr-h">${t}</h4><ul class="qbr-orgs">${L.map(o=>`<li><button type="button" onclick="QBrowse.list('${escapeHtml(o.talent_id)}')"><b>${escapeHtml(o.name)}</b><span>${o.questions.toLocaleString()}개</span></button></li>`).join('')}</ul>` : '';
     this.body(sec('병원', grp('병원')) + sec('공공기관', grp('공기업')));
   },
-  async list(tid){
+  async list(tid, keep){
     const o = (Debate.orgs || []).find(x=>x.talent_id === tid) || { talent_id: tid, name: '', grp: '' };
     this.title(o.name ? o.name + ' 예상 질문' : '예상 질문');
     if(!this.cache.has(tid)){
@@ -1592,12 +1592,16 @@ const QBrowse = {
     this.st.org = o;
     const st = this.st, kw = st.q.trim();
     const L = all.filter(r=>r.qtype === st.type && (!kw || String(r.question).includes(kw)));
-    this.body(`<div class="qbr-top"><input type="search" id="qbr-q" placeholder="낱말로 찾기 (예: 갈등, 민원)" value="${escapeHtml(st.q)}"></div>
-      <div class="qbr-tabs" role="tablist">${types.map(t=>`<button type="button" role="tab" aria-selected="${t === st.type}" class="${t === st.type ? 'on' : ''}" onclick="QBrowse.tab('${t}')">${escapeHtml(t)} <small>${cnt[t]}</small></button>`).join('')}</div>
+    // 2026-12-09 낱말 찾기 칸에 한글을 치는 도중 칸이 통째로 새로 만들어져 글자 조합이 끊기던 것("갈등" → "갈ㄷ"): 찾을 때는 칸은 그대로 두고 아래 목록만 바꿈(keep)
+    const rest = `<div class="qbr-tabs" role="tablist">${types.map(t=>`<button type="button" role="tab" aria-selected="${t === st.type}" class="${t === st.type ? 'on' : ''}" onclick="QBrowse.tab('${t}')">${escapeHtml(t)} <small>${cnt[t]}</small></button>`).join('')}</div>
       ${L.length ? `<ul class="qbr-list">${L.slice(0, st.shown).map(r=>`<li><p>${escapeHtml(r.question)}</p><div class="qbr-meta">${r.job_detail ? `<span class="qbr-tag">${escapeHtml(r.job_detail)}</span>` : ''}<button type="button" class="pk-btn sm" onclick="QBrowse.practice('${escapeHtml(r.id)}')">답해 보기</button></div></li>`).join('')}</ul>
         ${L.length > st.shown ? `<button type="button" class="pk-btn qbr-more" onclick="QBrowse.more()">더 보기 (${L.length - st.shown}개 남음)</button>` : ''}` : '<p class="pk-tip">찾는 질문이 없어요.</p>'}
-      <p class="hx-fine">연습용 예상 질문이에요. 실제 면접에서는 표현이 다를 수 있어요.</p>`);
-    const qi = document.getElementById('qbr-q'); if(qi) qi.oninput = ()=>{ clearTimeout(this._k); this._k = setTimeout(()=>{ const p = qi.selectionStart; st.q = qi.value; st.shown = 20; this.list(tid).then(()=>{ const n = document.getElementById('qbr-q'); if(n){ n.focus(); try{ n.setSelectionRange(p, p); }catch(_){} } }); }, 250); };
+      <p class="hx-fine">연습용 예상 질문이에요. 실제 면접에서는 표현이 다를 수 있어요.</p>`;
+    const restEl = keep && document.getElementById('qbr-rest');
+    if(restEl && document.getElementById('qbr-q')){ restEl.innerHTML = rest; return true; }
+    this.body(`<div class="qbr-top"><input type="search" id="qbr-q" placeholder="낱말로 찾기 (예: 갈등, 민원)" value="${escapeHtml(st.q)}"></div>
+      <div id="qbr-rest" style="display:contents">${rest}</div>`);
+    const qi = document.getElementById('qbr-q'); if(qi) qi.oninput = ()=>{ clearTimeout(this._k); this._k = setTimeout(()=>{ const p = qi.selectionStart; st.q = qi.value; st.shown = 20; this.list(tid, true).then(kept=>{ if(kept) return; const n = document.getElementById('qbr-q'); if(n){ n.focus(); try{ n.setSelectionRange(p, p); }catch(_){} } }); }, 250); };
   },
   tab(t){ this.st.type = t; this.st.shown = 20; this.list(this.st.tid); },
   more(){ this.st.shown += 20; this.list(this.st.tid); },

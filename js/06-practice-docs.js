@@ -450,7 +450,7 @@ async function refreshDeviceSelects(activeMicId, activeCamId){
 function onMicDeviceChange(id){ DevicePref.set('mic', id); const note = document.getElementById('setup-mic-note'); if(note) note.hidden = !DevicePref.mic; try{ MicStream.close(); }catch(_){} startMicLevelAnim(); }
 function onCamDeviceChange(id){ DevicePref.set('cam', id); const chk = document.getElementById('switch-cam'); if(chk && chk.checked) startCamPreview(); }
 if(navigator.mediaDevices && navigator.mediaDevices.addEventListener){
-  navigator.mediaDevices.addEventListener('devicechange', ()=>{ const m = document.getElementById('modal-setup'); if(m && m.classList.contains('active')) refreshDeviceSelects(); });
+  navigator.mediaDevices.addEventListener('devicechange', ()=>{ const m = document.getElementById('modal-setup'); if(m && m.classList.contains('active')){ refreshDeviceSelects(); try{ const chk = document.getElementById('switch-cam'); if(chk && chk.checked && !setupCam.stream) startCamPreview(); }catch(_){} } });   // 2026-12-09 끊긴 카메라를 다시 꽂으면 미리보기를 다시 켬
 }
 /* ---- 면접 준비 창 v3: 카메라 미리보기 · 요약 줄 · 서류 카드 ---- */
 let setupCam = { stream:null };
@@ -466,6 +466,8 @@ async function startCamPreview(){
     const chk = document.getElementById('switch-cam');
     if(my !== startCamPreview._n || !chk || !chk.checked || !document.getElementById('modal-setup').classList.contains('active')){ stream.getTracks().forEach(t=>t.stop()); return; }
     setupCam.stream = stream; v.srcObject = stream; box.classList.add('on'); setCamPill('연결됨','ok');
+    // 2026-12-09 장치 점검 중 웹캠을 뽑으면 화면은 멈췄는데 '연결됨'이 그대로이던 것 → 끊겼다고 알림 (다시 꽂으면 아래 devicechange가 다시 켬)
+    try{ const vt = stream.getVideoTracks()[0]; if(vt) vt.addEventListener('ended', ()=>{ if(setupCam.stream !== stream) return; setupCam.stream = null; box.classList.remove('on'); box.classList.add('off'); if(msg) msg.textContent = '카메라 연결이 끊겼어요. 다시 꽂거나 다른 카메라를 골라 주세요'; setCamPill('끊김','err'); }); }catch(_){}
     { const tr = stream.getVideoTracks()[0]; const st = tr && tr.getSettings ? tr.getSettings() : {}; refreshDeviceSelects(null, st.deviceId); }
   }catch(err){
     console.warn('[카메라 미리보기 실패]', err);
@@ -912,8 +914,11 @@ async function loadFeedback(force){
   try{
     const { data, error } = await sb.from('feedback').select('*').order('created_at', {ascending:false}).limit(500);
     if(error) throw error;
-    state.feedbackRows = data || [];
-    if(note) note.style.display = 'none';
+    // 2026-12-09 자동 오류 기록이 쌓여 500건이 넘으면 그보다 오래된 '새 글'이 목록·숫자에서 빠지고 읽음 처리도 안 되던 것 → 오래된 새 글은 따로 받아 붙이고, 최근 500건만 보인다고 적음
+    let rows = data || [];
+    if(rows.length >= 500){ try{ const r2 = await sb.from('feedback').select('*').eq('status', '새 글').lt('created_at', rows[rows.length - 1].created_at).order('created_at', {ascending:false}).limit(1000); if(!r2.error && r2.data && r2.data.length) rows = rows.concat(r2.data); }catch(_){} }
+    state.feedbackRows = rows;
+    if(note){ if((data || []).length >= 500){ note.style.display = ''; note.textContent = '의견이 많아 최근 500건과 그보다 오래된 새 글만 보여요. 위 숫자도 이 안에서 센 거예요.'; } else note.style.display = 'none'; }
   }catch(e){
     state.feedbackRows = state.feedbackRows || [];
     if(note){ note.style.display = ''; note.textContent = '의견·문제 표가 아직 없어요. supabase/sql/step8_feedback.sql 을 SQL Editor에서 실행하면 이 화면이 채워집니다. (' + (e.message||e) + ')'; }
@@ -1768,13 +1773,15 @@ async function refreshLiveView(){
   const users = state.adminUsers || [];
   const nameOf = id=>{ const u=users.find(x=>x.id===id); return u ? (u.name||'') : '(삭제된 계정)'; };
   // 1) 현재 접속 (90초 안에 신호가 온 사람)
-  let presence = [], logs = [], tableMissing = false;
+  let presence = [], logs = [], tableMissing = false, logCap = false, loginLogs = null;
   try{
     const r1 = await sbAll(()=>sb.from('user_presence').select('*').order('updated_at', {ascending:false}).order('user_id'));
     if(r1.error) throw r1.error; presence = r1.data || [];
     const since = new Date(Date.now() - 30*86400000).toISOString();
     const r2 = await sbAll(()=>sb.from('activity_log').select('*').gte('created_at', since).order('created_at', {ascending:false}), 20000);
     if(r2.error) throw r2.error; logs = (r2.data || []).slice().sort((a,b)=>new Date(b.created_at) - new Date(a.created_at));
+    // 2026-12-09 활동이 많아 2만 건에서 잘리면 그보다 앞에 마지막으로 로그인한 학생이 '최근 30일 접속 없음'으로, 오늘·이번 주 로그인 수도 적게 나오던 것 → 잘렸을 때만 로그인 기록을 따로 받아 셈
+    if(logs.length >= 20000){ logCap = true; try{ const r4 = await sbAll(()=>sb.from('activity_log').select('user_id,event,created_at').eq('event', 'login').gte('created_at', since).order('created_at', {ascending:false}), 20000); if(!r4.error) loginLogs = r4.data || []; }catch(_){} }
   }catch(e){ tableMissing = true; console.warn('[접속 현황 읽기 실패]', e.message||e); }
   // 2026-10-21a 질문 준비 화면 방문 (최근 30일)
   try{
@@ -1783,18 +1790,20 @@ async function refreshLiveView(){
     if(r3.error) throw r3.error; state.livePractice = r3.data || []; state.livePracticeMissing = false;
   }catch(e){ state.livePractice = []; state.livePracticeMissing = /practice_visits|relation|schema cache/i.test((e && e.message) || ''); console.warn('[질문 준비 기록 읽기 실패]', (e && e.message) || e); }
   if(note){ note.style.display = tableMissing ? '' : 'none'; if(tableMissing) note.textContent = '접속 기록 표가 아직 없어요. supabase/sql/step5b_activity.sql 을 SQL Editor에서 실행하면 이 화면이 채워집니다.'; }
+  if(note && !tableMissing && logCap){ note.style.display = ''; note.textContent = '최근 30일 활동이 많아 최근 2만 건만 보여요 (타임라인·면접 시작 수). 로그인·미접속은 로그인 기록을 따로 세었어요.'; }
   state.liveLogs = logs;
   const now = Date.now();
   const online = presence.filter(p=>p.screen!=='offline' && now - new Date(p.updated_at).getTime() < 90000);
   const practicing = online.filter(p=>p.screen==='interview');
   const dayAgo = now - 86400000, weekAgo = now - 7*86400000, todayStart = new Date(); todayStart.setHours(0,0,0,0);
   const loginUsers = (evs)=>new Set(evs.filter(l=>l.event==='login').map(l=>l.user_id)).size;
-  const todayLogins = loginUsers(logs.filter(l=>new Date(l.created_at) >= todayStart));
-  const weekLogins = loginUsers(logs.filter(l=>new Date(l.created_at).getTime() >= weekAgo));
+  const lgs = loginLogs || logs;   // 2026-12-09 잘렸으면 따로 받은 로그인 기록으로
+  const todayLogins = loginUsers(lgs.filter(l=>new Date(l.created_at) >= todayStart));
+  const weekLogins = loginUsers(lgs.filter(l=>new Date(l.created_at).getTime() >= weekAgo));
   const todayPractice = logs.filter(l=>l.event==='interview_end' && new Date(l.created_at) >= todayStart).length;
   // 2일 이상 미접속 (권한 있고 이용 기간이 남은 사람 기준) — 베타 기간 독려 연락용
   const inactiveRows = (()=>{
-    const lastLogin = {}; logs.forEach(l=>{ if(l.event==='login' && !lastLogin[l.user_id]) lastLogin[l.user_id] = l.created_at; });
+    const lastLogin = {}; lgs.forEach(l=>{ if(l.event==='login' && !lastLogin[l.user_id]) lastLogin[l.user_id] = l.created_at; });
     const onlineIds = new Set(online.map(p=>p.user_id));
     const targets = users.filter(u=>isStudentAcct(u) && (u.allowed_fields||[]).length && !accessInfo(u.access_until).expired && !onlineIds.has(u.id));
     const rows = targets.map(u=>{ const t = lastLogin[u.id] ? new Date(lastLogin[u.id]).getTime() : null; return { u, t, days: t ? Math.floor((now - t)/86400000) : null }; })

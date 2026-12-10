@@ -666,9 +666,12 @@ const Growth = {
   answered(a){ return a && String(a.answer_text||'').replace(/\s/g,'').length >= 5; },
   async answersFor(recordIds, qTexts){
     if(!recordIds.length) return [];
-    const mk = ()=>{ let q = sb.from('interview_answers').select('record_id,question_text,answer_text,score,feedback,kind,question_index'); if(qTexts && qTexts.length) q = q.in('question_text', qTexts); return q.order('record_id').order('question_index'); };
+    // 2026-12-09 질문 글에 큰따옴표(")나 \가 있으면 supabase-js가 in(...) 안에서 그대로 넣어 요청이 깨지고, 실력 변화가 "불러오지 못했어요"로 나오던 것: 그때는 질문 글로 거르지 않고 받은 뒤 기기에서 거름
+    const odd = !!(qTexts && qTexts.some(t=>/["\\]/.test(String(t || ''))));
+    const mk = ()=>{ let q = sb.from('interview_answers').select('record_id,question_text,answer_text,score,feedback,kind,question_index'); if(qTexts && qTexts.length && !odd) q = q.in('question_text', qTexts); return q.order('record_id').order('question_index'); };
     const { data, error } = await sbAllIn(mk, 'record_id', recordIds);
     if(error){ console.warn('[실력 변화] 답변을 읽지 못함', error.message); const none = []; none.err = true; return none; }   // 2026-12-09 못 읽음 표시(err) — "기록 없음"과 나눔, 빈 결과를 기억해 두지 않게
+    if(odd){ const want = new Set(qTexts); return (data || []).filter(a=>want.has(a.question_text)); }
     return data || [];
   },
   async annotateResult(){

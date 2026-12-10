@@ -1275,6 +1275,7 @@ async function saveAdminUserInfo(){
   const u = (state.adminUsers||[]).find(x=>x.id===userId);
   if(u){ u.status = status; u.note = note; u.phone = phone; u.access_until = access_until; u.ai_override = ai_override; }
   await renderAdmin();
+  try{ if(state.editingUserId === userId && document.getElementById('modal-admin-user').classList.contains('active')) openAdminUserDetail(userId); }catch(_){}   // 2026-12-09 기간을 늘려도 창 안 '…에 이용 기간이 끝났어요'·설명 글이 예전 그대로이던 것 → 다시 그림 (계정 구분 바꾸기와 같게)
 }
 
 // 관리자 상세 모달에서 기록 클릭 → 문항별 답변 모달 (닫으면 다시 수강생 상세로)
@@ -1453,11 +1454,13 @@ async function deleteUserProfile(userId){
   const label = user ? user.name : '이 계정';
   const ok = confirm(`${label}님의 프로필을 삭제할까요?\n삭제하면 이 사람은 더 이상 로그인해서 서비스를 이용할 수 없게 됩니다.\n(로그인 계정 자체를 완전히 지우려면 Supabase 대시보드의 Authentication → Users에서 별도로 삭제해야 해요.)`);
   if(!ok) return;
-  const { error } = await sb.from('profiles').delete().eq('id', userId);
+  // 2026-12-09 profiles에는 지우기 정책이 없어(클론2) 0행이 지워지고 오류도 없는데 "삭제되었습니다"가 떠, 관리자는 막았다고 믿고 그 사람은 계속 이용하던 것 → 지운 행을 돌려받아 확인
+  const { data, error } = await sb.from('profiles').delete().eq('id', userId).select('id');
   if(error){
-    showToast('삭제에 실패했습니다: '+error.message);
+    showToast('삭제에 실패했습니다: '+friendlyErr(error));
     return;
   }
+  if(!data || !data.length){ showToast(`${label}님의 프로필을 지우지 못했어요 (지우기 권한이 없어요). 이용을 막으려면 이용 기간을 끝내거나 권한에서 분야를 빼 주세요.`, 'warn'); await renderAdmin(); return; }
   state.selectedUserIds.delete(userId);
   await renderAdmin();
   showToast(`${label}님의 프로필이 삭제되었습니다`);

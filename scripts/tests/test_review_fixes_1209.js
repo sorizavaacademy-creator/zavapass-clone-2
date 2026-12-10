@@ -11,6 +11,8 @@
 //  [45]~[49] 11-2절 L~P (사용자 "l~~p 다 고쳐"): 몰입형 내 화면 보기, 카메라 켜기 겹침, 기록 저장 깨진 글자, 입장 두 번, 면접 준비 한글 Enter
 //  [56]~[58] 12-2절 Q~S (사용자 "q~S 다고쳐"): 결과 화면 다듬기 AI 두 번, 첫 로그인 안내 Enter, 끊긴 면접관 문장 메모리
 //  [59]~[63] 일곱째 훑어보기 (같은 문서 13절): 이용 보고서 토론 절·한마디 다시 읽기·인쇄, 공용 PC 조건·답변 노트, 엑셀 시간, 관리자 서버 함수 시간 제한
+//  [64]~[68] 13-2절 T~Z (사용자 "다고쳐"), [69]~[71] 여덟째 훑어보기 (같은 문서 14절)
+//  [72]~[78] 아홉째 훑어보기 (같은 문서 15절, 사용자 "다고쳐"): 관리자 4가지, 면접 8가지(목소리 시간 제한·인터넷 끊김·멈췄다 이어 듣기·화면 잠김 등), 한글 입력 칸 3가지
 const vm = require('vm');
 const { readApp, finders, checker } = require('./lib/app');
 const APP = readApp(process.argv[2] || 'index.html'); const L = APP.split('\n');
@@ -802,7 +804,7 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
   }
   console.log('[63] 관리자 서버 함수(미리 듣기·질문 녹음·임시 비밀번호·AI 점검)는 시간 제한 있는 zvFetch로');
   { const raw = APP.match(/await fetch\(SUPABASE_URL[^\n]*/g) || [];
-    ok(raw.length === 1 && /speak-text/.test(raw[0]), '시간 제한 없이 서버 함수를 부르는 곳은 면접관 목소리(ttsNoReply로 따로 넘어감) 하나만 ' + raw.length);
+    ok(raw.length === 0 && APP.includes("await ttsFetch(SUPABASE_URL + '/functions/v1/speak-text'"), '시간 제한 없이 서버 함수를 부르는 곳 없음 — 면접관 목소리도 ttsFetch(10초, ttsNoReply로 넘어감) ' + raw.length);
     ['typecast-tts', 'generate-audio', 'admin-set-password'].forEach(f => ok(APP.includes("await zvFetch(SUPABASE_URL + '/functions/v1/" + f + "'"), f + ' 는 zvFetch'));
     ok(/async call\(slug, body\)\{[^\n]*\n\s+const r = await zvFetch\(/.test(APP) && APP.includes('async deployed(slug){ try{ const r = await zvFetch('), 'AI 점검 call·deployed 도 zvFetch');
     // 대답 없이 끊기면(zvFetch가 AbortError) 버튼이 '만드는 중…'에 멈추지 않고 돌아옴
@@ -908,6 +910,94 @@ const el = () => ({ style: {}, classList: { add() {}, remove() {} }, textContent
     const sh = L.find(l => l.includes("from('user_resumes').upsert({ user_id: state.currentUser.id, share_staff"));
     ok(cv && !/[ ,]updated_at:/.test(cv.split('//')[0]) && sh && !/[ ,]updated_at:/.test(sh.split('//')[0]), '두 곳 모두 updated_at 없음 (예전엔 자기소개서 날짜가 이력서 올린 날로 바뀜)');
     ok(APP.includes("resume_text: (text || '').slice(0, 20000),\n    updated_at: new Date().toISOString(),"), '자기소개서를 올릴 때는 예전처럼 날짜를 씀');
+  }
+  console.log('[72] 아홉째 훑어보기 · 관리자: 지우지 못한 삭제·상세 창 다시 그리기·의견 숫자·활동 2만 건·의견 500건');
+  { const toasts = []; let rendered = 0; const mk = rows => vm.createContext({ state: { currentUser: { id: 'admin' }, adminUsers: [{ id: 'u1', name: '김학생' }], selectedUserIds: new Set(['u1']) }, confirm: () => true, showToast: (m, k) => toasts.push(m), renderAdmin: async () => { rendered++; }, friendlyErr: e => e.message,
+      sb: { from: () => ({ delete() { return this; }, eq() { return this; }, select: async () => ({ data: rows, error: null }) }) } });
+    let c = mk([]); vm.runInContext(fnSrc('async function deleteUserProfile(userId){') + '\nthis.f = deleteUserProfile;', c); await c.f('u1');
+    ok(/지우지 못했어요/.test(toasts[0] || '') && !toasts.some(t => /삭제되었습니다/.test(t)) && c.state.selectedUserIds.has('u1'), '지우기 권한이 없어 0행이면 "지우지 못했어요" (예전엔 "삭제되었습니다"인데 그대로 이용)');
+    toasts.length = 0; c = mk([{ id: 'u1' }]); vm.runInContext(fnSrc('async function deleteUserProfile(userId){') + '\nthis.f = deleteUserProfile;', c); await c.f('u1');
+    ok(/삭제되었습니다/.test(toasts[0] || '') && !c.state.selectedUserIds.has('u1'), '실제로 지워졌으면 예전처럼');
+    ok(/await renderAdmin\(\);\n  try\{ if\(state\.editingUserId === userId && document\.getElementById\('modal-admin-user'\)\.classList\.contains\('active'\)\) openAdminUserDetail\(userId\); \}catch\(_\)\{\}/.test(fnSrc('async function saveAdminUserInfo(){')), '수강생 정보를 저장하면 열린 상세 창을 다시 그림 (예전엔 끝난 날 안내가 예전 그대로)');
+    ok(APP.includes('const fbNew = (state.fbNavRows || state.feedbackRows || []).filter(fbAlert).length;'), '현황 할 일 의견 수 = 메뉴 숫자와 같은 새로 읽은 목록');
+    const lv = fnSrc('async function refreshLiveView('); ok(/if\(logs\.length >= 20000\)\{ logCap = true;[^\n]*\.eq\('event', 'login'\)/.test(lv) && /const lgs = loginLogs \|\| logs;/.test(lv) && /lgs\.forEach\(l=>\{ if\(l\.event==='login'/.test(lv), '활동이 2만 건에서 잘리면 로그인은 따로 받아 마지막 접속·로그인 수를 셈 (예전엔 "30일 접속 없음"으로 잘못)');
+    const fbs = []; const note = { style: {}, textContent: '' }; const base = Array.from({ length: 500 }, (_, i) => ({ id: i, status: '처리 완료', created_at: '2026-12-0' + (9 - Math.floor(i / 100)) }));
+    const c2 = vm.createContext({ state: {}, document: { getElementById: id => id === 'fb-note' ? note : null }, renderFeedback() {}, fbMarkSeen: r => fbs.push(r.length), fbAlert: r => r.status === '새 글',
+      sb: { from: () => { const q = { _new: false, select() { return q; }, order() { return q; }, eq(k, v) { q._new = v === '새 글'; return q; }, lt() { return q; }, limit: async () => q._new ? { data: [{ id: 'old', status: '새 글', created_at: '2026-11-01' }], error: null } : { data: base, error: null } }; return q; } } });
+    vm.runInContext(fnSrc('async function loadFeedback(force){') + '\nthis.f = loadFeedback;', c2); await c2.f();
+    ok(c2.state.feedbackRows.length === 501 && c2.state.feedbackRows.some(r => r.id === 'old') && fbs[0] === 501 && note.style.display === '' && /최근 500건/.test(note.textContent), '500건이 넘으면 그보다 오래된 새 글도 붙이고 읽음 처리 · 최근 500건만 보인다고 알림');
+  }
+  console.log('[73] 면접관 목소리: 서버가 대답 없이 매달리면 10초에 끊고 브라우저 목소리로 (ttsFetch → ttsNoReply)');
+  { const c = vm.createContext({ AbortController, setTimeout, clearTimeout, Object, Math, Error,
+      fetch: (u, init) => new Promise((res, rej) => { init.signal.addEventListener('abort', () => { const e = new Error('The operation was aborted.'); e.name = 'AbortError'; rej(e); }); }) });
+    vm.runInContext(fnSrc('function ttsNoReply(e){') + '\n' + fnSrc('function ttsFetch(url, init, ms){') + '\nthis.f = ttsFetch; this.nr = ttsNoReply;', c);
+    let err = null; try{ await c.f('x', { method: 'POST' }, 20); }catch(e){ err = e; }
+    ok(err && c.nr(err), '시간이 지나면 끊고 "network timeout" → ttsNoReply가 알아봄 (예전엔 끝없이 기다리며 면접관이 말없이 멈춤) ' + (err && err.message));
+    c.fetch = async () => ({ ok: true }); const r = await c.f('x', null, 1000); ok(r && r.ok, '제때 오면 예전처럼');
+    c.fetch = async () => { throw new Error('Failed to fetch'); }; err = null; try{ await c.f('x', null, 1000); }catch(e){ err = e; } ok(err && err.message === 'Failed to fetch', '다른 실패는 그대로 넘김');
+    ok(APP.includes('await ttsFetch(storedUrl, null, 8000)'), '저장된 목소리 파일도 8초 제한');
+  }
+  console.log('[74] 면접 듣기: 인터넷이 잠깐 끊겨도 한 번은 다시 말로 · 이어 들은 답의 첫 말 시각 · 실전형 남은 시간');
+  { const loop = fnSrc('  async run(');
+    ok(/net = StenoListener\.failKind === 'network'[^\n]*this\._netFails = net \? \(this\._netFails\|\|0\) \+ 1 : 0; if\(net \? this\._netFails >= 2 :/.test(loop), "'network'는 두 번 잇따라야 글로 답하기로 (예전엔 한 번 끊기면 남은 질문 내내 글로만)");
+    ok(/this\._netFails = 0;   \/\/ 2026-12-09/.test(loop) && /this\.typedMode = false; this\._netFails = 0;/.test(APP), '말로 받으면·새 면접이면 처음부터');
+    const gap = (p, r) => { const c = vm.createContext({ p, r, Math }); vm.runInContext(loop.split('\n').find(l => l.includes('r.timing.firstSpeech = p.timing.firstSpeech + gap')).trim(), c); return c.r.timing.firstSpeech; };
+    ok(gap({ text: '앞', timing: { firstSpeech: 1200, endAt: 5000 } }, { text: '뒤', timing: { listenStart: 9000, firstSpeech: 300 } }) === 5200, '멈췄다 이어 들으면 첫 말 시각 = 앞 첫 말 + 멈춘 사이 (예전엔 앞 것만 써서 뒤 시간 계산이 어긋남)');
+    ok(/maxMs:\(this\.opt\.realMode && this\._curLimit \? Math\.max\(5000, this\._curLimit - \(this\._usedMs \|\| 0\)\)/.test(loop) && /this\._usedMs = \(this\._usedMs \|\| 0\) \+ Math\.max\(0,/.test(loop) && /this\._lastPartial = null; this\._usedMs = 0;/.test(loop), '실전형은 이미 들은 시간을 뺀 남은 시간만 (예전엔 멈췄다 이어 들으면 처음부터 — 생각할 시간 얻는 길)');
+    ok(/emit\('listening', \{ resume:true \}\); startOnce\(\);/.test(loop), '이어 들을 때 resume 표시');
+    ok(/if\(d && d\.resume\)\{ try\{ this\.ansT0 = Date\.now\(\) - \(StenoLoop\._usedMs \|\| 0\); \}catch\(_\)\{\} \}/.test(APP), '몰입형 답변 시계도 이어서');
+  }
+  console.log('[75] 답변 녹화: 멈추면 같이 멈추고 이어 들으면 이어서 (SelfCam.pause·begin(resume))');
+  { const log = []; const rec = { state: 'recording', pause() { this.state = 'paused'; log.push('pause'); }, resume() { this.state = 'recording'; log.push('resume'); } };
+    const c = vm.createContext({ state: {}, FaceCoach: { newAcc: () => ({}), startSeg() {} } });
+    vm.runInContext(obj('SelfCam') + '\nthis.S = SelfCam;', c); const S = c.S; S.seg = { rec }; S.stopSeg = () => log.push('stopSeg'); S.enabled = () => false;
+    S.pause(); S.begin(true); ok(log.join() === 'pause,resume' && S.seg.rec === rec, '멈춤 → 이어서: 같은 녹화를 이어 감 (예전엔 앞부분 영상·표정 기록을 버리고 새로) ' + log.join());
+    log.length = 0; S.begin(false); ok(log[0] === 'stopSeg', '새 질문이면 예전처럼 새로');
+    ok(/StenoLoop\.pause\(\); try\{ SelfCam\.pause\(\); \}catch\(_\)\{\}/.test(fnSrc('function dialogPause(')) && /SelfCam\.begin\(!!\(d && d\.resume\)\)/.test(APP), '면접 멈춤·이어 듣기에 연결');
+  }
+  console.log('[76] 화면 잠김·이어폰 버튼·잠자기: 면접 중 멈춤과 시간');
+  { const sp = APP.split('\n').find(l => l.includes("if(document.visibilityState === 'hidden' && !state.dialogPaused){ setTimeout(()=>{"));
+    ok(sp && /StenoLoop\.running\)\{ dialogPause\(\);/.test(sp) && /state\.autoPaused = true;/.test(sp), '면접관이 말하는 중 탭을 떠나도 자동 멈춤 (예전엔 듣는 중일 때만)');
+    const handlers = {}; let paused = 0; const els = [{ srcObject: null, pause() { paused++; } }, { srcObject: {}, pause() { paused++; } }];
+    const c = vm.createContext({ navigator: { mediaSession: { setActionHandler: (k, f) => { handlers[k] = f; } } }, interviewInProgress: () => true, document: { querySelectorAll: () => els } });
+    vm.runInContext(L.find(l => l.includes('navigator.mediaSession.setActionHandler')), c);
+    handlers.pause(); handlers.stop(); ok(paused === 0, '면접 중 이어폰·키보드 멈춤 버튼은 무시 (예전엔 면접관 영상이 멈춰 화면이 굳음)');
+    c.interviewInProgress = () => false; handlers.pause(); ok(paused === 1, '면접 밖에서는 재생 중인 소리·영상을 멈춤 (카메라 화면은 그대로)');
+    const st = { interviewMode: 'dialog', dialogPaused: false, pausedMs: 0 }; let ip = true;
+    const c2 = vm.createContext({ Date, state: st, interviewInProgress: () => ip, setInterval() {} }); vm.runInContext(L.find(l => l.startsWith('const SleepGap = {')) + '\nthis.G = SleepGap;', c2);
+    c2.G.at = 0; c2.G.tick(5000); ok(st.pausedMs === 0, '5초 간격은 그대로');
+    c2.G.tick(5000 + 600000); ok(st.pausedMs === 595000, 'PC가 10분 잠들었다 깨면 그 시간은 면접 시간에서 뺌 (예전엔 "면접 시간 14분"처럼 늘어남) ' + st.pausedMs);
+    st.dialogPaused = true; c2.G.tick(5000 + 600000 + 900000); ok(st.pausedMs === 595000, '이미 멈춘 동안은 멈춤이 셈');
+  }
+  console.log('[77] 장치·녹화: 몰입형 녹화 마이크는 고른 마이크 · 장치 점검 중 웹캠 뽑힘');
+  { ok(/this\.micStream = await DevicePref\.audio\(\{ echoCancellation: true, noiseSuppression: true \}\)/.test(APP), '몰입형 녹화 마이크도 장치 점검에서 고른 것 (예전엔 기본 마이크 — 다른 마이크 소리가 녹화됨)');
+    const sc = fnSrc('async function startCamPreview(');
+    ok(/vt\.addEventListener\('ended', \(\)=>\{ if\(setupCam\.stream !== stream\) return; setupCam\.stream = null;/.test(sc) && /카메라 연결이 끊겼어요/.test(sc), "웹캠을 뽑으면 '끊겼어요' (예전엔 멈춘 화면에 '연결됨')");
+    ok(/devicechange[^\n]*!setupCam\.stream/.test(APP), '다시 꽂으면 미리보기를 다시 켬');
+  }
+  console.log('[78] 한글 입력 칸: 학교 관리 찾기·질문 모음 찾기·과제 양식·따옴표 든 질문');
+  { ok(/this\.renderKeep\('schl-q'\)/.test(APP) && /this\.renderKeep\('schl-rq'\)/.test(APP) && /^  renderKeep\(id\)\{/m.test(APP), '학교 관리 학생·기록 찾기는 칸을 두고 나머지만 다시 그림 (예전엔 칸을 새로 만들어 "김ㅁ"처럼 글자가 끊김)');
+    // 질문 모음: 찾을 때 칸은 그대로, 목록만
+    const mkQ = () => { const els = {}; const body = { innerHTML: '' }; const c = vm.createContext({ escapeHtml: s => String(s), Debate: { orgs: [] }, document: { getElementById: id => id === 'qbr-b' ? body : (els[id] || null) } });
+      vm.runInContext('const Q = {' + fnSrc('  body(html){ const b = document.getElementById(\'qbr-b\')') + '\n' + fnSrc('  async list(tid, keep){') + '\n ORDER: [\'인성\'], cache: new Map([[\'t\', [{ id: \'1\', qtype: \'인성\', question: \'갈등을 푼 경험\' }, { id: \'2\', qtype: \'인성\', question: \'민원 대처\' }]]]), title(){} }; this.Q = Q;', c); return { c, els, body }; };
+    let { c, els, body } = mkQ(); await c.Q.list('t'); ok(/id="qbr-q"/.test(body.innerHTML) && /id="qbr-rest"/.test(body.innerHTML), '처음에는 칸과 목록을 같이 그림');
+    const before = body.innerHTML; els['qbr-q'] = { id: 'qbr-q' }; els['qbr-rest'] = { innerHTML: '' }; c.Q.st.q = '갈등'; const kept = await c.Q.list('t', true);
+    ok(kept === true && body.innerHTML === before && /갈등을 푼 경험/.test(els['qbr-rest'].innerHTML) && !/민원 대처/.test(els['qbr-rest'].innerHTML), '찾을 때는 칸을 다시 만들지 않고 목록만 (예전엔 칸을 새로 만들어 한글 조합이 끊김)');
+    // 과제 양식: 다 읽어 다시 그려도 적던 값이 남음
+    const log = []; const fe = { id: 'spt-title', focus() { log.push('focus'); } };
+    const c2 = vm.createContext({ state: { adminView: 'sch-tasks' }, console, SchoolHelp: { repaint() {} }, document: { activeElement: fe, getElementById: id => id === 'spt-title' ? fe : null },
+      School: { d: {}, sel: null, view: 'tasks', render() { log.push('render'); } } });
+    vm.runInContext('const T = { form: { title: \'\' }, grab(){ log.push(\'grab\'); },' + fnSrc("  repaint(){ try{ if(School.d && !School.sel && ((state.adminView === 'sch-tasks'") + '\n}; this.T = T;', c2); c2.log = log;
+    vm.runInContext('this.T.grab = function(){ log.push("grab"); }; var log = this.log;', c2); c2.T.repaint();
+    ok(log.join() === 'grab,render,focus', '새 과제 양식을 쓰는 중 다시 그리면 값을 먼저 받아 두고 쓰던 칸으로 (예전엔 적던 제목·메모가 지워짐) ' + log.join());
+    // 따옴표 든 질문
+    const calls = []; const rows = [{ question_text: '"갈등" 경험', record_id: 1 }, { question_text: '다른 질문', record_id: 1 }];
+    const mkA = () => { const c3 = vm.createContext({ console: { warn() {} }, Set, calls,
+        sb: { from: () => { const q = { select() { return q; }, in(k, v) { calls.push(k); return q; }, order() { return q; } }; return q; } }, sbAllIn: async mk => { mk(); return { data: rows, error: null }; } });
+      vm.runInContext('const G = {' + fnSrc('  async answersFor(recordIds, qTexts){') + '\n}; this.G = G;', c3); return c3; };
+    let c3 = mkA(); let a = await c3.G.answersFor([1], ['"갈등" 경험']);
+    ok(!calls.includes('question_text') && a.length === 1 && a[0].question_text === '"갈등" 경험', '질문에 큰따옴표가 있으면 서버에서 거르지 않고 기기에서 (예전엔 요청이 깨져 "불러오지 못했어요")');
+    calls.length = 0; c3 = mkA(); a = await c3.G.answersFor([1], ['다른 질문']); ok(calls.includes('question_text') && a.length === 2, '보통 질문은 예전처럼 서버에서 거름');
   }
   done();
 })().catch(e => { console.error(e); process.exit(1); });

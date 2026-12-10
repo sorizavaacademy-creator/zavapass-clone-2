@@ -734,7 +734,9 @@ const SelfCam = {
   },
   reset(){ this.stopSeg(); this.clips.forEach(c=>{ if(c && c.url){ try{ URL.revokeObjectURL(c.url); }catch(_){} } }); this.clips = []; },
   /** 답변 듣기가 시작될 때 */
-  begin(){
+  begin(resume){
+    // 2026-12-09 답하던 중 멈췄다 같은 답을 이어 들으면 예전엔 앞부분 답변 영상·표정 기록을 버리고 새로 시작 → 멈춘 녹화를 이어서 (pause와 짝)
+    if(resume && this.seg && this.seg.rec){ try{ if(this.seg.rec.state === 'paused') this.seg.rec.resume(); }catch(_){} return; }
     this.stopSeg();
     if(!this.enabled()) return;
     const seg = { t0: Date.now(), chunks: [], rec: null, done: null, face: FaceCoach.newAcc() };
@@ -767,6 +769,8 @@ const SelfCam = {
     };
     wait();
   },
+  /** 2026-12-09 면접을 멈추면 답변 녹화도 멈춤 (멈춘 동안의 빈 화면이 답변 영상에 들어가지 않게) */
+  pause(){ try{ const r = this.seg && this.seg.rec; if(r && r.state === 'recording') r.pause(); }catch(_){} },
   /** 답변이 끝났을 때 → Promise<{blob, ms, type, face}> */
   end(){
     const seg = this.seg; this.seg = null;
@@ -1132,7 +1136,7 @@ function dialogPause(){
   if(state.interviewMode !== 'dialog' || !StenoLoop.running || state.dialogPaused) return;
   state.dialogPaused = true; state.pauseStartedAt = Date.now();
   { const pr = document.getElementById('pause-reason'); if(pr) pr.hidden = true; }
-  StenoLoop.pause();
+  StenoLoop.pause(); try{ SelfCam.pause(); }catch(_){}   // 2026-12-09 답변 녹화도 멈춤
   updateListeningUI(false); stopWaveAnim();
   dialogPhase('', '일시 정지');
   document.getElementById('wave-state').textContent = '일시 정지';
@@ -1266,8 +1270,10 @@ async function runDialogInterview(){
       ivLangUI(d.q.lang === 'en');
       ta.value=''; updateCharCount();
     }
-    else if(type==='speaking'){ FirstQWait.stop(); try{ SelfCam.stopSeg(); }catch(_){} dialogPhase('speaking', '면접관이 말하는 중'); document.getElementById('wave-state').textContent='면접관 발화 중'; stopBtn.disabled = true; if(!stopBtn.classList.contains('typed')) stopBtn.textContent = '면접관이 말하는 중…'; stopWaveAnim(); }
-    else if(type==='listening'){ FirstQWait.stop(); AnsConfirm.reset(); try{ SelfCam.begin(); }catch(_){} setDialogTypedUI(false); hideSttAlert(); stopBtn.classList.remove('nudge'); dialogPhase('listening', '답변을 듣는 중 · 다 말하면 "답변 완료"'); document.getElementById('wave-state').textContent='답변 인식 중'; updateListeningUI(true); startWaveAnim(); stopBtn.disabled = false; ta.value=''; updateCharCount(); }
+    else if(type==='speaking'){ FirstQWait.stop(); try{ SelfCam.stopSeg(); }catch(_){} dialogPhase('speaking', '면접관이 말하는 중'); document.getElementById('wave-state').textContent='면접관 발화 중'; stopBtn.disabled = true; if(!stopBtn.classList.contains('typed')) stopBtn.textContent = '면접관이 말하는 중…'; stopWaveAnim();
+      // 2026-12-09 카운트다운·준비 중(아직 면접이 돌기 전)에 탭을 바꾸면 자동 멈춤이 걸리지 않아, 인사말·첫 질문이 아무도 없는 탭에서 지나가던 것 → 말하기 시작할 때 화면이 가려져 있으면 그때 멈춤 (탭을 바꿀 때 멈추는 것과 같게)
+      if(document.visibilityState === 'hidden' && !state.dialogPaused){ setTimeout(()=>{ try{ if(document.visibilityState === 'hidden' && !state.dialogPaused && StenoLoop.running){ dialogPause(); state.autoPaused = true; const pr = document.getElementById('pause-reason'); if(pr) pr.hidden = false; } }catch(_){} }, 0); } }
+    else if(type==='listening'){ FirstQWait.stop(); AnsConfirm.reset(); try{ SelfCam.begin(!!(d && d.resume)); }catch(_){} setDialogTypedUI(false); hideSttAlert(); stopBtn.classList.remove('nudge'); dialogPhase('listening', '답변을 듣는 중 · 다 말하면 "답변 완료"'); document.getElementById('wave-state').textContent='답변 인식 중'; updateListeningUI(true); startWaveAnim(); stopBtn.disabled = false; ta.value=''; updateCharCount(); }
     else if(type==='interim'){ ta.value = d.text; ta.scrollTop = ta.scrollHeight; updateCharCount(); }
     else if(type==='listen-typed'){ setDialogTypedUI(true, d.why, d.partial); }
     else if(type==='skipped'){

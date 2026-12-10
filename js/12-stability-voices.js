@@ -438,6 +438,11 @@ document.addEventListener('visibilitychange', ()=>{
     if(state.autoPaused){ state.autoPaused = false; }
   }
 });
+// 2026-12-09 면접 중 키보드 미디어 키·블루투스 이어폰 버튼을 누르면 크롬이 면접관 소리·영상을 멈춰, 감시가 멈춘 소리를 기다리며 면접이 더 나아가지 않던 것 → 면접 중에는 미디어 키의 멈춤을 받지 않음 (면접 밖에서는 예전처럼 소리를 멈춤 · 카메라 화면은 건드리지 않음)
+try{ if(navigator.mediaSession && navigator.mediaSession.setActionHandler){ ['pause', 'stop'].forEach(k=>{ try{ navigator.mediaSession.setActionHandler(k, ()=>{ try{ if(interviewInProgress()) return; }catch(_){} document.querySelectorAll('audio, video').forEach(m=>{ try{ if(!m.srcObject && !m.paused) m.pause(); }catch(_){} }); }); }catch(_){} }); } }catch(_){}
+// 2026-12-09 PC가 잠들 때 탭 가림 신호가 오지 않으면 잠든 시간까지 면접 시간에 들어가 '612:30'처럼 나오던 것 → 면접 중 5초마다 시계를 보고, 1분 넘게 건너뛰었으면(잠들었다 깸) 그 시간을 멈춘 시간으로 셈 (멈춰 있을 때는 멈춤이 따로 셈)
+const SleepGap = { at: Date.now(), tick(now){ const gap = now - this.at; this.at = now; try{ if(gap > 60000 && state.interviewMode === 'dialog' && !state.dialogPaused && interviewInProgress()){ state.pausedMs = (state.pausedMs || 0) + (gap - 5000); return gap; } }catch(_){} return 0; } };
+setInterval(()=>SleepGap.tick(Date.now()), 5000);
 // 탭이 실제로 닫히거나 이동하면 마이크·카메라를 확실히 해제
 window.addEventListener('pagehide', ()=>{
   try{ Activity.offline(); }catch(_){}

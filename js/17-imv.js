@@ -578,7 +578,8 @@ const ImvRec = {
     if(!window.MediaRecorder) return false;
     const tracks = [];
     try{ const cs = state.cameraStream; if(cs) cs.getVideoTracks().filter(t=>t.readyState === 'live').forEach(t=>tracks.push(t)); }catch(_){}
-    try{ this.micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); this.micStream.getAudioTracks().forEach(t=>tracks.push(t)); }catch(_){ this.micStream = null; }
+    // 2026-12-09 장치 점검에서 고른 마이크(USB 헤드셋 등)를 쓰지 않고 윈도우 기본 마이크로 녹화하던 것 → DevicePref.audio (고른 장치가 빠졌으면 기본 장치)
+    try{ this.micStream = await DevicePref.audio({ echoCancellation: true, noiseSuppression: true }); this.micStream.getAudioTracks().forEach(t=>tracks.push(t)); }catch(_){ this.micStream = null; }
     // 2026-12-02 마이크 허락을 기다리는 사이 면접이 끝났으면 녹화를 시작하지 않고 마이크를 닫음 (예전: 끝난 뒤에도 마이크·녹화가 계속 돌았음)
     if(typeof Imv !== 'undefined' && !Imv.active){ this._closeMic(); return false; }
     if(!tracks.length) return false;
@@ -841,7 +842,7 @@ const Imv = {
       { const bx = el.querySelector('#imv-basis'); if(bx){ const ib = d.q.ib; bx.hidden = !ib; if(ib) el.querySelector('#imv-basis-t').textContent = `인바디 리포트 · ${ib.basis}`; } }   /* 2026-11-17 리포트 근거 질문이면 어떤 항목에서 나온 질문인지 보여 줌 */ el.querySelector('#imv-typed').hidden = true; }
     else if(type === 'followup'){ this.mine(''); this.isFu = true; this.fuPrep = false; this.qText = d.followup; this.qid = ''; ImvRec.mark(d.followup, 'followup'); el.querySelector('#imv-typed').hidden = true; }
     else if(type === 'speaking'){ this.caption(d.text); this.stopTimer(); }
-    else if(type === 'listening'){ this.startTimer(); el.querySelector('#imv-typed').hidden = true; }
+    else if(type === 'listening'){ this.startTimer(); if(d && d.resume){ try{ this.ansT0 = Date.now() - (StenoLoop._usedMs || 0); }catch(_){} } el.querySelector('#imv-typed').hidden = true; }   // 2026-12-09 멈췄다 이어 들으면 답변 시계가 00:00부터 다시 가던 것 → 앞서 들은 시간부터
     else if(type === 'listen-typed'){ const t = el.querySelector('#imv-typed'), ta = el.querySelector('#imv-typed-ta'); ta.value = (document.getElementById('steno-input') || {}).value || ''; t.hidden = false; setTimeout(()=>ta.focus(), 50); this.status(); this.syncBtn(); }
     else if(type === 'answer' || type === 'skipped'){ this.stopTimer(); this.lastAnswerAt = Date.now(); el.querySelector('#imv-typed').hidden = true; if(type === 'answer' && d && d.text) this.mine(d.text); }
     else if(type === 'done' || type === 'aborted'){ this.end(); }
